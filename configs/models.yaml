@@ -1,0 +1,40 @@
+# Local LLM endpoints configured for Ollama (OpenAI-compatible /v1 API)
+# Pull models before running real rollouts:
+#   ollama pull qwen2.5:7b
+#   ollama pull llama3.1:8b
+
+default_model: qwen2.5-7b
+
+models:
+  qwen2.5-7b:
+    provider: ollama
+    base_url: http://localhost:11434/v1
+    api_key: ollama
+    model: qwen2.5:7b
+    temperature: 0.3
+    max_tokens: 400
+    timeout_seconds: 120
+    # Ollama's OpenAI-compatible endpoint supports JSON mode cleanly
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 8192
+
+  llama3.1-8b:
+    provider: ollama
+    base_url: http://localhost:11434/v1
+    api_key: ollama
+    model: llama3.1:8b
+    temperature: 0.3
+    max_tokens: 400
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 8192
+
+  mock:
+    provider: mock
+    model: mock-deterministic
+    temperature: 0.0
+    max_tokens: 400

@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Pytest & caches
+.pytest_cache/
+
+# Environment secrets (e.g., EIA / OpenAI API keys)
+.env
+
+# Raw downloaded data (large, reproducible via scripts/)
+data/raw/*
+!data/raw/.gitkeep
+
+# Local SQLite LLM response cache
+data/cache/
