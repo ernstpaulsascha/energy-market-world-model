@@ -154,6 +154,7 @@ def run_rollout(
     last_trigger_week: int | None = None
     active_champion_delta_mbd = 0.0
     last_champion_signals: list[ChampionAction] = []
+    last_var_clipped: list[str] = []
 
     log_file = None
     if log_path is not None:
@@ -177,6 +178,7 @@ def run_rollout(
                     week_idx=week_idx,
                     mode=mode,
                     seed=seed,
+                    initial_wti=initial_wti,
                 )
                 champion_actions_by_week[week_idx] = week_champ_actions
                 active_champion_delta_mbd = champ_delta_mbd * champion_supply_scale
@@ -192,7 +194,9 @@ def run_rollout(
                 week_idx=week_idx,
                 mode=mode,
                 seed=seed,
+                initial_wti=initial_wti,
                 positions_by_persona=positions_snapshot,
+                var_clipped_last_week=last_var_clipped,
                 recent_champion_signals=week_champ_actions if week_champ_actions else last_champion_signals,
             )
             trader_actions_by_week[week_idx] = week_trader_actions
@@ -258,6 +262,7 @@ def run_rollout(
 
             current_state = next_state
             current_stocks = diag.next_stocks_kbbl
+            last_var_clipped = list(diag.var_clipped_personas)
     finally:
         if log_file is not None:
             log_file.close()

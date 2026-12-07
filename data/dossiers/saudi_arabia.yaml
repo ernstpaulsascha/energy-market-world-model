@@ -7,9 +7,17 @@ structural_snapshots:
     export_dependency: "very_high"
     sanction_exposure: "low"
     notes: "Prioritizes OPEC+ cohesion and fiscal stability for Vision 2030 capex; acts as swing producer."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: 81.5
+    spare_capacity_mbd: 3.1
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Maintaining unilateral 1.0 mb/d voluntary crude cut since July 2023 to defend $80-$90/bbl floor; cautious about demand destruction above $95/bbl."
 historical_statements:
   - as_of_date: "2022-10-05"
     summary: "OPEC+ announced 2.0 mb/d headline cut citing macro demand uncertainty and preemptive market stability."
+  - as_of_date: "2023-09-05"
+    summary: "Saudi Arabia extended its unilateral 1.0 mb/d voluntary production cut through December 2023, reviewed monthly."
 compliance_track_record:
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Historically high compliance; frequently absorbs overproduction by partners via voluntary cuts."

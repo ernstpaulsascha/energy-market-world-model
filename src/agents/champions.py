@@ -2,8 +2,9 @@
 
 Loads strictly pre-event facts (as_of_date < event.announcement_date) from
 data/dossiers/*.yaml, triggers on t=0, t=4, or >10% cumulative WTI move,
-and maps actual_supply_delta_pct_spare deterministically via each actor's
-spare capacity (mb/d) into physical supply adjustments for Layer 1.
+exposes rivals' prior public stances (preserving the Say-Do Gap), supports
+anonymized index-100 framing, and maps actual_supply_delta_pct_spare
+deterministically via each actor's real spare capacity (mb/d) into Layer 1.
 """
 
 from __future__ import annotations
@@ -21,6 +22,13 @@ from src.schemas import ChampionAction, ChampionDossier, MarketState, PolicyEven
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOSSIERS_DIR = PROJECT_ROOT / "data" / "dossiers"
 DEFAULT_SPARE_CAPACITY_MBD = 1.0
+
+ANONYMIZED_ACTOR_LABELS: dict[str, str] = {
+    "saudi_arabia": "Swing Exporter A",
+    "russia": "Sanctioned Exporter B",
+    "us_producers_spr": "Private Producer & Strategic Reserve Bloc C",
+    "china_soes": "Major Importer & State Refining Bloc D",
+}
 
 
 def load_champion_dossiers(
@@ -70,41 +78,64 @@ def latest_spare_capacity_mbd(dossier: ChampionDossier | None) -> float:
     return float(latest.spare_capacity_mbd)
 
 
-def _format_dossier_context(dossier: ChampionDossier | None, *, mode: RolloutMode) -> str:
+def _display_actor(actor_id: str, mode: RolloutMode) -> str:
+    if mode == "named":
+        return actor_id
+    return ANONYMIZED_ACTOR_LABELS.get(actor_id, f"Actor_{actor_id}")
+
+
+def _format_dossier_context(
+    dossier: ChampionDossier | None,
+    *,
+    mode: RolloutMode,
+    current_wti: float,
+) -> str:
     if dossier is None:
         return "No institutional dossier provided (generic ungrounded actor mode)."
 
     lines: list[str] = []
     if mode == "named":
-        lines.append(f"Actor: {dossier.display_name} ({dossier.actor_id})")
+        lines.append(f"Actor: {dossier.display_name} (id={dossier.actor_id})")
     else:
-        lines.append(f"Actor ID: {dossier.actor_id} (anonymized scenario)")
+        lines.append(f"Actor: {_display_actor(dossier.actor_id, mode)} (anonymized)")
 
     if dossier.structural_snapshots:
         snap = max(dossier.structural_snapshots, key=lambda s: s.as_of_date)
-        be = f"${snap.fiscal_breakeven_usd:.1f}/bbl" if snap.fiscal_breakeven_usd is not None else "N/A"
+        if snap.fiscal_breakeven_usd is not None:
+            gap_pct = (current_wti / snap.fiscal_breakeven_usd - 1.0) * 100.0
+            if mode == "named":
+                be_str = (
+                    f"${snap.fiscal_breakeven_usd:.1f}/bbl "
+                    f"(current WTI is {current_wti - snap.fiscal_breakeven_usd:+.1f}/bbl, {gap_pct:+.1f}% vs breakeven)"
+                )
+            else:
+                be_str = f"current benchmark is {gap_pct:+.1f}% vs fiscal breakeven"
+        else:
+            be_str = "N/A (net importer / refiner)"
+
+        date_tag = f" ({snap.as_of_date})" if mode == "named" else ""
         lines.append(
-            f"Latest pre-event structural profile ({snap.as_of_date}): "
-            f"fiscal_breakeven={be}, spare_capacity={snap.spare_capacity_mbd:.2f} mb/d, "
-            f"export_dependency={snap.export_dependency}, sanction_exposure={snap.sanction_exposure}."
+            f"Structural profile{date_tag}: fiscal_breakeven={be_str}; "
+            f"spare_capacity={snap.spare_capacity_mbd:.2f} mb/d; "
+            f"export_dependency={snap.export_dependency}; sanction_exposure={snap.sanction_exposure}."
         )
         lines.append(f"Strategic priorities: {snap.notes}")
 
-    if dossier.historical_statements:
-        recent_stmts = sorted(dossier.historical_statements, key=lambda s: s.as_of_date)[-3:]
+    if dossier.historical_statements and mode == "named":
+        recent_stmts = sorted(dossier.historical_statements, key=lambda s: s.as_of_date)[-2:]
         lines.append("Recent pre-event statements:")
         for stmt in recent_stmts:
             lines.append(f"  - [{stmt.as_of_date}] {stmt.summary}")
 
     if dossier.compliance_track_record:
         rec = max(dossier.compliance_track_record, key=lambda r: r.as_of_date)
-        lines.append(f"Historical Say-Do compliance ({rec.as_of_date}): {rec.announced_vs_actual}")
+        lines.append(f"Historical Say-Do compliance: {rec.announced_vs_actual}")
 
     return "\n".join(lines)
 
 
 class ChampionAgentPopulation:
-    """Manages the 4 National Champion digital twins and their rolling reflections."""
+    """Manages the 4 National Champion digital twins, peer signals, and rolling reflections."""
 
     def __init__(
         self,
@@ -117,9 +148,11 @@ class ChampionAgentPopulation:
         self.dossiers = dossiers
         self.use_dossiers = use_dossiers
         self.memory: dict[str, list[ChampionAction]] = defaultdict(list)
+        self.last_round_signals: list[ChampionAction] = []
 
     def reset(self) -> None:
         self.memory.clear()
+        self.last_round_signals.clear()
 
     def _build_prompts(
         self,
@@ -129,42 +162,72 @@ class ChampionAgentPopulation:
         *,
         week_idx: int,
         mode: RolloutMode,
+        initial_wti: float,
     ) -> tuple[str, str]:
         dossier = self.dossiers.get(actor_id) if self.use_dossiers else None
-        dossier_block = _format_dossier_context(dossier, mode=mode)
+        dossier_block = _format_dossier_context(dossier, mode=mode, current_wti=state.wti_price)
 
         past = self.memory.get(actor_id, [])[-2:]
         if past:
-            mem_lines = [
-                f"- Prior action: public_stance={a.public_stance}, "
-                f"actual_supply_delta_pct_spare={a.actual_supply_delta_pct_spare:+.2f}, "
-                f"reflection={a.reflection}"
+            memory_block = "\n".join(
+                f"  - stance={a.public_stance}, actual_delta={a.actual_supply_delta_pct_spare:+.2f}, "
+                f"redirect={a.export_redirect_intent}: {a.reflection}"
                 for a in past
-            ]
-            memory_block = "\n".join(mem_lines)
+            )
         else:
-            memory_block = "No prior actions in this rollout."
+            memory_block = "  (no prior actions in this rollout)"
+
+        peer_signals = [a for a in self.last_round_signals if a.actor != actor_id]
+        if peer_signals:
+            peer_block = "\n".join(
+                f"  - {_display_actor(a.actor, mode)}: public_stance={a.public_stance}, "
+                f"export_redirect={a.export_redirect_intent}"
+                for a in peer_signals
+            )
+        else:
+            peer_block = "  (none yet — initial response round)"
+
+        if mode == "named":
+            header = f"Rollout Week t={week_idx} ({state.week_date})"
+            price_block = (
+                f"- WTI Crude: ${state.wti_price:.2f}/bbl ({(state.wti_price / initial_wti - 1.0) * 100:+.1f}% vs t=0)\n"
+                f"- NY Harbor ULSD: ${state.ulsd_price:.2f}/bbl (Diesel Crack: ${state.crack_spread:.2f}/bbl)"
+            )
+        else:
+            scale = 100.0 / max(initial_wti, 1e-6)
+            header = f"Rollout Week t={week_idx} (anonymized index: t=0 crude = 100.0)"
+            price_block = (
+                f"- Benchmark Crude Index: {state.wti_price * scale:.1f} "
+                f"({(state.wti_price / initial_wti - 1.0) * 100:+.1f}% vs t=0)\n"
+                f"- Distillate Index: {state.ulsd_price * scale:.1f} "
+                f"(Crack Index Spread: {state.crack_spread * scale:.1f})"
+            )
 
         system_prompt = (
-            "You are simulating a strategic national energy actor (National Champion) in an energy market world model. "
-            "Separate your public political messaging (`public_stance`) from your true physical supply response "
-            "(`actual_supply_delta_pct_spare` in [-1, 1] as a fraction of spare capacity) to reflect realistic Say-Do gaps.\n\n"
+            "You are simulating a strategic national energy actor (National Champion) in an energy market world model.\n"
+            "Rules:\n"
+            "1. Ground your decision in your structural profile (fiscal breakeven, spare capacity, sanction exposure).\n"
+            "2. Explicitly distinguish `public_stance` (political messaging / 'Say') from "
+            "`actual_supply_delta_pct_spare` in [-1.0, +1.0] (true physical adjustment as fraction of spare capacity / 'Do'; "
+            "0.0 = unchanged, +0.25 = deploy 25% of spare capacity, -0.25 = cut by 25% of spare capacity).\n"
+            "3. Distinguish temporary shocks (short duration, wait-and-see) from permanent structural embargoes.\n"
+            "4. Keep `reflection` to 1-2 crisp sentences.\n\n"
             f"{dossier_block}"
         )
 
         user_prompt = (
-            f"Rollout Week t={week_idx} ({state.week_date}):\n"
-            f"Policy Event ({event.framing}, initial_shock={event.initial_supply_shock_mbd:+.2f} mb/d, "
-            f"expected_duration={event.duration_weeks}w):\n"
+            f"{header}\n"
+            f"Policy Shock (framing={event.framing}, initial_direct_impact={event.initial_supply_shock_mbd:+.2f} mb/d, "
+            f"expected_duration={event.duration_weeks} weeks):\n"
             f"{event.description_for_mode(mode)}\n\n"
             f"Current Market State:\n"
-            f"- WTI Crude: ${state.wti_price:.2f}/bbl\n"
-            f"- NY Harbor ULSD: ${state.ulsd_price:.2f}/bbl (Diesel Crack: ${state.crack_spread:.2f}/bbl)\n"
+            f"{price_block}\n"
             f"- US Distillate Inventory Z-Score: {state.distillate_inv_z:+.2f} sigma\n"
             f"- US Refinery Utilization: {state.refinery_util:.1f}%\n"
-            f"- Realized Volatility (annualized): {state.realized_vol:.2f}\n\n"
-            f"Your Recent Memory:\n{memory_block}\n\n"
-            f"Decide your ChampionAction for actor='{actor_id}'."
+            f"- Annualized Volatility: {state.realized_vol:.2f}\n\n"
+            f"Other Champions' Latest Public Signals:\n{peer_block}\n\n"
+            f"Your Own Recent Memory:\n{memory_block}\n\n"
+            f"Output your ChampionAction with actor='{actor_id}'."
         )
         return system_prompt, user_prompt
 
@@ -176,16 +239,23 @@ class ChampionAgentPopulation:
         week_idx: int,
         mode: RolloutMode,
         seed: int,
+        initial_wti: float | None = None,
         actors: Iterable[str] | None = None,
     ) -> tuple[list[ChampionAction], float]:
         """Run all affected champions and return (actions, net_champion_supply_delta_mbd)."""
         target_actors = list(actors) if actors is not None else list(event.affected_actors)
+        ref_wti = initial_wti if (initial_wti is not None and initial_wti > 0) else state.wti_price
         actions: list[ChampionAction] = []
         total_supply_delta_mbd = 0.0
 
         for actor_id in target_actors:
             sys_prompt, usr_prompt = self._build_prompts(
-                actor_id, event, state, week_idx=week_idx, mode=mode
+                actor_id,
+                event,
+                state,
+                week_idx=week_idx,
+                mode=mode,
+                initial_wti=ref_wti,
             )
             action = self.llm_client.complete_structured(
                 sys_prompt,
@@ -194,7 +264,6 @@ class ChampionAgentPopulation:
                 seed=seed,
                 mock_context={"actor": actor_id},
             )
-            # Normalize actor ID in case a small LLM alters casing/formatting
             if action.actor != actor_id:
                 action = action.model_copy(update={"actor": actor_id})
 
@@ -204,4 +273,5 @@ class ChampionAgentPopulation:
             spare_mbd = latest_spare_capacity_mbd(self.dossiers.get(actor_id))
             total_supply_delta_mbd += action.actual_supply_delta_pct_spare * spare_mbd
 
+        self.last_round_signals = list(actions)
         return actions, total_supply_delta_mbd

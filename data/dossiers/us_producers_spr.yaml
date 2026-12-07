@@ -7,9 +7,17 @@ structural_snapshots:
     export_dependency: "medium"
     sanction_exposure: "low"
     notes: "Private shale operators prioritize capital discipline over rapid drilling; DOE can deploy SPR during acute consumer fuel spikes."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: 64.0
+    spare_capacity_mbd: 0.8
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "SPR at 40-year low (~350M bbl), limiting political appetite for further releases; US Gulf Coast refiners running near seasonal highs to supply Atlantic basin diesel."
 historical_statements:
   - as_of_date: "2022-10-19"
     summary: "DOE completed 180M bbl SPR drawdown and signaled opportunistic refilling near $67-$72/bbl WTI."
+  - as_of_date: "2023-08-01"
+    summary: "DOE cancelled a planned 6M bbl SPR refill purchase as WTI rallied above $80/bbl."
 compliance_track_record:
   - as_of_date: "2022-12-31"
     announced_vs_actual: "SPR releases execute reliably on announced schedule; private shale supply responds with a 2-6 month lag."

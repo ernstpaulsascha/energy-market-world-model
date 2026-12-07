@@ -7,9 +7,17 @@ structural_snapshots:
     export_dependency: "low"
     sanction_exposure: "medium"
     notes: "Major crude importer with large spare refining capacity; controls global diesel balances via MOFCOM clean-product export quotas."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.4
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "High refining throughput and active clean-product export quota management; state refiners quickly expand diesel exports when global crack spreads widen."
 historical_statements:
   - as_of_date: "2022-09-30"
     summary: "MOFCOM issued an unexpectedly large batch of refined-product export quotas to boost refinery runs and capture high Asian/European diesel cracks."
+  - as_of_date: "2023-09-01"
+    summary: "MOFCOM issued a third 2023 batch of 12 million metric tons of refined-product export quotas to capture strong overseas diesel margins."
 compliance_track_record:
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Opportunistically absorbs discounted sanctioned crude and adjusts refined product exports rapidly when crack spreads widen."

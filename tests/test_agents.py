@@ -1,0 +1,148 @@
+"""Unit tests for Day 3 Layer 2A (Champions) & Layer 2B (COT Traders) cognitive loops."""
+
+from datetime import date
+from pathlib import Path
+
+from src.agents.champions import (
+    DEFAULT_DOSSIERS_DIR,
+    ChampionAgentPopulation,
+    load_champion_dossiers,
+)
+from src.agents.traders import (
+    TraderPopulation,
+    aggregate_desired_flows_by_group,
+    load_trader_personas,
+)
+from src.llm.client import LLMClient
+from src.schemas import COTNetPositions, MarketState
+from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
+
+
+def _state(d: date, wti: float = 80.0, crack: float = 35.0, inv_z: float = -1.0) -> MarketState:
+    return MarketState(
+        week_date=d,
+        wti_price=wti,
+        ulsd_price=wti + crack,
+        crack_spread=crack,
+        distillate_inv_z=inv_z,
+        refinery_util=89.0,
+        realized_vol=0.30,
+        cot_net_by_group=COTNetPositions(
+            producer=-110_000.0,
+            swap_dealer=-160_000.0,
+            managed_money=200_000.0,
+        ),
+    )
+
+
+def test_dossier_as_of_filtering_separates_feb_and_sep_2023() -> None:
+    feb_event = get_event_by_id("2023_02_eu_ru_diesel_ban")
+    sep_event = get_event_by_id("2023_09_ru_diesel_ban")
+
+    feb_dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=feb_event.announcement_date)
+    sep_dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=sep_event.announcement_date)
+
+    # Every fact in Feb 2023 dossiers must be strictly < 2023-02-05 (excluding 2023-08-31 snapshots!)
+    for d in feb_dossiers.values():
+        assert all(s.as_of_date < feb_event.announcement_date for s in d.structural_snapshots)
+        assert all(h.as_of_date < feb_event.announcement_date for h in d.historical_statements)
+        assert len(d.structural_snapshots) == 1
+
+    # Sep 2023 dossiers should include the 2023-08-31 snapshots and 2023-09-05 statements (< 2023-09-21)
+    assert len(sep_dossiers["saudi_arabia"].structural_snapshots) == 2
+    assert len(sep_dossiers["russia"].historical_statements) == 2
+    for d in sep_dossiers.values():
+        assert all(s.as_of_date < sep_event.announcement_date for s in d.structural_snapshots)
+        assert all(h.as_of_date < sep_event.announcement_date for h in d.historical_statements)
+
+
+def test_champion_prompts_anonymize_names_dates_and_prices(tmp_path: Path) -> None:
+    event = get_event_by_id("2023_09_ru_diesel_ban")
+    dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=event.announcement_date)
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "anon.sqlite") as client:
+        pop = ChampionAgentPopulation(client, dossiers, use_dossiers=True)
+        sys_p, usr_p = pop._build_prompts(
+            "saudi_arabia",
+            event,
+            _state(date(2023, 9, 15), wti=90.0),
+            week_idx=0,
+            mode="anonymized",
+            initial_wti=90.0,
+        )
+        combined = sys_p + "\n" + usr_p
+        assert "Saudi Arabia" not in combined
+        assert "2023-09-15" not in combined
+        assert "100.0" in combined  # indexed crude benchmark
+
+
+def test_trader_rolling_pnl_and_var_stop_feedback(tmp_path: Path) -> None:
+    event = get_event_by_id("2023_09_ru_diesel_ban")
+    personas = load_trader_personas()
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "traders.sqlite") as client:
+        pop = TraderPopulation(client, personas, memory_window=4)
+        s0 = _state(date(2023, 9, 15), wti=80.0, crack=40.0, inv_z=-1.2)
+        s1 = _state(date(2023, 9, 22), wti=88.0, crack=44.0, inv_z=-1.4)  # +10% WTI move
+
+        actions0 = pop.act(
+            event=event,
+            state=s0,
+            week_idx=0,
+            mode="named",
+            seed=1,
+            initial_wti=80.0,
+            positions_by_persona={"mm_trend_cta_1": 0.5},
+        )
+        assert len(actions0) == 6
+        flows = aggregate_desired_flows_by_group(actions0, personas)
+        assert set(flows.keys()) == {"producer", "swap_dealer", "managed_money"}
+
+        # Week 1: +10% WTI move on +0.5 long position -> +5.0% PnL
+        pop.act(
+            event=event,
+            state=s1,
+            week_idx=1,
+            mode="named",
+            seed=1,
+            initial_wti=80.0,
+            positions_by_persona={"mm_trend_cta_1": 0.5},
+            var_clipped_last_week={"mm_trend_cta_1"},
+        )
+        assert abs(pop.cum_pnl["mm_trend_cta_1"] - 0.05) < 1e-6
+
+        # Verify VaR warning & PnL appear in prompt for CTA
+        cta = next(p for p in personas if p.persona_id == "mm_trend_cta_1")
+        _, usr_p = pop._build_prompts(
+            cta,
+            event=event,
+            state=s1,
+            week_idx=1,
+            mode="named",
+            initial_wti=80.0,
+            current_position=0.5,
+            was_var_clipped=True,
+            recent_champion_signals=[],
+        )
+        assert "VaR stop forced partial liquidation" in usr_p
+        assert "+5.00%" in usr_p
+
+
+def test_both_2023_diesel_bans_run_end_to_end_mock(tmp_path: Path) -> None:
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "both.sqlite") as client:
+        for event_id in ("2023_02_eu_ru_diesel_ban", "2023_09_ru_diesel_ban"):
+            event = get_event_by_id(event_id)
+            init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date)
+            res = run_rollout(
+                event,
+                init_state,
+                client,
+                mode="named",
+                horizon_weeks=8,
+                seed=42,
+                initial_stocks_kbbl=init_stocks,
+                initial_cot_total_oi=init_oi,
+            )
+            assert len(res.weekly_states) == 9
+            assert 0 in res.champion_actions and 4 in res.champion_actions
+            assert len(res.trader_actions) == 8

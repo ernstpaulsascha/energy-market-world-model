@@ -7,9 +7,17 @@ structural_snapshots:
     export_dependency: "very_high"
     sanction_exposure: "very_high"
     notes: "Prioritizes fiscal war-budget revenue and domestic fuel price stability; actively reroutes seaborne flows via shadow fleet."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: 76.0
+    spare_capacity_mbd: 0.9
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Successfully rerouted diesel exports to Latin America, Africa, and Middle East after Feb 2023 EU ban; facing acute domestic retail diesel shortages and refinery maintenance."
 historical_statements:
   - as_of_date: "2022-12-27"
     summary: "Issued presidential decree banning oil sales to buyers enforcing G7 price cap while signaling potential output cuts."
+  - as_of_date: "2023-09-05"
+    summary: "Extended voluntary 300 kb/d crude export curb through year-end alongside Saudi Arabia while debating domestic fuel market controls."
 compliance_track_record:
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Frequently announces sharp retaliatory cuts publicly while maintaining higher actual seaborne exports via rerouting."

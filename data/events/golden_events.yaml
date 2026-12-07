@@ -19,3 +19,22 @@ events:
       cap on refined middle-distillate fuels from a primary seaborne diesel exporter,
       immediately displacing roughly 1.1 mb/d of traded distillate supply and forcing
       long-haul trade-flow rerouting across global shipping lanes.
+
+  - event_id: "2023_09_ru_diesel_ban"
+    announcement_date: "2023-09-21"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: -0.9
+    duration_weeks: 4
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On September 21, 2023, Russia announced an immediate temporary ban on gasoline
+      and diesel exports to non-EAEU countries to stabilize surging domestic fuel
+      prices during autumn harvest, with no fixed end date specified, abruptly
+      halting roughly 0.9 mb/d of seaborne distillate exports into an already tight
+      global diesel market.
+    anonymized_description: >
+      A major seaborne refined-product exporter supplying roughly 11% of global
+      traded diesel announced an immediate temporary export ban with no fixed end
+      date to cool domestic fuel inflation, abruptly removing roughly 0.9 mb/d of
+      seaborne middle-distillate supply into a tight global market.
