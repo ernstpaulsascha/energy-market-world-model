@@ -60,10 +60,25 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 
 ### Key Components
 - **`src/schemas.py` (Frozen Contracts):** Strict Pydantic v2 models (`MarketState`, `PolicyEvent`, `ChampionAction`, `TraderAction`, `RolloutResult`, `ChampionDossier`, `TraderPersonaConfig`) shared by every layer.
-- **`src/llm/`:** Local Ollama (OpenAI-compatible) client with automatic 2-try Pydantic JSON repair, a deterministic `--backend mock` mode for `<2s` offline tests, and a WAL-mode SQLite disk cache (`data/cache/llm_cache.sqlite`) for exact `--from-cache` replay.
-- **`scripts/`:** Reproducible EIA + CFTC data downloaders and a zero-lookahead weekly panel builder (`data/processed/weekly_panel.parquet`, 2010–2026).
-- **`src/baselines/` & `src/eval/`:** `ARX/GARCH` and `Direct LLM` baselines, 4 Lucas-critique behavioral sanity checks, and metrics (RMSE, directional accuracy, COT flow correlation, Say–Do error, epistemic calibration).
-- **`src/exploration/`:** Layer 3 UCB search over a 24-scenario counterfactual grid (severity × framing × inventory tightness × COT crowding) to discover high-tail-impact fragility regimes.
+- **`src/llm/`:** Local Ollama (OpenAI-compatible) client (`num_ctx: 2048`, `max_tokens: 250`) with automatic 2-try Pydantic JSON repair, a deterministic `--backend mock` mode for `<2s` offline tests, and a WAL-mode SQLite disk cache (`data/cache/llm_cache.sqlite`) for exact `--from-cache` replay.
+- **`src/engine/`:** Explicit Layer 1 market engine with exact weekly US distillate mass conservation, hard refinery/storage bounds, nonlinear storage-tightness amplification, 99% VaR forced-liquidation stops, and Ridge calibration (`2010–2021`, standalone OOS validated on `2022–2024`: **72.9%** 1-week WTI directional accuracy, `$5.83/bbl` 8-week WTI RMSE, zero explosions).
+- **`src/agents/` & `src/simulation/`:** Grounded Layer 2A National Champions (fiscal breakeven gap, peer public stances, `export_redirect_intent` supply mitigation, anonymized index-100 framing), Layer 2B 6-persona CFTC COT Traders (4-week rolling state/action/PnL memory, VaR stop feedback, anti-variance-collapse desk cues), and the coupled 8-week rollout loop with `--no-dossiers` / `--no-constraints` ablation switches and live JSONL trace logging.
+- **`scripts/`:** Reproducible EIA + CFTC data downloaders and a zero-lookahead weekly panel builder (`data/processed/weekly_panel.parquet`, `860` weekly rows `2010-06-11` → `2026-11-27`).
+- **`src/eval/`:** 4 automated Lucas-critique behavioral sanity checks (`sanity_checks.py` — monotonicity, inventory tightness, policy framing, VaR cascade) + evaluation metrics (`metrics.py`, upcoming).
+- **`src/baselines/` & `src/exploration/`:** `ARX/GARCH` & `Direct LLM` baselines and Layer 3 UCB counterfactual search (upcoming).
+
+---
+
+## Current Build Status
+
+| Stage | Status | Highlights |
+| :--- | :---: | :--- |
+| **Day 1:** Repo, EIA+CFTC Panel (`2010–2026`), Frozen Schemas, Ollama+SQLite Cache | Done | `860` zero-lookahead weekly rows; `qwen2.5:7b` verified locally |
+| **Day 2:** Layer 1 Engine, Ridge Calibration (`2010–2021`), `--backend mock` Loop | Done | `72.9%` 2022–2024 OOS WTI dir acc; `<2s` mock rollout |
+| **Day 3:** Grounded Layer 2A Champions & Layer 2B COT Traders | Done | Both 2023 diesel bans ran cleanly on local `qwen2.5:7b` (0 schema failures) |
+| **Day 4:** Sharpened Trader Cues, Pre-2025 Adapter Tuning, 4 Sanity Checks | Done | Dev RMSE `-46%` WTI / `-51%` Crack; 4/4 sanity checks passing; **32/32 tests green** |
+| **Day 5:** Full 8–10 Golden Events, `ARX/GARCH` + `Direct LLM`, `metrics.py`, Leakage Audit | Next | Ready for teammate Drop-In Tasks A, B, C |
+| **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Planned | — |
 
 ---
 
@@ -111,7 +126,7 @@ cd energy_market_world_model
 uv sync
 ```
 
-### 2. Run the test suite (works completely offline)
+### 2. Run the test suite (32 tests, works completely offline in ~2s)
 ```bash
 uv run pytest -v
 ```
@@ -130,19 +145,27 @@ uv run python scripts/build_panel.py
 This produces `data/processed/weekly_panel.parquet` with strict publication-lag alignment (EIA Weekly Petroleum Status Report lagged 5 days to Wednesday release; CFTC Tuesday positions lagged 3 days to Friday afternoon release).
 
 ### 4. Set up local LLMs with Ollama (for real rollouts)
-Install [Ollama](https://ollama.com) (e.g., `brew install ollama`), start the server, and pull the v1 models:
+Install [Ollama](https://ollama.com) (e.g., `brew install ollama`), start the background server, and pull the v1 models:
 ```bash
 brew services start ollama
 ollama pull qwen2.5:7b
-ollama pull llama3.1:8b   # used for cross-model epistemic uncertainty
+ollama pull llama3.1:8b
 ```
-Verify both the mock and live cached Ollama pipelines:
-```bash
-# Instant deterministic mock call (no Ollama needed)
-uv run python -m src.llm.client --backend mock
 
-# Real cached Ollama JSON call
-uv run python -m src.llm.client --model qwen2.5-7b
+### 5. Run Calibration, Rollouts & Sanity Checks
+```bash
+# Re-calibrate Layer 1 on 2010–2021 (+ optional pre-2025 dev adapter tuning)
+uv run python -m src.engine.calibrate --tune-dev-adapters
+
+# Fast deterministic mock 8-week rollout (<1s, no Ollama needed)
+uv run python -m src.simulation.rollout --backend mock --event-id 2023_09_ru_diesel_ban
+
+# Real local Ollama 8-week rollout (cached to SQLite; safe to Ctrl+C & resume)
+uv run python -m src.simulation.rollout --model qwen2.5-7b --event-id 2023_09_ru_diesel_ban --log-jsonl reports/v1/sep2023_qwen.jsonl
+
+# Run the 4 Lucas-critique behavioral sanity checks (mock or live Ollama)
+uv run python -m src.eval.sanity_checks --backend mock --stem sanity_checks_mock
+uv run python -m src.eval.sanity_checks --model qwen2.5-7b --horizon 2 --stem sanity_checks_qwen
 ```
 
 ---
@@ -152,8 +175,8 @@ uv run python -m src.llm.client --model qwen2.5-7b
 To avoid merge conflicts with the core simulation loop, teammate contributions are isolated behind the frozen contracts in `src/schemas.py`. You can work independently on any of these self-contained files:
 
 ### Task A: Golden Event Cards (`data/events/golden_events.yaml`)
-Curate **8–10 events**:
-- **4 Pre-2025 landmark events** (e.g., Feb 2023 EU Russian-product ban, Sep 2023 Russian diesel export ban, Apr 2022 SPR release, Oct 2022 OPEC+ 2 mb/d cut) with both `named_description` and `anonymized_description` (mask country/org names and dates; rescale prices to index = 100).
+Already populated with 2 pre-2025 dev events (`2023_02_eu_ru_diesel_ban` and `2023_09_ru_diesel_ban`). Expand to **8–10 events total**:
+- **2 more Pre-2025 landmark events** (e.g., Apr 2022 US/IEA SPR release, Oct 2022 OPEC+ 2 mb/d cut) with both `named_description` and `anonymized_description` (mask country/org names and dates; rescale prices to index = 100).
 - **4–6 Post-Cutoff (2025–2026) events** (OPEC+ unwind/cut decisions, energy sanctions, tariffs, refinery/shipping disruptions) written strictly from facts known on `announcement_date`.
 
 Must conform to `PolicyEvent` in `src/schemas.py`:
@@ -173,7 +196,7 @@ Must conform to `PolicyEvent` in `src/schemas.py`:
 ```
 
 ### Task B: National Champion Dossiers (`data/dossiers/*.yaml`)
-Populate 4 files: `saudi_arabia.yaml`, `russia.yaml`, `us_producers_spr.yaml`, `china_soes.yaml`.
+All 4 files (`saudi_arabia.yaml`, `russia.yaml`, `us_producers_spr.yaml`, `china_soes.yaml`) currently contain `2022-12-31` and `2023-08-31` pre-event snapshots. Add pre-2022 snapshots (for 2022 events) and `2024–2026` pre-event snapshots (for post-cutoff events).
 **Every fact must carry an `as_of_date`** so `ChampionDossier.filter_as_of(event_date)` automatically excludes anything dated `>= event_date`.
 
 Must conform to `ChampionDossier` in `src/schemas.py`:

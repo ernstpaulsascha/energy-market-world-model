@@ -23,6 +23,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOSSIERS_DIR = PROJECT_ROOT / "data" / "dossiers"
 DEFAULT_SPARE_CAPACITY_MBD = 1.0
 
+REDIRECT_MITIGATION_WEIGHTS: dict[str, float] = {
+    "low": 0.10,
+    "medium": 0.25,
+    "high": 0.45,
+}
+
 ANONYMIZED_ACTOR_LABELS: dict[str, str] = {
     "saudi_arabia": "Swing Exporter A",
     "russia": "Sanctioned Exporter B",
@@ -76,6 +82,23 @@ def latest_spare_capacity_mbd(dossier: ChampionDossier | None) -> float:
         return DEFAULT_SPARE_CAPACITY_MBD
     latest = max(dossier.structural_snapshots, key=lambda s: s.as_of_date)
     return float(latest.spare_capacity_mbd)
+
+
+def compute_export_redirect_mitigation(
+    actions: Iterable[ChampionAction],
+    *,
+    max_mitigation: float = 0.50,
+) -> float:
+    """Compute fraction of a negative supply/embargo shock offset by trade-flow rerouting.
+
+    Uses the highest active redirect intent among affected actors (e.g., shadow-fleet
+    rerouting by a sanctioned exporter or Chinese/US product-flow arbitrage), capped at
+    `max_mitigation` so physical disruptions are never fully erased.
+    """
+    weights = [REDIRECT_MITIGATION_WEIGHTS.get(a.export_redirect_intent, 0.0) for a in actions]
+    if not weights:
+        return 0.0
+    return min(float(max_mitigation), max(weights))
 
 
 def _display_actor(actor_id: str, mode: RolloutMode) -> str:

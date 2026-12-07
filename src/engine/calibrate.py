@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import logging
 from dataclasses import asdict, dataclass
@@ -23,8 +24,15 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 
+from src.agents.champions import (
+    DEFAULT_DOSSIERS_DIR,
+    compute_export_redirect_mitigation,
+    latest_spare_capacity_mbd,
+    load_champion_dossiers,
+)
+from src.agents.traders import load_trader_personas
 from src.engine.market_engine import DEFAULT_ENGINE_YAML, EngineParams, ExplicitMarketEngine
-from src.schemas import COTNetPositions, MarketState
+from src.schemas import COTNetPositions, ChampionAction, MarketState, PolicyEvent, TraderAction
 
 logger = logging.getLogger(__name__)
 
@@ -188,14 +196,14 @@ def calibrate_engine_params(
         trader_flow_contract_scale=round(trader_scale, 1),
         wti_intercept=round(float(reg_wti.intercept_), 6),
         beta_inv_wti=round(beta_inv_wti, 6),
-        beta_shock_wti=0.040,
+        beta_shock_wti=0.018,
         lambda_prod_wti=round(lambda_prod_wti, 4),
         lambda_swap_wti=round(lambda_swap_wti, 4),
         lambda_mm_wti=round(lambda_mm_wti, 4),
         crack_intercept=round(float(reg_crack.intercept_), 5),
         beta_mr_crack=round(beta_mr_crack, 5),
         beta_inv_crack=round(beta_inv_crack, 5),
-        beta_shock_crack=3.50,
+        beta_shock_crack=1.80,
         lambda_mm_crack=round(lambda_mm_crack, 4),
     )
 
@@ -313,14 +321,177 @@ def evaluate_standalone_oos(
     }
 
 
+def _replay_trace_rmse(
+    panel_pre_test: pd.DataFrame,
+    event: PolicyEvent,
+    trace_records: list[dict],
+    params: EngineParams,
+) -> tuple[float, float]:
+    """Replay Layer 1 using recorded agent actions from a dev-event JSONL trace."""
+    indexed = panel_pre_test.sort_values("week_date").reset_index(drop=True)
+    pre_rows = indexed[indexed["week_date"] <= pd.Timestamp(event.announcement_date)]
+    if pre_rows.empty:
+        raise ValueError(f"No pre-event state for {event.event_id}")
+    start_idx = int(pre_rows.index[-1])
+    horizon = len(trace_records)
+    actual_window = indexed.iloc[start_idx : start_idx + horizon + 1].reset_index(drop=True)
+
+    personas = load_trader_personas()
+    dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=event.announcement_date)
+    engine = ExplicitMarketEngine(params=params, enforce_constraints=True, trader_personas=personas)
+
+    state = _row_to_state(actual_window.iloc[0])
+    stocks = float(actual_window.iloc[0]["distillate_stocks"])
+    oi = float(actual_window.iloc[0]["cot_total_oi"])
+
+    active_champ_delta_mbd = 0.0
+    active_redirect = 0.0
+    last_trigger_week: int | None = None
+
+    wti_sq_errs: list[float] = []
+    crack_sq_errs: list[float] = []
+
+    for week_idx, rec in enumerate(trace_records):
+        champ_actions = [ChampionAction.model_validate(c) for c in rec.get("champion_actions", [])]
+        trader_actions = [TraderAction.model_validate(t) for t in rec.get("trader_actions", [])]
+
+        if champ_actions:
+            raw_champ_mbd = sum(
+                c.actual_supply_delta_pct_spare * latest_spare_capacity_mbd(dossiers.get(c.actor))
+                for c in champ_actions
+            )
+            active_champ_delta_mbd = raw_champ_mbd * params.champion_supply_scale
+            active_redirect = compute_export_redirect_mitigation(
+                champ_actions, max_mitigation=params.export_redirect_max_mitigation
+            )
+            last_trigger_week = week_idx
+
+        if week_idx < event.duration_weeks:
+            raw_pol = event.initial_supply_shock_mbd * (params.shock_decay ** week_idx)
+            pol_mbd = raw_pol * (1.0 - active_redirect) if raw_pol < 0.0 else raw_pol
+        else:
+            pol_mbd = 0.0
+
+        champ_mbd = (
+            active_champ_delta_mbd * (params.shock_decay ** (week_idx - last_trigger_week))
+            if last_trigger_week is not None
+            else 0.0
+        )
+
+        state, diag = engine.step(
+            state,
+            net_supply_shock_mbd=pol_mbd + champ_mbd,
+            trader_actions=trader_actions,
+            stocks_kbbl=stocks,
+            cot_total_oi=oi,
+        )
+        stocks = diag.next_stocks_kbbl
+
+        target_row = actual_window.iloc[week_idx + 1]
+        wti_sq_errs.append((state.wti_price - float(target_row["wti_price"])) ** 2)
+        crack_sq_errs.append((state.crack_spread - float(target_row["crack_spread"])) ** 2)
+
+    return float(np.sqrt(np.mean(wti_sq_errs))), float(np.sqrt(np.mean(crack_sq_errs)))
+
+
+def tune_layer1_layer2_adapters(
+    panel_pre_test: pd.DataFrame,
+    base_params: EngineParams,
+    dev_events: list[PolicyEvent],
+    trace_paths: dict[str, Path],
+) -> tuple[EngineParams, dict[str, float | int | list[str]]]:
+    """Tune ONLY Layer 1 <-> Layer 2 scaling adapters on strictly pre-2025 dev events.
+
+    Never touches 2025-2026 test events or Ridge-calibrated 2010-2021 elasticities.
+    """
+    dev_only = [
+        ev for ev in dev_events
+        if ev.split == "dev_pre2025" and ev.event_id in trace_paths and trace_paths[ev.event_id].exists()
+    ]
+    if not dev_only:
+        raise ValueError("No pre-2025 dev event JSONL traces found for adapter tuning.")
+
+    traces: dict[str, list[dict]] = {
+        ev.event_id: [
+            json.loads(line)
+            for line in trace_paths[ev.event_id].read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        for ev in dev_only
+    }
+
+    # Baseline score before adapter tuning (with Day 2 defaults)
+    pre_day4_params = base_params.model_copy(
+        update={
+            "beta_shock_wti": 0.040,
+            "beta_shock_crack": 3.50,
+            "shock_decay": 0.55,
+            "champion_supply_scale": 0.40,
+            "export_redirect_max_mitigation": 0.0,
+        }
+    )
+    before_scores = [_replay_trace_rmse(panel_pre_test, ev, traces[ev.event_id], pre_day4_params) for ev in dev_only]
+    before_wti_rmse = float(np.mean([s[0] for s in before_scores]))
+    before_crack_rmse = float(np.mean([s[1] for s in before_scores]))
+
+    # Compact, economically bounded grid (preserves positive shock elasticities for monotonicity)
+    grid = itertools.product(
+        (0.015, 0.020, 0.025),    # beta_shock_wti
+        (1.25, 1.75, 2.25),       # beta_shock_crack
+        (0.35, 0.45, 0.55),       # shock_decay
+        (0.20, 0.30, 0.40),       # champion_supply_scale
+        (0.45,),                  # export_redirect_max_mitigation
+    )
+
+    best_loss = float("inf")
+    best_params = base_params
+    best_wti_rmse = before_wti_rmse
+    best_crack_rmse = before_crack_rmse
+
+    for b_wti, b_crk, decay, c_scale, redir_cap in grid:
+        cand = base_params.model_copy(
+            update={
+                "beta_shock_wti": b_wti,
+                "beta_shock_crack": b_crk,
+                "shock_decay": decay,
+                "champion_supply_scale": c_scale,
+                "export_redirect_max_mitigation": redir_cap,
+            }
+        )
+        scores = [_replay_trace_rmse(panel_pre_test, ev, traces[ev.event_id], cand) for ev in dev_only]
+        mean_wti = float(np.mean([s[0] for s in scores]))
+        mean_crk = float(np.mean([s[1] for s in scores]))
+        # Equal-weighted relative objective (WTI ~$80, Crack ~$45)
+        loss = mean_wti + mean_crk
+        if loss < best_loss:
+            best_loss = loss
+            best_params = cand
+            best_wti_rmse = mean_wti
+            best_crack_rmse = mean_crk
+
+    summary: dict[str, float | int | list[str]] = {
+        "dev_events_used": [ev.event_id for ev in dev_only],
+        "before_dev_wti_rmse": round(before_wti_rmse, 3),
+        "before_dev_crack_rmse": round(before_crack_rmse, 3),
+        "after_dev_wti_rmse": round(best_wti_rmse, 3),
+        "after_dev_crack_rmse": round(best_crack_rmse, 3),
+    }
+    return best_params, summary
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parser = argparse.ArgumentParser(
-        description="Calibrate Layer 1 engine on 2010-2021 and validate standalone stability on 2022-2024."
+        description="Calibrate Layer 1 engine on 2010-2021, optionally tune Layer 1-2 adapters on pre-2025 dev events, and validate on 2022-2024."
     )
     parser.add_argument("--panel", type=Path, default=DEFAULT_PANEL_PARQUET, help="Input weekly_panel.parquet.")
     parser.add_argument("--out", type=Path, default=DEFAULT_ENGINE_YAML, help="Output configs/engine.yaml.")
     parser.add_argument("--alpha", type=float, default=0.05, help="Normalized Ridge L2 regularization strength.")
+    parser.add_argument(
+        "--tune-dev-adapters",
+        action="store_true",
+        help="Also tune Layer 1 <-> Layer 2 scaling adapters strictly on pre-2025 dev event traces.",
+    )
     args = parser.parse_args()
 
     panel = pd.read_parquet(args.panel)
@@ -328,6 +499,20 @@ def main() -> None:
     panel_pre_test = panel[panel["week_date"] <= pd.Timestamp(VAL_END_DATE)].copy()
 
     params, fit_info = calibrate_engine_params(panel_pre_test, ridge_alpha=args.alpha)
+
+    adapter_tuning_summary: dict | None = None
+    if args.tune_dev_adapters:
+        from src.simulation.rollout import load_golden_events
+
+        dev_events = load_golden_events()
+        trace_paths = {
+            "2023_02_eu_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_feb2023_qwen.jsonl",
+            "2023_09_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_sep2023_qwen.jsonl",
+        }
+        params, adapter_tuning_summary = tune_layer1_layer2_adapters(
+            panel_pre_test, params, dev_events, trace_paths
+        )
+
     oos = evaluate_standalone_oos(panel_pre_test, params)
 
     report = CalibrationReport(
@@ -352,15 +537,21 @@ def main() -> None:
         oos_8w_all_finite=bool(oos["oos_8w_all_finite"]),
     )
 
-    metadata = {
+    metadata: dict = {
         "calibrated_at_utc": datetime.now(timezone.utc).isoformat(),
         "note": "Fitted strictly on 2010-2021; standalone OOS validated on 2022-2024; 2025-2026 untouched.",
         "calibration_report": asdict(report),
     }
+    if adapter_tuning_summary is not None:
+        metadata["dev_adapter_tuning"] = adapter_tuning_summary
+
     params.to_yaml(args.out, metadata=metadata)
 
     logger.info("Saved calibrated Layer 1 parameters to %s", args.out)
-    print(json.dumps({"params": params.model_dump(), "report": asdict(report)}, indent=2))
+    output_payload: dict = {"params": params.model_dump(), "report": asdict(report)}
+    if adapter_tuning_summary is not None:
+        output_payload["dev_adapter_tuning"] = adapter_tuning_summary
+    print(json.dumps(output_payload, indent=2))
 
 
 if __name__ == "__main__":

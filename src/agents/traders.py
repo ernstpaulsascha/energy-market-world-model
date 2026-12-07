@@ -105,6 +105,90 @@ class TraderPopulation:
             self.pnl_history[persona.persona_id].append(wk_pnl)
             self.cum_pnl[persona.persona_id] += wk_pnl
 
+    def _archetype_cue(
+        self,
+        persona: TraderPersonaConfig,
+        *,
+        event: PolicyEvent,
+        state: MarketState,
+        week_idx: int,
+        mode: RolloutMode,
+        initial_wti: float,
+        ret_1w_pct: float | None,
+        ret_win_pct: float | None,
+        inv_z_1w_chg: float | None,
+        current_position: float,
+        was_var_clipped: bool,
+        recent_champion_signals: list[ChampionAction],
+    ) -> str:
+        """Compute a crisp, state-dependent quantitative desk cue tailored to each archetype."""
+        pid = persona.persona_id
+        r1 = 0.0 if ret_1w_pct is None else ret_1w_pct
+        rw = 0.0 if ret_win_pct is None else ret_win_pct
+        dz = 0.0 if inv_z_1w_chg is None else inv_z_1w_chg
+        mm_net = state.cot_net_by_group.managed_money
+        cum_pnl_pct = self.cum_pnl[pid] * 100.0
+        high_redirect = any(c.export_redirect_intent == "high" for c in recent_champion_signals)
+
+        if pid == "hedger_producer_1":
+            if state.wti_price >= 72.0 and (week_idx == 0 or r1 >= 0.5):
+                level = f"${state.wti_price:.1f}/bbl" if mode == "named" else f"{(state.wti_price / max(initial_wti, 1e-6)) * 100:.1f} idx"
+                return f"Desk signal: Crude ({level}) is well above producer breakeven -> FAVOR SELLING HEDGES (negative delta)."
+            if r1 <= -2.0 or state.wti_price < 66.0:
+                return "Desk signal: Crude weakness -> FAVOR COVERING/LIFTING SHORT HEDGES (positive delta)."
+            return "Desk signal: Crude stable -> maintain hedge ratio (small or zero delta)."
+
+        if pid == "hedger_refiner_1":
+            if state.crack_spread >= 32.0:
+                return "Desk signal: Diesel crack margin is historically elevated -> FAVOR LOCKING IN MARGINS BY SELLING (negative delta)."
+            if state.crack_spread <= 22.0:
+                return "Desk signal: Diesel crack margin compressed -> FAVOR LIFTING SHORT HEDGES (positive delta)."
+            return "Desk signal: Mid-range crack spread -> modest hedging adjustment."
+
+        if pid == "swap_dealer_1":
+            if r1 > 1.0 or mm_net > 180_000.0:
+                return (
+                    f"Desk signal: Managed Money crowded long ({mm_net:,.0f} net) / price up {r1:+.1f}% "
+                    "-> INTERMEDIATE AS CONTRARIAN SELLER (negative delta)."
+                )
+            if r1 < -1.0 or mm_net < 120_000.0:
+                return "Desk signal: Speculative selling / de-risking -> ABSORB FLOW AS BUYER (positive delta)."
+            return "Desk signal: Balanced OTC flow -> stay near neutral."
+
+        if pid == "mm_trend_cta_1":
+            if was_var_clipped or state.realized_vol >= 0.50:
+                return f"Desk signal: Volatility spike (Vol={state.realized_vol:.2f}) / VaR stop -> DELEVERAGE TOWARD 0.0."
+            if r1 > 1.0 or rw > 2.5 or (week_idx == 0 and event.initial_supply_shock_mbd < 0):
+                return f"Desk signal: Positive trend impulse (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL BUY (positive delta)."
+            if r1 < -1.0 or rw < -2.5 or (week_idx == 0 and event.initial_supply_shock_mbd > 0):
+                return f"Desk signal: Negative trend impulse (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL SELL (negative delta)."
+            return "Desk signal: Flat trend -> hold current position (0.0)."
+
+        if pid == "mm_fundamental_1":
+            if dz > 0.10 or state.distillate_inv_z > 0.0:
+                return (
+                    f"Desk signal: Distillate stocks rebuilding (InvZ={state.distillate_inv_z:+.2f}, ΔInvZ={dz:+.2f}) "
+                    "-> FADE RALLY / TAKE PROFITS (negative delta)."
+                )
+            if state.distillate_inv_z < -0.5 and dz <= 0.05:
+                size_note = "modest size (temporary shock)" if event.framing == "temporary" else "high conviction (permanent shock)"
+                return f"Desk signal: Tight inventories (InvZ={state.distillate_inv_z:+.2f}) -> BULLISH {size_note} (positive delta)."
+            return "Desk signal: Mixed physical balance -> hold or trim."
+
+        if pid == "mm_macro_1":
+            if week_idx <= 2 and current_position < 0.6:
+                if event.framing == "permanent":
+                    return "Desk signal: Early permanent geopolitical shock -> ESTABLISH TAIL-RISK LONG (positive delta)."
+                return "Desk signal: Early temporary policy ban -> MODEST TACTICAL LONG (+0.10 to +0.25)."
+            if high_redirect or cum_pnl_pct >= 2.5 or week_idx >= max(3, event.duration_weeks):
+                return (
+                    f"Desk signal: Shock aging / rerouting active (week t={week_idx}, cum_PnL={cum_pnl_pct:+.1f}%) "
+                    "-> TAKE PROFITS / ROTATE OUT (negative delta)."
+                )
+            return "Desk signal: Monitor macro tail risk -> hold or trim."
+
+        return "Desk signal: Follow your mandate and risk limits."
+
     def _build_prompts(
         self,
         persona: TraderPersonaConfig,
@@ -135,6 +219,9 @@ class TraderPopulation:
         )
 
         # Compute quantitative market cues (1w & 4w momentum, ΔInvZ, ΔCrack)
+        ret_1w_pct: float | None = None
+        ret_win_pct: float | None = None
+        inv_z_1w_chg: float | None = None
         if self.state_history:
             prev = self.state_history[-1]
             ret_1w_pct = (state.wti_price / prev.wti_price - 1.0) * 100.0
@@ -149,6 +236,21 @@ class TraderPopulation:
             )
         else:
             cues_line = "Momentum & Fundamental Changes: initial shock week (t=0)"
+
+        archetype_cue = self._archetype_cue(
+            persona,
+            event=event,
+            state=state,
+            week_idx=week_idx,
+            mode=mode,
+            initial_wti=initial_wti,
+            ret_1w_pct=ret_1w_pct,
+            ret_win_pct=ret_win_pct,
+            inv_z_1w_chg=inv_z_1w_chg,
+            current_position=current_position,
+            was_var_clipped=was_var_clipped,
+            recent_champion_signals=recent_champion_signals,
+        )
 
         # Format rolling state history
         if self.state_history:
@@ -219,7 +321,8 @@ class TraderPopulation:
             f"- CFTC COT Net: Producer={state.cot_net_by_group.producer:,.0f}, "
             f"Swap={state.cot_net_by_group.swap_dealer:,.0f}, "
             f"ManagedMoney={state.cot_net_by_group.managed_money:,.0f}\n"
-            f"- {cues_line}\n\n"
+            f"- {cues_line}\n"
+            f"- {archetype_cue}\n\n"
             f"Recent Market History:\n{history_block}\n\n"
             f"Your Recent Trades & PnL:\n{own_block}\n\n"
             f"Output your weekly TraderAction (delta to add/subtract from current_position={current_position:+.2f}) "

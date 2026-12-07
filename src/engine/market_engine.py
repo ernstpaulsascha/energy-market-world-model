@@ -46,25 +46,29 @@ class EngineParams(BaseModel):
     base_refinery_util_pct: float = Field(default=88.3, ge=0.0, le=100.0)
     min_refinery_util_pct: float = Field(default=55.0, ge=0.0, le=100.0)
     max_refinery_util_pct: float = Field(default=98.5, ge=0.0, le=100.0)
-    max_weekly_util_step_pct: float = Field(default=2.5, gt=0.0)
-    refinery_crack_elasticity: float = Field(default=0.08, ge=0.0)
+    max_weekly_util_step_pct: float = Field(default=1.5, gt=0.0)
+    refinery_crack_elasticity: float = Field(default=0.025, ge=0.0)
+    refinery_util_mean_reversion: float = Field(default=0.08, ge=0.0, le=1.0)
 
     base_distillate_demand_kbd: float = Field(default=3_868.0, gt=0.0)
     base_distillate_exports_kbd: float = Field(default=1_101.0, gt=0.0)
     demand_price_elasticity: float = Field(default=-0.08, le=0.0)
     global_to_us_distillate_share: float = Field(default=0.25, ge=0.0, le=1.0)
 
-    # --- Reference market scales (2010-2021) ---
+    # --- Reference market scales & Layer 1 <-> Layer 2 scaling adapters ---
     reference_wti_price: float = Field(default=72.0, gt=0.0)
     reference_crack_spread: float = Field(default=24.5, gt=0.0)
     reference_cot_oi: float = Field(default=2_238_550.0, gt=0.0)
     # Scaling adapter: how many COT contracts correspond to a full 1.0 risk-budget move
-    trader_flow_contract_scale: float = Field(default=25_000.0, gt=0.0)
+    trader_flow_contract_scale: float = Field(default=22_000.0, gt=0.0)
+    shock_decay: float = Field(default=0.40, gt=0.0, le=1.0)
+    champion_supply_scale: float = Field(default=0.30, ge=0.0, le=2.0)
+    export_redirect_max_mitigation: float = Field(default=0.45, ge=0.0, le=0.9)
 
     # --- Calibrated WTI log-return clearing elasticities ---
     wti_intercept: float = Field(default=0.0)
     beta_inv_wti: float = Field(default=-0.015)
-    beta_shock_wti: float = Field(default=0.040, ge=0.0)
+    beta_shock_wti: float = Field(default=0.018, ge=0.0)
     lambda_prod_wti: float = Field(default=-0.40)
     lambda_swap_wti: float = Field(default=-0.30)
     lambda_mm_wti: float = Field(default=1.40)
@@ -73,7 +77,7 @@ class EngineParams(BaseModel):
     crack_intercept: float = Field(default=0.0)
     beta_mr_crack: float = Field(default=0.06, ge=0.0, le=1.0)
     beta_inv_crack: float = Field(default=-1.20)
-    beta_shock_crack: float = Field(default=3.50, ge=0.0)
+    beta_shock_crack: float = Field(default=1.80, ge=0.0)
     lambda_mm_crack: float = Field(default=15.0)
 
     # --- Nonlinear tightness convexity & risk/stability bounds ---
@@ -278,8 +282,11 @@ class ExplicitMarketEngine:
         # ------------------------------------------------------------------
         prev_stocks = float(stocks_kbbl) if stocks_kbbl is not None else self.stocks_from_z(state.distillate_inv_z)
 
-        # Refinery utilization responds smoothly to crack-spread incentives within hard bounds
-        raw_util_delta = p.refinery_crack_elasticity * (state.crack_spread - p.reference_crack_spread)
+        # Refinery utilization responds smoothly to crack-spread incentives with seasonal mean reversion
+        raw_util_delta = (
+            p.refinery_crack_elasticity * (state.crack_spread - p.reference_crack_spread)
+            + p.refinery_util_mean_reversion * (p.base_refinery_util_pct - state.refinery_util)
+        )
         if self.enforce_constraints:
             util_delta = max(-p.max_weekly_util_step_pct, min(p.max_weekly_util_step_pct, raw_util_delta))
             next_util = max(p.min_refinery_util_pct, min(p.max_refinery_util_pct, state.refinery_util + util_delta))

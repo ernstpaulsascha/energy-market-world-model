@@ -29,6 +29,7 @@ import yaml
 from src.agents.champions import (
     DEFAULT_DOSSIERS_DIR,
     ChampionAgentPopulation,
+    compute_export_redirect_mitigation,
     load_champion_dossiers,
     should_trigger_champions,
 )
@@ -118,14 +119,16 @@ def run_rollout(
     initial_stocks_kbbl: float | None = None,
     initial_cot_total_oi: float | None = None,
     initial_trader_positions: dict[str, float] | None = None,
-    shock_decay: float = 0.55,
-    champion_supply_scale: float = 0.40,
+    shock_decay: float | None = None,
+    champion_supply_scale: float | None = None,
     log_path: Path | str | None = None,
 ) -> RolloutResult:
     """Execute a coupled multi-week world-model rollout (Layer 2A -> Layer 2B -> Layer 1)."""
     params = engine_params or (
         EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
     )
+    eff_shock_decay = params.shock_decay if shock_decay is None else float(shock_decay)
+    eff_champ_scale = params.champion_supply_scale if champion_supply_scale is None else float(champion_supply_scale)
     personas = load_trader_personas(traders_yaml)
     # Anti-leakage: strictly exclude every dossier fact dated >= event.announcement_date
     dossiers = load_champion_dossiers(dossiers_dir, cutoff_date=event.announcement_date)
@@ -153,6 +156,7 @@ def run_rollout(
     last_trigger_wti: float | None = None
     last_trigger_week: int | None = None
     active_champion_delta_mbd = 0.0
+    active_redirect_mitigation = 0.0
     last_champion_signals: list[ChampionAction] = []
     last_var_clipped: list[str] = []
 
@@ -181,7 +185,11 @@ def run_rollout(
                     initial_wti=initial_wti,
                 )
                 champion_actions_by_week[week_idx] = week_champ_actions
-                active_champion_delta_mbd = champ_delta_mbd * champion_supply_scale
+                active_champion_delta_mbd = champ_delta_mbd * eff_champ_scale
+                active_redirect_mitigation = compute_export_redirect_mitigation(
+                    week_champ_actions,
+                    max_mitigation=params.export_redirect_max_mitigation,
+                )
                 last_champion_signals = week_champ_actions
                 last_trigger_wti = current_state.wti_price
                 last_trigger_week = week_idx
@@ -201,15 +209,20 @@ def run_rollout(
             )
             trader_actions_by_week[week_idx] = week_trader_actions
 
-            # 3. Compute effective weekly supply impulse (policy shock + endogenous champion response)
+            # 3. Compute effective weekly supply impulse (policy shock mitigated by rerouting + champion delta)
             if week_idx < event.duration_weeks:
-                policy_impulse_mbd = event.initial_supply_shock_mbd * (shock_decay ** week_idx)
+                raw_policy_mbd = event.initial_supply_shock_mbd * (eff_shock_decay ** week_idx)
+                if raw_policy_mbd < 0.0:
+                    # Trade-flow rerouting mitigates a fraction of negative export/embargo shocks
+                    policy_impulse_mbd = raw_policy_mbd * (1.0 - active_redirect_mitigation)
+                else:
+                    policy_impulse_mbd = raw_policy_mbd
             else:
                 policy_impulse_mbd = 0.0
 
             if last_trigger_week is not None:
                 weeks_since_champ = week_idx - last_trigger_week
-                champ_impulse_mbd = active_champion_delta_mbd * (shock_decay ** weeks_since_champ)
+                champ_impulse_mbd = active_champion_delta_mbd * (eff_shock_decay ** weeks_since_champ)
             else:
                 champ_impulse_mbd = 0.0
 

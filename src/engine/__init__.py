@@ -11,7 +11,12 @@ _ENGINE_EXPORTS = {
     "StepDiagnostics",
     "TraderBookEntry",
 }
-_CAL_EXPORTS = {"CalibrationReport", "calibrate_engine_params", "evaluate_standalone_oos"}
+_CAL_EXPORTS = {
+    "CalibrationReport",
+    "calibrate_engine_params",
+    "evaluate_standalone_oos",
+    "tune_layer1_layer2_adapters",
+}
 
 __all__ = sorted(_ENGINE_EXPORTS | _CAL_EXPORTS)
 

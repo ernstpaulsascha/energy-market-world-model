@@ -7,6 +7,7 @@ from typing import Any
 _CHAMP_EXPORTS = {
     "DEFAULT_DOSSIERS_DIR",
     "ChampionAgentPopulation",
+    "compute_export_redirect_mitigation",
     "latest_spare_capacity_mbd",
     "load_champion_dossiers",
     "should_trigger_champions",

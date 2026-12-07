@@ -6,6 +6,7 @@ from pathlib import Path
 from src.agents.champions import (
     DEFAULT_DOSSIERS_DIR,
     ChampionAgentPopulation,
+    compute_export_redirect_mitigation,
     load_champion_dossiers,
 )
 from src.agents.traders import (
@@ -14,7 +15,7 @@ from src.agents.traders import (
     load_trader_personas,
 )
 from src.llm.client import LLMClient
-from src.schemas import COTNetPositions, MarketState
+from src.schemas import COTNetPositions, ChampionAction, MarketState
 from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
 
 
@@ -146,3 +147,59 @@ def test_both_2023_diesel_bans_run_end_to_end_mock(tmp_path: Path) -> None:
             assert len(res.weekly_states) == 9
             assert 0 in res.champion_actions and 4 in res.champion_actions
             assert len(res.trader_actions) == 8
+
+
+def test_sharpened_archetype_cues_diverge_by_cot_group(tmp_path: Path) -> None:
+    event = get_event_by_id("2023_09_ru_diesel_ban")
+    personas = {p.persona_id: p for p in load_trader_personas()}
+    hot_state = _state(date(2023, 9, 22), wti=92.0, crack=48.0, inv_z=-1.0)
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "cues.sqlite") as client:
+        pop = TraderPopulation(client, list(personas.values()), memory_window=4)
+        pop.state_history.append(_state(date(2023, 9, 15), wti=88.0, crack=45.0, inv_z=-0.9))
+
+        cues = {}
+        for pid, persona in personas.items():
+            _, usr_p = pop._build_prompts(
+                persona,
+                event=event,
+                state=hot_state,
+                week_idx=1,
+                mode="named",
+                initial_wti=88.0,
+                current_position=0.0,
+                was_var_clipped=False,
+                recent_champion_signals=[],
+            )
+            cues[pid] = usr_p
+
+        # Producers & Swap Dealer get short-hedging / contrarian sell cues on a rally
+        assert "negative delta" in cues["hedger_producer_1"]
+        assert "negative delta" in cues["hedger_refiner_1"]
+        assert "negative delta" in cues["swap_dealer_1"]
+        # Managed Money sub-archetypes get distinct bullish / momentum / tactical cues
+        assert "MECHANICAL BUY" in cues["mm_trend_cta_1"]
+        assert "BULLISH" in cues["mm_fundamental_1"]
+        assert "TACTICAL LONG" in cues["mm_macro_1"]
+
+
+def test_export_redirect_mitigation_scaling() -> None:
+    low_act = ChampionAction(
+        actor="saudi_arabia",
+        reflection="Steady.",
+        public_stance="hold_quota",
+        actual_supply_delta_pct_spare=0.0,
+        export_redirect_intent="low",
+        confidence=0.8,
+    )
+    high_act = ChampionAction(
+        actor="russia",
+        reflection="Rerouting via alternate buyers.",
+        public_stance="retaliate",
+        actual_supply_delta_pct_spare=-0.3,
+        export_redirect_intent="high",
+        confidence=0.85,
+    )
+    assert compute_export_redirect_mitigation([]) == 0.0
+    assert compute_export_redirect_mitigation([low_act]) == 0.10
+    assert compute_export_redirect_mitigation([low_act, high_act], max_mitigation=0.45) == 0.45

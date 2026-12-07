@@ -1,5 +1,5 @@
 metadata:
-  calibrated_at_utc: '2026-12-07T08:00:12.308020+00:00'
+  calibrated_at_utc: '2026-12-07T09:17:50.767849+00:00'
   note: Fitted strictly on 2010-2021; standalone OOS validated on 2022-2024; 2025-2026
     untouched.
   calibration_report:
@@ -11,17 +11,25 @@ metadata:
     val_end: '2024-12-27'
     val_rows: 156
     ridge_alpha: 0.05
-    oos_1w_wti_ret_rmse: 0.03527
-    oos_1w_wti_ret_corr: 0.5353
-    oos_1w_wti_dir_acc: 0.7226
-    oos_1w_crack_change_rmse: 6.9581
-    oos_1w_crack_change_corr: 0.0252
+    oos_1w_wti_ret_rmse: 0.03529
+    oos_1w_wti_ret_corr: 0.535
+    oos_1w_wti_dir_acc: 0.729
+    oos_1w_crack_change_rmse: 6.9565
+    oos_1w_crack_change_corr: 0.0259
     oos_8w_windows: 148
-    oos_8w_wti_price_rmse: 5.812
-    oos_8w_crack_price_rmse: 15.094
-    oos_8w_max_wti_price: 119.53
-    oos_8w_min_wti_price: 67.39
+    oos_8w_wti_price_rmse: 5.825
+    oos_8w_crack_price_rmse: 15.034
+    oos_8w_max_wti_price: 119.56
+    oos_8w_min_wti_price: 67.4
     oos_8w_all_finite: true
+  dev_adapter_tuning:
+    dev_events_used:
+    - 2023_02_eu_ru_diesel_ban
+    - 2023_09_ru_diesel_ban
+    before_dev_wti_rmse: 16.244
+    before_dev_crack_rmse: 13.805
+    after_dev_wti_rmse: 8.777
+    after_dev_crack_rmse: 6.775
 params:
   seasonal_norm_stocks_kbbl: 138978.3
   seasonal_std_stocks_kbbl: 14888.4
@@ -30,8 +38,9 @@ params:
   base_refinery_util_pct: 88.28
   min_refinery_util_pct: 55.0
   max_refinery_util_pct: 98.5
-  max_weekly_util_step_pct: 2.5
-  refinery_crack_elasticity: 0.08
+  max_weekly_util_step_pct: 1.5
+  refinery_crack_elasticity: 0.025
+  refinery_util_mean_reversion: 0.08
   base_distillate_demand_kbd: 3868.1
   base_distillate_exports_kbd: 1100.6
   demand_price_elasticity: -0.08
@@ -40,16 +49,19 @@ params:
   reference_crack_spread: 22.4
   reference_cot_oi: 2238549.9
   trader_flow_contract_scale: 28400.0
+  shock_decay: 0.35
+  champion_supply_scale: 0.4
+  export_redirect_max_mitigation: 0.45
   wti_intercept: 0.000816
   beta_inv_wti: -0.005
-  beta_shock_wti: 0.04
+  beta_shock_wti: 0.015
   lambda_prod_wti: 0.0928
   lambda_swap_wti: 0.0396
   lambda_mm_wti: 1.4885
   crack_intercept: 0.02983
   beta_mr_crack: 0.02243
   beta_inv_crack: -0.72252
-  beta_shock_crack: 3.5
+  beta_shock_crack: 1.25
   lambda_mm_crack: -7.2046
   tightness_convexity: 0.3
   ewma_lambda: 0.94
