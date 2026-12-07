@@ -12,13 +12,13 @@ models:
     api_key: ollama
     model: qwen2.5:7b
     temperature: 0.3
-    max_tokens: 400
+    max_tokens: 250
     timeout_seconds: 120
     # Ollama's OpenAI-compatible endpoint supports JSON mode cleanly
     response_format: json_object
     extra_body:
       options:
-        num_ctx: 8192
+        num_ctx: 2048
 
   llama3.1-8b:
     provider: ollama
@@ -26,12 +26,12 @@ models:
     api_key: ollama
     model: llama3.1:8b
     temperature: 0.3
-    max_tokens: 400
+    max_tokens: 250
     timeout_seconds: 120
     response_format: json_object
     extra_body:
       options:
-        num_ctx: 8192
+        num_ctx: 2048
 
   mock:
     provider: mock

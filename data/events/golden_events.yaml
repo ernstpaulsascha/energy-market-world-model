@@ -1,0 +1,21 @@
+# Curated Golden Events for v1 Evaluation (starter file — expand to 8-10 events in Drop-In Task A)
+# Must strictly conform to PolicyEvent in src/schemas.py.
+
+events:
+  - event_id: "2023_02_eu_ru_diesel_ban"
+    announcement_date: "2023-02-05"
+    split: "dev_pre2025"
+    framing: "permanent"
+    initial_supply_shock_mbd: -1.1
+    duration_weeks: 8
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On February 5, 2023, the European Union embargo on seaborne imports of Russian
+      refined petroleum products—including diesel and gasoil—took effect alongside
+      a G7 price cap of $100/bbl on premium refined products, displacing roughly
+      1.1 mb/d of Russian distillate flows previously bound for Europe.
+    anonymized_description: >
+      A major importing bloc enacted a permanent seaborne import embargo and price
+      cap on refined middle-distillate fuels from a primary seaborne diesel exporter,
+      immediately displacing roughly 1.1 mb/d of traded distillate supply and forcing
+      long-haul trade-flow rerouting across global shipping lanes.

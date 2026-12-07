@@ -1,0 +1,58 @@
+metadata:
+  calibrated_at_utc: '2026-12-07T08:00:12.308020+00:00'
+  note: Fitted strictly on 2010-2021; standalone OOS validated on 2022-2024; 2025-2026
+    untouched.
+  calibration_report:
+    train_start: '2010-06-18'
+    train_end: '2021-12-31'
+    train_rows_used: 598
+    train_rows_excluded_outliers: 5
+    val_start: '2022-01-07'
+    val_end: '2024-12-27'
+    val_rows: 156
+    ridge_alpha: 0.05
+    oos_1w_wti_ret_rmse: 0.03527
+    oos_1w_wti_ret_corr: 0.5353
+    oos_1w_wti_dir_acc: 0.7226
+    oos_1w_crack_change_rmse: 6.9581
+    oos_1w_crack_change_corr: 0.0252
+    oos_8w_windows: 148
+    oos_8w_wti_price_rmse: 5.812
+    oos_8w_crack_price_rmse: 15.094
+    oos_8w_max_wti_price: 119.53
+    oos_8w_min_wti_price: 67.39
+    oos_8w_all_finite: true
+params:
+  seasonal_norm_stocks_kbbl: 138978.3
+  seasonal_std_stocks_kbbl: 14888.4
+  min_distillate_stocks_kbbl: 85000.0
+  max_distillate_stocks_kbbl: 200000.0
+  base_refinery_util_pct: 88.28
+  min_refinery_util_pct: 55.0
+  max_refinery_util_pct: 98.5
+  max_weekly_util_step_pct: 2.5
+  refinery_crack_elasticity: 0.08
+  base_distillate_demand_kbd: 3868.1
+  base_distillate_exports_kbd: 1100.6
+  demand_price_elasticity: -0.08
+  global_to_us_distillate_share: 0.25
+  reference_wti_price: 65.03
+  reference_crack_spread: 22.4
+  reference_cot_oi: 2238549.9
+  trader_flow_contract_scale: 28400.0
+  wti_intercept: 0.000816
+  beta_inv_wti: -0.005
+  beta_shock_wti: 0.04
+  lambda_prod_wti: 0.0928
+  lambda_swap_wti: 0.0396
+  lambda_mm_wti: 1.4885
+  crack_intercept: 0.02983
+  beta_mr_crack: 0.02243
+  beta_inv_crack: -0.72252
+  beta_shock_crack: 3.5
+  lambda_mm_crack: -7.2046
+  tightness_convexity: 0.3
+  ewma_lambda: 0.94
+  max_weekly_wti_log_return: 0.3
+  min_crack_spread_usd: 2.0
+  max_crack_spread_usd: 150.0

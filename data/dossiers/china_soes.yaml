@@ -1,0 +1,15 @@
+actor_id: "china_soes"
+display_name: "China State Oil Majors & MOFCOM (Sinopec / PetroChina / CNOOC)"
+structural_snapshots:
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.5
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Major crude importer with large spare refining capacity; controls global diesel balances via MOFCOM clean-product export quotas."
+historical_statements:
+  - as_of_date: "2022-09-30"
+    summary: "MOFCOM issued an unexpectedly large batch of refined-product export quotas to boost refinery runs and capture high Asian/European diesel cracks."
+compliance_track_record:
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "Opportunistically absorbs discounted sanctioned crude and adjusts refined product exports rapidly when crack spreads widen."

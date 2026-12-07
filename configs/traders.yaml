@@ -1,0 +1,63 @@
+# 6 Stratified CFTC Disaggregated COT Trader Personas (v1)
+# Covers every CFTC category + 3 Managed Money sub-archetypes.
+
+personas:
+  - persona_id: hedger_producer_1
+    name: US Shale Producer Hedger
+    cot_group: producer
+    mandate: >
+      Lock in forward crude realizations above drilling breakevens by selling into
+      price rallies; reduce short hedges when WTI drops toward marginal cost.
+    risk_budget: 1.0
+    var_limit: 0.16
+    horizon_weeks: 12
+
+  - persona_id: hedger_refiner_1
+    name: US Gulf Coast Refiner Hedger
+    cot_group: producer
+    mandate: >
+      Hedge physical diesel crack spreads and distillate inventory margins; sell
+      cracks when ULSD margins spike far above historical norms and lift hedges on tightness.
+    risk_budget: 1.0
+    var_limit: 0.15
+    horizon_weeks: 8
+
+  - persona_id: swap_dealer_1
+    name: Tier-1 Energy Swap Dealer
+    cot_group: swap_dealer
+    mandate: >
+      Intermediate OTC producer hedging and commodity index flows under strict
+      bank balance-sheet and volatility limits; lean against extreme speculative imbalances.
+    risk_budget: 1.2
+    var_limit: 0.10
+    horizon_weeks: 4
+
+  - persona_id: mm_trend_cta_1
+    name: Systematic Trend / CTA Fund
+    cot_group: managed_money
+    mandate: >
+      Follow multi-week WTI and ULSD price momentum with strict volatility-targeted
+      sizing and tight 99% weekly VaR stop-loss deleveraging during vol spikes.
+    risk_budget: 1.5
+    var_limit: 0.06
+    horizon_weeks: 4
+
+  - persona_id: mm_fundamental_1
+    name: Fundamental Energy Hedge Fund
+    cot_group: managed_money
+    mandate: >
+      Trade physical supply-demand balances, distillate inventory z-scores, refinery
+      utilization bottlenecks, and policy duration (temporary vs. permanent shocks).
+    risk_budget: 1.4
+    var_limit: 0.11
+    horizon_weeks: 8
+
+  - persona_id: mm_macro_1
+    name: Global Macro Discretionary Fund
+    cot_group: managed_money
+    mandate: >
+      Position for geopolitical tail risks, sanction cascades, and central-bank /
+      inflation feedback loops across energy complexes with asymmetric conviction.
+    risk_budget: 1.2
+    var_limit: 0.09
+    horizon_weeks: 6

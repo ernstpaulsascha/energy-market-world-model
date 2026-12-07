@@ -1,0 +1,15 @@
+actor_id: "saudi_arabia"
+display_name: "Saudi Arabia (Ministry of Energy / Saudi Aramco)"
+structural_snapshots:
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: 80.9
+    spare_capacity_mbd: 2.5
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Prioritizes OPEC+ cohesion and fiscal stability for Vision 2030 capex; acts as swing producer."
+historical_statements:
+  - as_of_date: "2022-10-05"
+    summary: "OPEC+ announced 2.0 mb/d headline cut citing macro demand uncertainty and preemptive market stability."
+compliance_track_record:
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "Historically high compliance; frequently absorbs overproduction by partners via voluntary cuts."

@@ -157,7 +157,7 @@ def test_ollama_client_two_try_repair_and_caching(tmp_path: Path) -> None:
         first_call = fake_api.completions.calls[0]
         assert first_call["response_format"] == {"type": "json_object"}
         assert first_call["extra_body"]["options"]["seed"] == 11
-        assert first_call["extra_body"]["options"]["num_ctx"] == 8192
+        assert first_call["extra_body"]["options"]["num_ctx"] == 2048
 
         # Second identical call must come straight from SQLite cache (no extra API call)
         cached_result = client.complete_structured("sys prompt", "user prompt", ChampionAction, seed=11)

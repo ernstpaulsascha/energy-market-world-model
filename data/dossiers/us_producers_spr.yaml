@@ -1,0 +1,15 @@
+actor_id: "us_producers_spr"
+display_name: "United States (Private Shale Producers & DOE Strategic Petroleum Reserve)"
+structural_snapshots:
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: 62.0
+    spare_capacity_mbd: 1.2
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Private shale operators prioritize capital discipline over rapid drilling; DOE can deploy SPR during acute consumer fuel spikes."
+historical_statements:
+  - as_of_date: "2022-10-19"
+    summary: "DOE completed 180M bbl SPR drawdown and signaled opportunistic refilling near $67-$72/bbl WTI."
+compliance_track_record:
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "SPR releases execute reliably on announced schedule; private shale supply responds with a 2-6 month lag."

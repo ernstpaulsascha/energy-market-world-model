@@ -1,0 +1,15 @@
+actor_id: "russia"
+display_name: "Russia (Ministry of Energy / Rosneft / Transneft)"
+structural_snapshots:
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: 75.0
+    spare_capacity_mbd: 1.0
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Prioritizes fiscal war-budget revenue and domestic fuel price stability; actively reroutes seaborne flows via shadow fleet."
+historical_statements:
+  - as_of_date: "2022-12-27"
+    summary: "Issued presidential decree banning oil sales to buyers enforcing G7 price cap while signaling potential output cuts."
+compliance_track_record:
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "Frequently announces sharp retaliatory cuts publicly while maintaining higher actual seaborne exports via rerouting."
