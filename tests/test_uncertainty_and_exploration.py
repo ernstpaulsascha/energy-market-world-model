@@ -91,3 +91,56 @@ def test_ucb_24_scenario_grid_and_discovery_benchmark(tmp_path: Path) -> None:
     assert png_p.stat().st_size > 1_000
     loaded = json.loads(json_p.read_text(encoding="utf-8"))
     assert loaded["budget"] == 16
+    md_text = md_p.read_text(encoding="utf-8")
+    assert "Top-4 Recall @ 8" in md_text and "Top-4 Recall @ 16" in md_text
+
+
+def test_ucb_dynamic_headers_and_budget_validation(tmp_path: Path) -> None:
+    import pytest
+    from src.exploration.ucb_search import (
+        ScenarioEvaluation,
+        build_ucb_report_from_evals,
+    )
+
+    grid = build_scenario_grid()
+    synthetic_evals = {
+        s.scenario_id: ScenarioEvaluation(
+            scenario_id=s.scenario_id,
+            severity=s.severity,
+            shock_mbd=s.shock_mbd,
+            framing=s.framing,
+            inventory_regime=s.inventory_regime,
+            crowding_regime=s.crowding_regime,
+            tail_impact=abs(s.shock_mbd) * (2.5 if s.inventory_regime == "tight" else 1.0)
+            + (3.0 if s.crowding_regime == "crowded" else 0.0),
+            peak_wti_abs_move_pct=abs(s.shock_mbd) * 2.0,
+            peak_crack_abs_move_usd=abs(s.shock_mbd) * 1.5,
+            var_cascade_intensity=1.0 if s.crowding_regime == "crowded" else 0.0,
+            observed_stat_std=0.4,
+            observed_epistemic_std=0.6 if s.inventory_regime == "tight" else 0.2,
+        )
+        for s in grid
+    }
+    rep = build_ucb_report_from_evals(
+        grid,
+        synthetic_evals,
+        model_aliases=("m1", "m2"),
+        seeds=(0,),
+        horizon_weeks=4,
+        budget=10,
+        top_k=3,
+        n_mc_baseline=10,
+    )
+    _, md_p, _ = save_ucb_artifacts(rep, out_dir=tmp_path, tag="custom")
+    md_text = md_p.read_text(encoding="utf-8")
+    assert "Top-3 Recall @ 8" in md_text and "Top-3 Recall @ 10" in md_text
+
+    with pytest.raises(ValueError):
+        build_ucb_report_from_evals(
+            grid,
+            synthetic_evals,
+            model_aliases=("m1",),
+            seeds=(0,),
+            horizon_weeks=4,
+            budget=0,
+        )

@@ -76,8 +76,9 @@ class CounterfactualScenario:
     realized_vol: float
 
     def feature_vector(self) -> np.ndarray:
-        """Interpretable 6D feature vector (with regime interactions) for GP surrogate."""
-        shock_norm = abs(self.shock_mbd) / 3.0
+        """Interpretable 6D feature vector (with regime interactions) on [0, 1] for GP surrogate."""
+        # Log-normalize shock magnitude across [-0.5, -1.5, -3.0] mb/d cleanly onto [0.0, 0.613, 1.0]
+        shock_norm = max(0.0, min(1.0, math.log(max(abs(self.shock_mbd), 0.5) / 0.5) / math.log(6.0)))
         is_perm = 1.0 if self.framing == "permanent" else 0.0
         is_tight = 1.0 if self.inventory_regime == "tight" else 0.0
         is_crowded = 1.0 if self.crowding_regime == "crowded" else 0.0
@@ -237,50 +238,81 @@ def evaluate_scenario(
         EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
     )
     personas = load_trader_personas()
-    event, init_state, init_pos = scenario.to_event_and_state()
+    per_model_runs: dict[str, list[tuple[float, float, float, float]]] = {}
+    for alias, client in clients_by_model.items():
+        per_model_runs[alias] = _evaluate_scenario_single_model(
+            scenario,
+            client,
+            seeds=seeds,
+            horizon_weeks=horizon_weeks,
+            engine_params=params,
+            personas=personas,
+        )
+    return _aggregate_scenario_runs(scenario, per_model_runs)
 
+
+def _evaluate_scenario_single_model(
+    scenario: CounterfactualScenario,
+    client: LLMClient,
+    *,
+    seeds: Sequence[int],
+    horizon_weeks: int,
+    engine_params: EngineParams,
+    personas: list,
+) -> list[tuple[float, float, float, float]]:
+    """Run all seeds for a single (scenario, model) pair; returns list of (tail, wti%, crk$, var)."""
+    event, init_state, init_pos = scenario.to_event_and_state()
+    runs: list[tuple[float, float, float, float]] = []
+    for seed in seeds:
+        res = run_rollout(
+            event,
+            init_state,
+            client,
+            mode="anonymized",
+            horizon_weeks=horizon_weeks,
+            seed=int(seed),
+            engine_params=engine_params,
+            initial_trader_positions=init_pos,
+        )
+        post = res.weekly_states[1:]
+        wti_abs_move = max(abs(s.wti_price / init_state.wti_price - 1.0) * 100.0 for s in post)
+        crk_abs_move = max(abs(s.crack_spread - init_state.crack_spread) for s in post)
+
+        # Replay the exact multi-week Layer 1 trader book to capture forced VaR liquidations across t=0..H-1
+        diag_eng = ExplicitMarketEngine(
+            params=engine_params,
+            enforce_constraints=True,
+            trader_personas=personas,
+            initial_positions=init_pos,
+        )
+        total_forced_mm = 0.0
+        for t in range(horizon_weeks):
+            _, forced_liq, _ = diag_eng.process_trader_actions(
+                res.trader_actions.get(t, []),
+                realized_vol_annual=res.weekly_states[t].realized_vol,
+            )
+            total_forced_mm += abs(forced_liq["managed_money"])
+        var_intensity = total_forced_mm / 25_000.0
+        tail_impact = wti_abs_move + 1.0 * crk_abs_move + 2.0 * var_intensity
+        runs.append((tail_impact, wti_abs_move, crk_abs_move, var_intensity))
+    return runs
+
+
+def _aggregate_scenario_runs(
+    scenario: CounterfactualScenario,
+    per_model_runs: dict[str, list[tuple[float, float, float, float]]],
+) -> ScenarioEvaluation:
+    """Aggregate per-model seed metrics into a ScenarioEvaluation with stat & epistemic std."""
     per_model_impacts: dict[str, list[float]] = {}
     all_wti_moves: list[float] = []
     all_crk_moves: list[float] = []
     all_var_intensities: list[float] = []
 
-    for alias, client in clients_by_model.items():
-        impacts: list[float] = []
-        for seed in seeds:
-            res = run_rollout(
-                event,
-                init_state,
-                client,
-                mode="anonymized",
-                horizon_weeks=horizon_weeks,
-                seed=int(seed),
-                engine_params=params,
-                initial_trader_positions=init_pos,
-            )
-            post = res.weekly_states[1:]
-            wti_abs_move = max(abs(s.wti_price / init_state.wti_price - 1.0) * 100.0 for s in post)
-            crk_abs_move = max(abs(s.crack_spread - init_state.crack_spread) for s in post)
-
-            # Measure week-1 forced VaR liquidation intensity directly via Layer 1
-            diag_eng = ExplicitMarketEngine(
-                params=params,
-                enforce_constraints=True,
-                trader_personas=personas,
-                initial_positions=init_pos,
-            )
-            _, diag_w1 = diag_eng.step(
-                init_state,
-                net_supply_shock_mbd=event.initial_supply_shock_mbd,
-                trader_actions=res.trader_actions[0],
-            )
-            var_intensity = abs(diag_w1.forced_liquidation_by_group["managed_money"]) / 25_000.0
-
-            tail_impact = wti_abs_move + 0.5 * crk_abs_move + 4.0 * var_intensity
-            impacts.append(tail_impact)
-            all_wti_moves.append(wti_abs_move)
-            all_crk_moves.append(crk_abs_move)
-            all_var_intensities.append(var_intensity)
-        per_model_impacts[alias] = impacts
+    for alias, runs in per_model_runs.items():
+        per_model_impacts[alias] = [r[0] for r in runs]
+        all_wti_moves.extend(r[1] for r in runs)
+        all_crk_moves.extend(r[2] for r in runs)
+        all_var_intensities.extend(r[3] for r in runs)
 
     # Decompose within-model statistical std & cross-model epistemic std of Tail Impact
     model_means = [float(np.mean(v)) for v in per_model_impacts.values()]
@@ -325,6 +357,9 @@ def _select_ucb_sequence(
             visited_indices.append(idx)
             visited_set.add(idx)
 
+    if budget < 1:
+        raise ValueError(f"UCB budget must be >= 1, got {budget}.")
+
     while len(visited_indices) < budget:
         X_obs = X_all[visited_indices]
         y_obs = np.array([eval_by_id[grid[i].scenario_id].tail_impact for i in visited_indices], dtype=float)
@@ -340,6 +375,18 @@ def _select_ucb_sequence(
             warnings.simplefilter("ignore", ConvergenceWarning)
             gp.fit(X_obs, y_norm)
 
+        # Leak-free surrogate for cross-model epistemic uncertainty fitted strictly on visited points
+        e_obs = np.array([eval_by_id[grid[i].scenario_id].observed_epistemic_std for i in visited_indices], dtype=float)
+        gp_epist: GaussianProcessRegressor | None = None
+        if float(np.max(e_obs)) > 1e-6 and len(visited_indices) >= 2:
+            e_kernel = ConstantKernel(1.0, (0.05, 10.0)) * RBF(length_scale=1.5, length_scale_bounds=(0.3, 5.0)) + WhiteKernel(
+                noise_level=0.1, noise_level_bounds=(1e-3, 1.0)
+            )
+            gp_epist = GaussianProcessRegressor(kernel=e_kernel, normalize_y=True, random_state=42)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ConvergenceWarning)
+                gp_epist.fit(X_obs, e_obs)
+
         best_idx = -1
         best_ucb = -float("inf")
         for idx in range(len(grid)):
@@ -347,9 +394,11 @@ def _select_ucb_sequence(
                 continue
             mu_norm, sigma_norm = gp.predict(X_all[idx : idx + 1], return_std=True)
             mu = float(mu_norm[0]) * y_std + y_mean
-            sigma = float(sigma_norm[0]) * y_std
-            # Include observed cross-model epistemic uncertainty if multi-model data available
-            ucb_score = mu + beta * sigma
+            sigma_gp = float(sigma_norm[0]) * y_std
+            # Combine GP surrogate uncertainty with predicted cross-model epistemic uncertainty
+            epist_pred = max(0.0, float(gp_epist.predict(X_all[idx : idx + 1])[0])) if gp_epist is not None else 0.0
+            total_sigma = math.sqrt(sigma_gp ** 2 + epist_pred ** 2)
+            ucb_score = mu + beta * total_sigma
             if ucb_score > best_ucb:
                 best_ucb = ucb_score
                 best_idx = idx
@@ -385,58 +434,20 @@ def _compute_discovery_curve(
     return best_curve, recall_curve
 
 
-def run_ucb_benchmark(
-    model_aliases: Sequence[str] = ("mock", "mock-alt"),
+def build_ucb_report_from_evals(
+    grid: list[CounterfactualScenario],
+    eval_by_id: dict[str, ScenarioEvaluation],
     *,
-    seeds: Sequence[int] = (0, 1),
-    horizon_weeks: int = 4,
+    model_aliases: Sequence[str],
+    seeds: Sequence[int],
+    horizon_weeks: int,
     budget: int = 16,
     beta: float = 1.5,
     top_k: int = 4,
     n_mc_baseline: int = 50,
-    config_path: Path | str = DEFAULT_MODELS_YAML,
-    cache_path: Path | str = DEFAULT_CACHE_PATH,
-    cache_only: bool = False,
 ) -> UCBExplorationReport:
-    """Evaluate the 24-scenario grid and benchmark UCB vs. Random vs. Naive Largest-Shock."""
-    grid = build_scenario_grid()
-    assert len(grid) == 24
+    """Compute UCB vs. Random vs. Naive Largest-Shock discovery curves from evaluated grid."""
     budget = min(budget, len(grid))
-
-    # Batch evaluations per model family so local Ollama loads each model once
-    eval_by_id: dict[str, ScenarioEvaluation] = {}
-    opened_clients: dict[str, LLMClient] = {}
-    try:
-        for alias in model_aliases:
-            opened_clients[alias] = LLMClient.from_config(
-                model_alias=alias,
-                config_path=config_path,
-                cache_path=cache_path,
-                cache_only=cache_only,
-            )
-
-        for idx, scenario in enumerate(grid, start=1):
-            ev = evaluate_scenario(
-                scenario,
-                opened_clients,
-                seeds=seeds,
-                horizon_weeks=horizon_weeks,
-            )
-            eval_by_id[scenario.scenario_id] = ev
-            logger.info(
-                "[Grid %2d/24] %-34s | tail=%.2f (WTI=%.1f%%, Crk=$%.2f, VaR=%.2f, epist=%.2f)",
-                idx,
-                scenario.scenario_id,
-                ev.tail_impact,
-                ev.peak_wti_abs_move_pct,
-                ev.peak_crack_abs_move_usd,
-                ev.var_cascade_intensity,
-                ev.observed_epistemic_std,
-            )
-    finally:
-        for cl in opened_clients.values():
-            cl.close()
-
     ranked = sorted(eval_by_id.values(), key=lambda e: e.tail_impact, reverse=True)
     top_k_ids = {e.scenario_id for e in ranked[:top_k]}
 
@@ -516,6 +527,83 @@ def run_ucb_benchmark(
     )
 
 
+def run_ucb_benchmark(
+    model_aliases: Sequence[str] = ("mock", "mock-alt"),
+    *,
+    seeds: Sequence[int] = (0, 1),
+    horizon_weeks: int = 4,
+    budget: int = 16,
+    beta: float = 1.5,
+    top_k: int = 4,
+    n_mc_baseline: int = 50,
+    config_path: Path | str = DEFAULT_MODELS_YAML,
+    cache_path: Path | str = DEFAULT_CACHE_PATH,
+    cache_only: bool = False,
+) -> UCBExplorationReport:
+    """Evaluate the 24-scenario grid and benchmark UCB vs. Random vs. Naive Largest-Shock."""
+    grid = build_scenario_grid()
+    assert len(grid) == 24
+    budget = min(budget, len(grid))
+
+    # Batch evaluations strictly model-outer, scenario-inner so local Ollama loads each model once
+    params = EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
+    personas = load_trader_personas()
+    runs_by_scenario: dict[str, dict[str, list[tuple[float, float, float, float]]]] = {
+        s.scenario_id: {} for s in grid
+    }
+    for alias in model_aliases:
+        with LLMClient.from_config(
+            model_alias=alias,
+            config_path=config_path,
+            cache_path=cache_path,
+            cache_only=cache_only,
+        ) as client:
+            for idx, scenario in enumerate(grid, start=1):
+                runs_by_scenario[scenario.scenario_id][alias] = _evaluate_scenario_single_model(
+                    scenario,
+                    client,
+                    seeds=seeds,
+                    horizon_weeks=horizon_weeks,
+                    engine_params=params,
+                    personas=personas,
+                )
+                logger.info(
+                    "[UCB %s | %2d/24] %-34s | calls=%d hits=%d",
+                    alias,
+                    idx,
+                    scenario.scenario_id,
+                    client.stats.api_calls,
+                    client.stats.cache_hits,
+                )
+
+    eval_by_id: dict[str, ScenarioEvaluation] = {}
+    for idx, scenario in enumerate(grid, start=1):
+        ev = _aggregate_scenario_runs(scenario, runs_by_scenario[scenario.scenario_id])
+        eval_by_id[scenario.scenario_id] = ev
+        logger.info(
+            "[Grid %2d/24] %-34s | tail=%.2f (WTI=%.1f%%, Crk=$%.2f, VaR=%.2f, epist=%.2f)",
+            idx,
+            scenario.scenario_id,
+            ev.tail_impact,
+            ev.peak_wti_abs_move_pct,
+            ev.peak_crack_abs_move_usd,
+            ev.var_cascade_intensity,
+            ev.observed_epistemic_std,
+        )
+
+    return build_ucb_report_from_evals(
+        grid,
+        eval_by_id,
+        model_aliases=model_aliases,
+        seeds=seeds,
+        horizon_weeks=horizon_weeks,
+        budget=budget,
+        beta=beta,
+        top_k=top_k,
+        n_mc_baseline=n_mc_baseline,
+    )
+
+
 def save_ucb_artifacts(
     report: UCBExplorationReport,
     *,
@@ -540,7 +628,7 @@ def save_ucb_artifacts(
         "",
         "## Discovery Efficiency (UCB vs. Random vs. Naive Largest-Shock)",
         "",
-        "| Strategy | Top-4 Recall @ 8 | Top-4 Recall @ 16 | Mean Recall AUC |",
+        f"| Strategy | Top-{report.top_k_target} Recall @ {min(8, report.budget)} | Top-{report.top_k_target} Recall @ {report.budget} | Mean Recall AUC |",
         "| :--- | ---: | ---: | ---: |",
         f"| **UCB (GP Surrogate)** | **{sm['ucb_recall_at_8']*100:.1f}%** | **{sm['ucb_recall_at_budget']*100:.1f}%** | **{sm['ucb_auc_recall']:.3f}** |",
         f"| Naive Largest-Shock | {sm['naive_recall_at_8']*100:.1f}% | {sm['naive_recall_at_budget']*100:.1f}% | {sm['naive_auc_recall']:.3f} |",
