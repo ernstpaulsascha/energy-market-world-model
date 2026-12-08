@@ -1,7 +1,50 @@
-# Curated Golden Events for v1 Evaluation (starter file — expand to 8-10 events in Drop-In Task A)
-# Must strictly conform to PolicyEvent in src/schemas.py.
+# Curated Golden Events for v1 Evaluation (9 events total)
+#   - 4 Pre-2025 landmark events (dev_pre2025): Named + Anonymized pairs
+#   - 5 Strictly Post-Cutoff 2025-2026 events (test_post_cutoff): 100% beyond
+#     Qwen2.5-7B and Llama-3.1-8B 2024 knowledge cutoffs; written strictly from
+#     announcement-day public facts.
+# Every entry strictly conforms to PolicyEvent in src/schemas.py.
 
 events:
+  # -------------------------------------------------------------------------
+  # Pre-2025 Landmark Events (dev_pre2025)
+  # -------------------------------------------------------------------------
+  - event_id: "2022_03_us_spr_release"
+    announcement_date: "2022-03-31"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: 1.0
+    duration_weeks: 8
+    affected_actors: ["us_producers_spr", "saudi_arabia", "russia", "china_soes"]
+    named_description: >
+      On March 31, 2022, the United States announced an unprecedented Strategic
+      Petroleum Reserve release of 1 million barrels per day for six months
+      (180 million barrels total), coordinated with IEA member nations, to
+      counter acute war-driven crude and diesel supply tightness.
+    anonymized_description: >
+      A major consuming bloc announced an unprecedented temporary strategic
+      emergency reserve release of 1.0 mb/d for six months (180 million barrels
+      total) to offset severe geopolitical crude and refined-product tightness
+      and cool domestic fuel inflation.
+
+  - event_id: "2022_10_opec_2mbd_cut"
+    announcement_date: "2022-10-05"
+    split: "dev_pre2025"
+    framing: "permanent"
+    initial_supply_shock_mbd: -1.1
+    duration_weeks: 8
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On October 5, 2022, OPEC+ ministers announced a 2.0 mb/d reduction in
+      overall production quotas starting November 2022 through December 2023—
+      representing roughly 1.1 mb/d of actual physical supply cuts given existing
+      underproduction—citing macroeconomic uncertainty and market stability.
+    anonymized_description: >
+      A major oil-exporting alliance enacted a structural 2.0 mb/d headline
+      production quota cut lasting over a year—equivalent to roughly 1.1 mb/d
+      of real physical supply withdrawal—citing global demand uncertainty and
+      preemptive price defense.
+
   - event_id: "2023_02_eu_ru_diesel_ban"
     announcement_date: "2023-02-05"
     split: "dev_pre2025"
@@ -38,3 +81,99 @@ events:
       traded diesel announced an immediate temporary export ban with no fixed end
       date to cool domestic fuel inflation, abruptly removing roughly 0.9 mb/d of
       seaborne middle-distillate supply into a tight global market.
+
+  # -------------------------------------------------------------------------
+  # Strictly Post-Cutoff Events (test_post_cutoff, 2025-2026)
+  # -------------------------------------------------------------------------
+  - event_id: "2025_01_us_ru_shadow_sanctions"
+    announcement_date: "2025-01-10"
+    split: "test_post_cutoff"
+    framing: "permanent"
+    initial_supply_shock_mbd: -0.8
+    duration_weeks: 8
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On January 10, 2025, the U.S. Treasury OFAC imposed sweeping blocking
+      sanctions on Russian oil majors Gazprom Neft and Surgutneftegas, along
+      with over 180 shadow-fleet tankers, oilfield service providers, and
+      maritime insurers, disrupting an estimated 0.8 mb/d of seaborne crude
+      and refined-product export logistics.
+    anonymized_description: >
+      A major consuming power imposed sweeping permanent blocking sanctions on
+      two large state-linked oil producers, over 180 shadow-fleet tankers, and
+      maritime insurers of a major exporter, abruptly disrupting roughly 0.8 mb/d
+      of seaborne crude and distillate export logistics.
+
+  - event_id: "2025_04_opec_accelerated_unwind"
+    announcement_date: "2025-04-03"
+    split: "test_post_cutoff"
+    framing: "temporary"
+    initial_supply_shock_mbd: 0.41
+    duration_weeks: 4
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On April 3, 2025, eight core OPEC+ producers unexpectedly accelerated the
+      unwinding of their 2.2 mb/d voluntary cuts, announcing a 411,000 b/d
+      production increase for May—triple the previously planned monthly step—
+      while noting hikes could be paused or reversed depending on market conditions.
+    anonymized_description: >
+      Eight core members of a major oil-exporting alliance unexpectedly tripled
+      their planned monthly supply restoration, announcing a 0.41 mb/d output
+      hike while signaling tactical flexibility to pause or reverse further
+      increases based on market balances.
+
+  - event_id: "2025_10_us_rosneft_lukoil_sanctions"
+    announcement_date: "2025-10-22"
+    split: "test_post_cutoff"
+    framing: "permanent"
+    initial_supply_shock_mbd: -1.2
+    duration_weeks: 8
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On October 22, 2025, the U.S. Treasury Department imposed direct blocking
+      sanctions on Russia's two largest oil producers, Rosneft and Lukoil,
+      along with key trading subsidiaries, placing roughly 80% of Russian oil
+      output under direct sanctions and threatening an estimated 1.2 mb/d of
+      seaborne crude and diesel trade flows.
+    anonymized_description: >
+      A major consuming power imposed direct permanent blocking sanctions on the
+      two largest oil producers and trading arms of a top global exporter, placing
+      roughly 80% of that exporter's output under sanctions and threatening an
+      estimated 1.2 mb/d of seaborne crude and refined-product trade.
+
+  - event_id: "2026_03_opec_resume_unwind"
+    announcement_date: "2026-03-01"
+    split: "test_post_cutoff"
+    framing: "temporary"
+    initial_supply_shock_mbd: 0.21
+    duration_weeks: 4
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On March 1, 2026, the eight core OPEC+ voluntary-cut producers formally
+      ended their first-quarter output pause and announced a 206,000 b/d
+      production increase beginning in April, reiterating monthly review
+      flexibility to pause or reverse additions.
+    anonymized_description: >
+      Eight core producers in a major oil-exporting alliance formally ended a
+      first-quarter output freeze and announced a 0.21 mb/d monthly production
+      increase, retaining monthly flexibility to pause or reverse further supply
+      additions.
+
+  - event_id: "2026_09_us_sanctioning_ru_iran_act"
+    announcement_date: "2026-09-18"
+    split: "test_post_cutoff"
+    framing: "permanent"
+    initial_supply_shock_mbd: -1.5
+    duration_weeks: 8
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On September 18, 2026, the United States signed into law the Sanctioning
+      Russia and Iran Act of 2026 (H.R. 5334), mandating direct energy tariffs
+      up to 500% and authorizing secondary tariffs up to 100% on major foreign
+      importers purchasing Russian crude or petroleum products, threatening an
+      estimated 1.5 mb/d of seaborne energy trade flows.
+    anonymized_description: >
+      A major consuming power enacted sweeping permanent energy sanctions
+      legislation mandating punitive direct tariffs and authorizing secondary
+      tariffs up to 100% on third-country buyers of crude and refined fuels from
+      two sanctioned exporters, threatening roughly 1.5 mb/d of seaborne trade.

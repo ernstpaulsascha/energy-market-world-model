@@ -64,8 +64,8 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 - **`src/engine/`:** Explicit Layer 1 market engine with exact weekly US distillate mass conservation, hard refinery/storage bounds, nonlinear storage-tightness amplification, 99% VaR forced-liquidation stops, and Ridge calibration (`2010–2021`, standalone OOS validated on `2022–2024`: **72.9%** 1-week WTI directional accuracy, `$5.83/bbl` 8-week WTI RMSE, zero explosions).
 - **`src/agents/` & `src/simulation/`:** Grounded Layer 2A National Champions (fiscal breakeven gap, peer public stances, `export_redirect_intent` supply mitigation, anonymized index-100 framing), Layer 2B 6-persona CFTC COT Traders (4-week rolling state/action/PnL memory, VaR stop feedback, anti-variance-collapse desk cues), and the coupled 8-week rollout loop with `--no-dossiers` / `--no-constraints` ablation switches and live JSONL trace logging.
 - **`scripts/`:** Reproducible EIA + CFTC data downloaders and a zero-lookahead weekly panel builder (`data/processed/weekly_panel.parquet`, `860` weekly rows `2010-06-11` → `2026-11-27`).
-- **`src/eval/`:** 4 automated Lucas-critique behavioral sanity checks (`sanity_checks.py` — monotonicity, inventory tightness, policy framing, VaR cascade) + evaluation metrics (`metrics.py`, upcoming).
-- **`src/baselines/` & `src/exploration/`:** `ARX/GARCH` & `Direct LLM` baselines and Layer 3 UCB counterfactual search (upcoming).
+- **`src/eval/` & `src/baselines/`:** 4 automated Lucas-critique behavioral sanity checks (`sanity_checks.py` — `4/4 PASS` on live `qwen2.5:7b`), shared evaluation harness (`metrics.py`), mechanical zero-leakage suite (`tests/test_no_leakage.py`), and both competing baselines (`arx_garch.py` and `direct_llm.py`).
+- **`src/exploration/`:** Layer 3 UCB search over a 24-scenario counterfactual grid (upcoming in Day 6).
 
 ---
 
@@ -76,9 +76,9 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | **Day 1:** Repo, EIA+CFTC Panel (`2010–2026`), Frozen Schemas, Ollama+SQLite Cache | Done | `860` zero-lookahead weekly rows; `qwen2.5:7b` verified locally |
 | **Day 2:** Layer 1 Engine, Ridge Calibration (`2010–2021`), `--backend mock` Loop | Done | `72.9%` 2022–2024 OOS WTI dir acc; `<2s` mock rollout |
 | **Day 3:** Grounded Layer 2A Champions & Layer 2B COT Traders | Done | Both 2023 diesel bans ran cleanly on local `qwen2.5:7b` (0 schema failures) |
-| **Day 4:** Sharpened Trader Cues, Pre-2025 Adapter Tuning, 4 Sanity Checks | Done | Dev RMSE `-46%` WTI / `-51%` Crack; 4/4 sanity checks passing; **32/32 tests green** |
-| **Day 5:** Full 8–10 Golden Events, `ARX/GARCH` + `Direct LLM`, `metrics.py`, Leakage Audit | Next | Ready for teammate Drop-In Tasks A, B, C |
-| **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Planned | — |
+| **Day 4:** Sharpened Trader Cues, Pre-2025 Adapter Tuning, 4 Sanity Checks | Done | Sep 2023 WTI RMSE `$5.28/bbl`; `4/4 PASS` sanity checks on live `qwen2.5:7b` |
+| **Day 5:** Full 9 Golden Events, Dossiers (`2022–2026`), `ARX/GARCH` + `Direct LLM`, `metrics.py`, Leakage Audit | Done | 4 pre-2025 + 5 post-cutoff events; **40/40 tests green** |
+| **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Next | — |
 
 ---
 
@@ -126,7 +126,7 @@ cd energy_market_world_model
 uv sync
 ```
 
-### 2. Run the test suite (32 tests, works completely offline in ~2s)
+### 2. Run the test suite (40 tests including zero-leakage audit, runs offline in ~4s)
 ```bash
 uv run pytest -v
 ```
@@ -166,60 +166,11 @@ uv run python -m src.simulation.rollout --model qwen2.5-7b --event-id 2023_09_ru
 # Run the 4 Lucas-critique behavioral sanity checks (mock or live Ollama)
 uv run python -m src.eval.sanity_checks --backend mock --stem sanity_checks_mock
 uv run python -m src.eval.sanity_checks --model qwen2.5-7b --horizon 2 --stem sanity_checks_qwen
+
+# Compare Simile WM, Direct LLM, and ARX/GARCH side-by-side on any Golden Event
+uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --backend mock
+uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --model qwen2.5-7b
 ```
-
----
-
-## How to Contribute (Zero-Conflict Teammate Tasks)
-
-To avoid merge conflicts with the core simulation loop, teammate contributions are isolated behind the frozen contracts in `src/schemas.py`. You can work independently on any of these self-contained files:
-
-### Task A: Golden Event Cards (`data/events/golden_events.yaml`)
-Already populated with 2 pre-2025 dev events (`2023_02_eu_ru_diesel_ban` and `2023_09_ru_diesel_ban`). Expand to **8–10 events total**:
-- **2 more Pre-2025 landmark events** (e.g., Apr 2022 US/IEA SPR release, Oct 2022 OPEC+ 2 mb/d cut) with both `named_description` and `anonymized_description` (mask country/org names and dates; rescale prices to index = 100).
-- **4–6 Post-Cutoff (2025–2026) events** (OPEC+ unwind/cut decisions, energy sanctions, tariffs, refinery/shipping disruptions) written strictly from facts known on `announcement_date`.
-
-Must conform to `PolicyEvent` in `src/schemas.py`:
-```yaml
-- event_id: "2023_09_ru_diesel_ban"
-  announcement_date: "2023-09-21"
-  split: "dev_pre2025"            # "dev_pre2025" | "test_post_cutoff"
-  framing: "temporary"            # "temporary" | "permanent"
-  initial_supply_shock_mbd: -0.9  # estimated initial direct flow impact (mb/d)
-  duration_weeks: 4
-  affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
-  named_description: >
-    On Sep 21, 2023, Russia announced a temporary ban on gasoline and diesel exports...
-  anonymized_description: >
-    A major seaborne refined-product exporter supplying ~11% of global traded diesel
-    announced an immediate temporary export ban...
-```
-
-### Task B: National Champion Dossiers (`data/dossiers/*.yaml`)
-All 4 files (`saudi_arabia.yaml`, `russia.yaml`, `us_producers_spr.yaml`, `china_soes.yaml`) currently contain `2022-12-31` and `2023-08-31` pre-event snapshots. Add pre-2022 snapshots (for 2022 events) and `2024–2026` pre-event snapshots (for post-cutoff events).
-**Every fact must carry an `as_of_date`** so `ChampionDossier.filter_as_of(event_date)` automatically excludes anything dated `>= event_date`.
-
-Must conform to `ChampionDossier` in `src/schemas.py`:
-```yaml
-actor_id: "saudi_arabia"
-display_name: "Saudi Arabia (Ministry of Energy / Saudi Aramco)"
-structural_snapshots:
-  - as_of_date: "2022-12-31"
-    fiscal_breakeven_usd: 80.9
-    spare_capacity_mbd: 2.5
-    export_dependency: "very_high"   # "low" | "medium" | "high" | "very_high"
-    sanction_exposure: "low"         # "low" | "medium" | "high" | "very_high"
-    notes: "Prioritizes OPEC+ cohesion and fiscal stability for Vision 2030 capex."
-historical_statements:
-  - as_of_date: "2022-10-05"
-    summary: "OPEC+ announced 2.0 mb/d headline cut citing macro demand uncertainty."
-compliance_track_record:
-  - as_of_date: "2022-12-31"
-    announced_vs_actual: "Historically high compliance; often absorbs overproduction via voluntary cuts."
-```
-
-### Task C: Classical Baseline (`src/baselines/arx_garch.py`)
-Implement an action-conditioned `ARX + EWMA/GARCH` forecaster trained strictly on `weekly_panel.parquet` rows with `week_date < event.announcement_date`, returning an 8-week forecast in the frozen `RolloutResult` schema.
 
 ---
 

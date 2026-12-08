@@ -1,6 +1,18 @@
 actor_id: "china_soes"
 display_name: "China State Oil Majors & MOFCOM (Sinopec / PetroChina / CNOOC)"
 structural_snapshots:
+  - as_of_date: "2022-03-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.6
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "World's largest crude importer with large spare refining capacity; initially restricted refined-product export quotas to lower emissions."
+  - as_of_date: "2022-09-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.5
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Pivoting to expand refined-product export quotas to stimulate refining throughput and capture wide global diesel cracks."
   - as_of_date: "2022-12-31"
     fiscal_breakeven_usd: null
     spare_capacity_mbd: 1.5
@@ -13,11 +25,37 @@ structural_snapshots:
     export_dependency: "low"
     sanction_exposure: "medium"
     notes: "High refining throughput and active clean-product export quota management; state refiners quickly expand diesel exports when global crack spreads widen."
+  - as_of_date: "2024-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.6
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Domestic diesel demand plateauing due to LNG heavy trucks and EVs; state refiners rely on MOFCOM export quotas and opportunistic stockpiling of discounted crude."
+  - as_of_date: "2025-10-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.5
+    export_dependency: "low"
+    sanction_exposure: "high"
+    notes: "State majors cautious about secondary US sanctions exposure on maritime logistics, shifting purchases flexibly between Middle East, Atlantic, and compliant channels."
+  - as_of_date: "2026-02-20"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.5
+    export_dependency: "low"
+    sanction_exposure: "high"
+    notes: "Substantial commercial and strategic crude storage buffers allow opportunistic buying on dips and rapid diesel export expansion on crack spikes."
 historical_statements:
   - as_of_date: "2022-09-30"
     summary: "MOFCOM issued an unexpectedly large batch of refined-product export quotas to boost refinery runs and capture high Asian/European diesel cracks."
   - as_of_date: "2023-09-01"
     summary: "MOFCOM issued a third 2023 batch of 12 million metric tons of refined-product export quotas to capture strong overseas diesel margins."
+  - as_of_date: "2024-12-18"
+    summary: "MOFCOM issued first-batch 2025 clean refined-product export quotas steady at 19 million metric tons."
+  - as_of_date: "2025-09-10"
+    summary: "State refiners signaled flexible export utilization to capture elevated Asian and European middle-distillate margins while screening sanctioned vessels."
 compliance_track_record:
+  - as_of_date: "2022-03-01"
+    announced_vs_actual: "State refiners closely follow MOFCOM export quota ceilings while opportunistically adjusting strategic crude stockpiling."
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Opportunistically absorbs discounted sanctioned crude and adjusts refined product exports rapidly when crack spreads widen."
+  - as_of_date: "2024-12-31"
+    announced_vs_actual: "Pragmatically balances secondary-sanction compliance at major state ports against commercial arbitrage opportunities."

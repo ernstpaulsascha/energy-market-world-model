@@ -45,13 +45,17 @@ def test_dossier_as_of_filtering_separates_feb_and_sep_2023() -> None:
 
     # Every fact in Feb 2023 dossiers must be strictly < 2023-02-05 (excluding 2023-08-31 snapshots!)
     for d in feb_dossiers.values():
+        assert len(d.structural_snapshots) >= 1
         assert all(s.as_of_date < feb_event.announcement_date for s in d.structural_snapshots)
         assert all(h.as_of_date < feb_event.announcement_date for h in d.historical_statements)
-        assert len(d.structural_snapshots) == 1
 
-    # Sep 2023 dossiers should include the 2023-08-31 snapshots and 2023-09-05 statements (< 2023-09-21)
-    assert len(sep_dossiers["saudi_arabia"].structural_snapshots) == 2
-    assert len(sep_dossiers["russia"].historical_statements) == 2
+    # Sep 2023 dossiers must strictly add mid-2023 facts while still excluding >= 2023-09-21
+    assert len(sep_dossiers["saudi_arabia"].structural_snapshots) > len(
+        feb_dossiers["saudi_arabia"].structural_snapshots
+    )
+    assert len(sep_dossiers["russia"].historical_statements) > len(
+        feb_dossiers["russia"].historical_statements
+    )
     for d in sep_dossiers.values():
         assert all(s.as_of_date < sep_event.announcement_date for s in d.structural_snapshots)
         assert all(h.as_of_date < sep_event.announcement_date for h in d.historical_statements)

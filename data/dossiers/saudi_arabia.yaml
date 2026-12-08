@@ -1,6 +1,18 @@
 actor_id: "saudi_arabia"
 display_name: "Saudi Arabia (Ministry of Energy / Saudi Aramco)"
 structural_snapshots:
+  - as_of_date: "2022-03-01"
+    fiscal_breakeven_usd: 79.2
+    spare_capacity_mbd: 2.0
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Adhering strictly to OPEC+ gradual monthly unwind schedule; reluctant to unilaterally replace sanctioned Russian crude."
+  - as_of_date: "2022-09-30"
+    fiscal_breakeven_usd: 79.5
+    spare_capacity_mbd: 1.8
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Concerned about global recession and paper-vs-physical futures disconnect; signaling readiness to cut proactively."
   - as_of_date: "2022-12-31"
     fiscal_breakeven_usd: 80.9
     spare_capacity_mbd: 2.5
@@ -13,11 +25,41 @@ structural_snapshots:
     export_dependency: "very_high"
     sanction_exposure: "low"
     notes: "Maintaining unilateral 1.0 mb/d voluntary crude cut since July 2023 to defend $80-$90/bbl floor; cautious about demand destruction above $95/bbl."
+  - as_of_date: "2024-12-31"
+    fiscal_breakeven_usd: 98.0
+    spare_capacity_mbd: 3.0
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "IMF estimates fiscal breakeven near $98/bbl due to Vision 2030 capex and low ~9.0 mb/d output; frustrated by partner overproduction (Iraq/Kazakhstan)."
+  - as_of_date: "2025-10-01"
+    fiscal_breakeven_usd: 91.0
+    spare_capacity_mbd: 2.5
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Pivoted toward regaining market share via accelerated voluntary cut unwinds while enforcing compensation cuts on overproducers."
+  - as_of_date: "2026-02-20"
+    fiscal_breakeven_usd: 90.0
+    spare_capacity_mbd: 2.4
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Holding Q1 2026 voluntary-unwind pause to navigate winter demand softness while keeping flexible monthly review option."
 historical_statements:
+  - as_of_date: "2022-03-02"
+    summary: "OPEC+ reaffirmed its modest 400 kb/d monthly output schedule, describing current volatility as geopolitical rather than fundamental."
+  - as_of_date: "2022-08-22"
+    summary: "Energy Minister warned futures markets were disconnected from physical fundamentals and OPEC+ had the means to cut production."
   - as_of_date: "2022-10-05"
     summary: "OPEC+ announced 2.0 mb/d headline cut citing macro demand uncertainty and preemptive market stability."
   - as_of_date: "2023-09-05"
     summary: "Saudi Arabia extended its unilateral 1.0 mb/d voluntary production cut through December 2023, reviewed monthly."
+  - as_of_date: "2024-12-05"
+    summary: "Eight OPEC+ nations extended the 2.2 mb/d voluntary cuts through March 2025, pushing full gradual unwinding out to late 2026."
+  - as_of_date: "2025-12-01"
+    summary: "Eight core OPEC+ producers agreed to pause scheduled monthly production increments throughout Q1 2026 due to seasonal demand softness."
 compliance_track_record:
+  - as_of_date: "2022-03-01"
+    announced_vs_actual: "Historically high quota compliance; acts as anchor discipline enforcer within OPEC+."
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Historically high compliance; frequently absorbs overproduction by partners via voluntary cuts."
+  - as_of_date: "2024-12-31"
+    announced_vs_actual: "Maintained strict adherence to ~9.0 mb/d voluntary floor for over a year before growing impatient with chronic partner cheating."

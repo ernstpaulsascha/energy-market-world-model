@@ -1,6 +1,18 @@
 actor_id: "russia"
 display_name: "Russia (Ministry of Energy / Rosneft / Transneft)"
 structural_snapshots:
+  - as_of_date: "2022-03-01"
+    fiscal_breakeven_usd: 69.0
+    spare_capacity_mbd: 0.5
+    export_dependency: "very_high"
+    sanction_exposure: "high"
+    notes: "Major crude and diesel supplier to Europe; facing self-sanctioning by Western buyers and shipping insurers."
+  - as_of_date: "2022-09-30"
+    fiscal_breakeven_usd: 72.0
+    spare_capacity_mbd: 0.8
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Redirecting Urals crude toward India and China ahead of upcoming EU seaborne crude and product embargoes."
   - as_of_date: "2022-12-31"
     fiscal_breakeven_usd: 75.0
     spare_capacity_mbd: 1.0
@@ -13,11 +25,39 @@ structural_snapshots:
     export_dependency: "very_high"
     sanction_exposure: "very_high"
     notes: "Successfully rerouted diesel exports to Latin America, Africa, and Middle East after Feb 2023 EU ban; facing acute domestic retail diesel shortages and refinery maintenance."
+  - as_of_date: "2024-12-31"
+    fiscal_breakeven_usd: 78.0
+    spare_capacity_mbd: 0.9
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Relies heavily on non-Western shadow-fleet tankers and Asian/Middle Eastern trading hubs to maintain ~9.0 mb/d crude output and budget revenues."
+  - as_of_date: "2025-10-01"
+    fiscal_breakeven_usd: 80.0
+    spare_capacity_mbd: 0.8
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Adapting export logistics after Jan 2025 tanker sanctions through ship-to-ship transfers and alternative vessel registries while balancing domestic refinery runs."
+  - as_of_date: "2026-02-20"
+    fiscal_breakeven_usd: 82.0
+    spare_capacity_mbd: 0.8
+    export_dependency: "very_high"
+    sanction_exposure: "very_high"
+    notes: "Operating under wide blocking sanctions on top producers; relies on discounted bilateral Asian sales and third-party logistics intermediaries."
 historical_statements:
+  - as_of_date: "2022-03-07"
+    summary: "Deputy PM Novak warned that rejecting Russian oil could trigger catastrophic global price spikes and flows would shift to Asia."
   - as_of_date: "2022-12-27"
     summary: "Issued presidential decree banning oil sales to buyers enforcing G7 price cap while signaling potential output cuts."
   - as_of_date: "2023-09-05"
     summary: "Extended voluntary 300 kb/d crude export curb through year-end alongside Saudi Arabia while debating domestic fuel market controls."
+  - as_of_date: "2024-12-05"
+    summary: "Committed alongside OPEC+ partners to extend voluntary crude production restraints into 2025 and submit compensation schedules."
+  - as_of_date: "2025-11-05"
+    summary: "Energy Ministry stated Russian producers remain committed to global energy deliveries via alternative payment and shipping channels despite Western sanctions."
 compliance_track_record:
+  - as_of_date: "2022-03-01"
+    announced_vs_actual: "Generally tracks OPEC+ direction publicly while prioritizing export volume and fiscal cash flow."
   - as_of_date: "2022-12-31"
     announced_vs_actual: "Frequently announces sharp retaliatory cuts publicly while maintaining higher actual seaborne exports via rerouting."
+  - as_of_date: "2024-12-31"
+    announced_vs_actual: "Repeatedly exceeded OPEC+ quotas modestly before pledging phased compensation cuts; strong Say-Do gap via shadow-fleet rerouting."

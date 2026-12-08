@@ -15,8 +15,15 @@ _SANITY_EXPORTS = {
     "run_all_sanity_checks",
     "write_sanity_report",
 }
+_METRICS_EXPORTS = {
+    "EventMetrics",
+    "compare_models_on_event",
+    "evaluate_rollout",
+    "format_metrics_table",
+    "load_ground_truth_states",
+}
 
-__all__ = sorted(_SANITY_EXPORTS)
+__all__ = sorted(_SANITY_EXPORTS | _METRICS_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
@@ -24,4 +31,8 @@ def __getattr__(name: str) -> Any:
         from src.eval import sanity_checks
 
         return getattr(sanity_checks, name)
+    if name in _METRICS_EXPORTS:
+        from src.eval import metrics
+
+        return getattr(metrics, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
