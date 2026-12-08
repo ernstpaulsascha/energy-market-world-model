@@ -149,8 +149,9 @@ def _build_schema_instruction(response_model: type[BaseModel]) -> str:
     )
 
 
-def _deterministic_rng(prompt_hash: str, seed: int) -> random.Random:
-    digest = hashlib.sha256(f"{prompt_hash}:{seed}".encode("utf-8")).digest()
+def _deterministic_rng(prompt_hash: str, seed: int, model_key: str = "") -> random.Random:
+    tag = f"{prompt_hash}:{seed}" if not model_key else f"{model_key}:{prompt_hash}:{seed}"
+    digest = hashlib.sha256(tag.encode("utf-8")).digest()
     int_seed = int.from_bytes(digest[:8], "big")
     return random.Random(int_seed)
 
@@ -160,11 +161,14 @@ def _generate_mock_response(
     *,
     prompt_hash: str,
     seed: int,
+    model_key: str = "",
     mock_context: dict[str, Any] | None = None,
 ) -> T:
     """Produce a deterministic, schema-valid mock response for fast offline testing."""
-    rng = _deterministic_rng(prompt_hash, seed)
+    rng = _deterministic_rng(prompt_hash, seed, model_key=model_key)
     ctx = mock_context or {}
+    # Give alternate mock families a slight systematic bias so offline tests exercise epistemic disagreement
+    family_shift = 0.08 if ("alt" in model_key) else 0.0
 
     if response_model is ChampionAction:
         actor = str(ctx.get("actor", "saudi_arabia"))
@@ -179,7 +183,7 @@ def _generate_mock_response(
             "expand": 0.35,
             "release_spr": 0.45,
         }.get(stance, 0.0)
-        delta = max(-1.0, min(1.0, round(base_delta + rng.uniform(-0.15, 0.15), 3)))
+        delta = max(-1.0, min(1.0, round(base_delta + family_shift + rng.uniform(-0.15, 0.15), 3)))
         payload: dict[str, Any] = {
             "actor": actor,
             "reflection": (
@@ -202,7 +206,7 @@ def _generate_mock_response(
             "swap_dealer": 0.0,
             "managed_money": 0.25,
         }.get(cot_group, 0.0)
-        delta = max(-1.0, min(1.0, round(group_bias + rng.uniform(-0.45, 0.45), 3)))
+        delta = max(-1.0, min(1.0, round(group_bias + family_shift + rng.uniform(-0.45, 0.45), 3)))
         payload = {
             "persona_id": persona_id,
             "cot_group": cot_group,
@@ -357,10 +361,12 @@ class LLMClient:
 
         # 2. Deterministic mock backend
         if self.backend == "mock":
+            mock_key = "" if self.config.model == "mock-deterministic" else self.cache_model_key
             parsed = _generate_mock_response(
                 response_model,
                 prompt_hash=prompt_hash,
                 seed=seed,
+                model_key=mock_key,
                 mock_context=mock_context,
             )
             if self.cache is not None:

@@ -22,8 +22,14 @@ _METRICS_EXPORTS = {
     "format_metrics_table",
     "load_ground_truth_states",
 }
+_UNC_EXPORTS = {
+    "UncertaintyDecomposition",
+    "compute_uncertainty_calibration",
+    "decompose_rollout_uncertainty",
+    "run_multi_model_uncertainty",
+}
 
-__all__ = sorted(_SANITY_EXPORTS | _METRICS_EXPORTS)
+__all__ = sorted(_SANITY_EXPORTS | _METRICS_EXPORTS | _UNC_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
@@ -35,4 +41,8 @@ def __getattr__(name: str) -> Any:
         from src.eval import metrics
 
         return getattr(metrics, name)
+    if name in _UNC_EXPORTS:
+        from src.eval import uncertainty
+
+        return getattr(uncertainty, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

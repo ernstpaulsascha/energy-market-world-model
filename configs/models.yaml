@@ -37,4 +37,10 @@ models:
     provider: mock
     model: mock-deterministic
     temperature: 0.0
-    max_tokens: 400
+    max_tokens: 250
+
+  mock-alt:
+    provider: mock
+    model: mock-deterministic-alt
+    temperature: 0.0
+    max_tokens: 250

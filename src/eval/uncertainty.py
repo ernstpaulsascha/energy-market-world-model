@@ -1,0 +1,293 @@
+"""Day 6: Multi-seed statistical uncertainty & cross-model epistemic disagreement.
+
+Implements the exact Law of Total Variance decomposition across M model families
+(e.g., qwen2.5-7b vs. llama3.1-8b) and K stochastic seeds (e.g., K=3):
+  - Statistical (within-model) variance: mean_m Var_k(y_{m,k})
+  - Epistemic (cross-model) variance:    Var_m(mean_k(y_{m,k}))
+  - Total predictive std:                sqrt(stat_var + epist_var)
+
+Batches all seeds/events for one model family before switching to the next so local
+Ollama does not thrash unified memory reloading weights.
+
+Usage:
+  uv run python -m src.eval.uncertainty --event-id 2023_09_ru_diesel_ban --models mock mock-alt --seeds 0 1 2
+  uv run python -m src.eval.uncertainty --event-id 2023_09_ru_diesel_ban --models qwen2.5-7b llama3.1-8b --seeds 0 1 2
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import math
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+
+from src.eval.metrics import evaluate_rollout, load_ground_truth_states
+from src.llm.cache import DEFAULT_CACHE_PATH
+from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
+from src.schemas import MarketState, PolicyEvent, RolloutMode, RolloutResult
+from src.simulation.rollout import (
+    DEFAULT_PANEL_PARQUET,
+    get_event_by_id,
+    load_initial_state_from_panel,
+    run_rollout,
+)
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class UncertaintyDecomposition:
+    """Statistical vs. epistemic uncertainty breakdown for a single scenario/event."""
+
+    event_id: str
+    mode: RolloutMode
+    models: list[str]
+    seeds: list[int]
+    horizon_weeks: int
+    # End-of-horizon WTI price decomposition ($/bbl)
+    wti_end_mean: float
+    wti_end_stat_std: float
+    wti_end_epistemic_std: float
+    wti_end_total_std: float
+    # End-of-horizon ULSD crack-spread decomposition ($/bbl)
+    crack_end_mean: float
+    crack_end_stat_std: float
+    crack_end_epistemic_std: float
+    crack_end_total_std: float
+    # Average across weeks t=1..H
+    wti_path_mean_stat_std: float
+    wti_path_mean_epistemic_std: float
+    crack_path_mean_stat_std: float
+    crack_path_mean_epistemic_std: float
+    # Per-model summary means
+    per_model_wti_end_mean: dict[str, float] = field(default_factory=dict)
+    per_model_crack_end_mean: dict[str, float] = field(default_factory=dict)
+    # Weekly ensemble mean & total std arrays (t=0..H)
+    weekly_wti_mean: list[float] = field(default_factory=list)
+    weekly_wti_stat_std: list[float] = field(default_factory=list)
+    weekly_wti_epistemic_std: list[float] = field(default_factory=list)
+    weekly_crack_mean: list[float] = field(default_factory=list)
+    weekly_crack_stat_std: list[float] = field(default_factory=list)
+    weekly_crack_epistemic_std: list[float] = field(default_factory=list)
+    # Optional OOS error when ground truth is provided
+    ensemble_wti_rmse_usd: float | None = None
+    ensemble_crack_rmse_usd: float | None = None
+
+
+def _decompose_2d(values_by_model: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Decompose shape (M, K, T) into (grand_mean[T], stat_std[T], epistemic_std[T])."""
+    per_model_means: list[np.ndarray] = []
+    within_vars: list[np.ndarray] = []
+
+    for arr in values_by_model.values():
+        # arr has shape (K, T)
+        per_model_means.append(np.mean(arr, axis=0))
+        if arr.shape[0] > 1:
+            within_vars.append(np.var(arr, axis=0, ddof=1))
+        else:
+            within_vars.append(np.zeros(arr.shape[1], dtype=float))
+
+    means_stack = np.vstack(per_model_means)  # (M, T)
+    grand_mean = np.mean(means_stack, axis=0)
+    stat_var = np.mean(np.vstack(within_vars), axis=0)
+    epist_var = np.var(means_stack, axis=0, ddof=1) if means_stack.shape[0] > 1 else np.zeros_like(grand_mean)
+    return grand_mean, np.sqrt(np.maximum(0.0, stat_var)), np.sqrt(np.maximum(0.0, epist_var))
+
+
+def decompose_rollout_uncertainty(
+    results_by_model: dict[str, list[RolloutResult]],
+    *,
+    actual_states: list[MarketState] | None = None,
+) -> UncertaintyDecomposition:
+    """Compute statistical (within-model) and epistemic (cross-model) uncertainty from rollouts."""
+    if not results_by_model:
+        raise ValueError("results_by_model cannot be empty.")
+
+    sample = next(iter(results_by_model.values()))[0]
+    models = list(results_by_model.keys())
+    seeds = sorted({r.seed for rs in results_by_model.values() for r in rs})
+    n_steps = min(len(r.weekly_states) for rs in results_by_model.values() for r in rs)
+    horizon = n_steps - 1
+
+    wti_by_model: dict[str, np.ndarray] = {}
+    crack_by_model: dict[str, np.ndarray] = {}
+    per_model_wti_end: dict[str, float] = {}
+    per_model_crack_end: dict[str, float] = {}
+
+    for m, rs in results_by_model.items():
+        wti_mat = np.array([[s.wti_price for s in r.weekly_states[:n_steps]] for r in rs], dtype=float)
+        crk_mat = np.array([[s.crack_spread for s in r.weekly_states[:n_steps]] for r in rs], dtype=float)
+        wti_by_model[m] = wti_mat
+        crack_by_model[m] = crk_mat
+        per_model_wti_end[m] = round(float(np.mean(wti_mat[:, -1])), 4)
+        per_model_crack_end[m] = round(float(np.mean(crk_mat[:, -1])), 4)
+
+    wti_mean, wti_stat, wti_epist = _decompose_2d(wti_by_model)
+    crk_mean, crk_stat, crk_epist = _decompose_2d(crack_by_model)
+
+    wti_end_total = math.sqrt(float(wti_stat[-1]) ** 2 + float(wti_epist[-1]) ** 2)
+    crk_end_total = math.sqrt(float(crk_stat[-1]) ** 2 + float(crk_epist[-1]) ** 2)
+
+    ens_wti_rmse: float | None = None
+    ens_crk_rmse: float | None = None
+    if actual_states is not None and len(actual_states) >= n_steps:
+        act_wti = np.array([s.wti_price for s in actual_states[:n_steps]], dtype=float)
+        act_crk = np.array([s.crack_spread for s in actual_states[:n_steps]], dtype=float)
+        ens_wti_rmse = round(float(np.sqrt(np.mean((wti_mean[1:] - act_wti[1:]) ** 2))), 3)
+        ens_crk_rmse = round(float(np.sqrt(np.mean((crk_mean[1:] - act_crk[1:]) ** 2))), 3)
+
+    return UncertaintyDecomposition(
+        event_id=sample.event_id,
+        mode=sample.mode,
+        models=models,
+        seeds=seeds,
+        horizon_weeks=horizon,
+        wti_end_mean=round(float(wti_mean[-1]), 4),
+        wti_end_stat_std=round(float(wti_stat[-1]), 4),
+        wti_end_epistemic_std=round(float(wti_epist[-1]), 4),
+        wti_end_total_std=round(wti_end_total, 4),
+        crack_end_mean=round(float(crk_mean[-1]), 4),
+        crack_end_stat_std=round(float(crk_stat[-1]), 4),
+        crack_end_epistemic_std=round(float(crk_epist[-1]), 4),
+        crack_end_total_std=round(crk_end_total, 4),
+        wti_path_mean_stat_std=round(float(np.mean(wti_stat[1:])), 4),
+        wti_path_mean_epistemic_std=round(float(np.mean(wti_epist[1:])), 4),
+        crack_path_mean_stat_std=round(float(np.mean(crk_stat[1:])), 4),
+        crack_path_mean_epistemic_std=round(float(np.mean(crk_epist[1:])), 4),
+        per_model_wti_end_mean=per_model_wti_end,
+        per_model_crack_end_mean=per_model_crack_end,
+        weekly_wti_mean=[round(float(v), 4) for v in wti_mean],
+        weekly_wti_stat_std=[round(float(v), 4) for v in wti_stat],
+        weekly_wti_epistemic_std=[round(float(v), 4) for v in wti_epist],
+        weekly_crack_mean=[round(float(v), 4) for v in crk_mean],
+        weekly_crack_stat_std=[round(float(v), 4) for v in crk_stat],
+        weekly_crack_epistemic_std=[round(float(v), 4) for v in crk_epist],
+        ensemble_wti_rmse_usd=ens_wti_rmse,
+        ensemble_crack_rmse_usd=ens_crk_rmse,
+    )
+
+
+def compute_uncertainty_calibration(
+    decompositions: Sequence[UncertaintyDecomposition],
+) -> dict[str, float | int | None]:
+    """Measure correlation between predicted epistemic/total uncertainty and realized OOS RMSE."""
+    paired = [d for d in decompositions if d.ensemble_wti_rmse_usd is not None]
+    if len(paired) < 2:
+        return {
+            "n_events": len(paired),
+            "epistemic_vs_wti_rmse_corr": None,
+            "total_unc_vs_wti_rmse_corr": None,
+            "mean_epistemic_std_wti": round(float(np.mean([d.wti_path_mean_epistemic_std for d in decompositions])), 4)
+            if decompositions
+            else None,
+            "mean_stat_std_wti": round(float(np.mean([d.wti_path_mean_stat_std for d in decompositions])), 4)
+            if decompositions
+            else None,
+        }
+
+    epist = np.array([d.wti_path_mean_epistemic_std for d in paired], dtype=float)
+    total = np.array(
+        [math.sqrt(d.wti_path_mean_stat_std ** 2 + d.wti_path_mean_epistemic_std ** 2) for d in paired],
+        dtype=float,
+    )
+    errs = np.array([float(d.ensemble_wti_rmse_usd) for d in paired], dtype=float)
+
+    def _corr(a: np.ndarray, b: np.ndarray) -> float | None:
+        if np.std(a) < 1e-9 or np.std(b) < 1e-9:
+            return None
+        val = float(np.corrcoef(a, b)[0, 1])
+        return round(val, 4) if math.isfinite(val) else None
+
+    return {
+        "n_events": len(paired),
+        "epistemic_vs_wti_rmse_corr": _corr(epist, errs),
+        "total_unc_vs_wti_rmse_corr": _corr(total, errs),
+        "mean_epistemic_std_wti": round(float(np.mean(epist)), 4),
+        "mean_stat_std_wti": round(float(np.mean([d.wti_path_mean_stat_std for d in paired])), 4),
+    }
+
+
+def run_multi_model_uncertainty(
+    event: PolicyEvent,
+    model_aliases: Sequence[str],
+    seeds: Sequence[int] = (0, 1, 2),
+    *,
+    mode: RolloutMode = "named",
+    horizon_weeks: int = 8,
+    panel_path: Path | str = DEFAULT_PANEL_PARQUET,
+    config_path: Path | str = DEFAULT_MODELS_YAML,
+    cache_path: Path | str = DEFAULT_CACHE_PATH,
+    cache_only: bool = False,
+    use_dossiers: bool = True,
+    enforce_constraints: bool = True,
+) -> tuple[dict[str, list[RolloutResult]], UncertaintyDecomposition]:
+    """Run K seeds across each model family (batched per model) and decompose uncertainty."""
+    init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
+    actual_states = load_ground_truth_states(event, panel_path=panel_path, horizon_weeks=horizon_weeks)
+
+    results_by_model: dict[str, list[RolloutResult]] = {}
+    for alias in model_aliases:
+        model_results: list[RolloutResult] = []
+        with LLMClient.from_config(
+            model_alias=alias,
+            config_path=config_path,
+            cache_path=cache_path,
+            cache_only=cache_only,
+        ) as client:
+            for seed in seeds:
+                res = run_rollout(
+                    event,
+                    init_state,
+                    client,
+                    mode=mode,
+                    horizon_weeks=horizon_weeks,
+                    seed=int(seed),
+                    use_dossiers=use_dossiers,
+                    enforce_constraints=enforce_constraints,
+                    initial_stocks_kbbl=init_stocks,
+                    initial_cot_total_oi=init_oi,
+                )
+                model_results.append(res)
+        results_by_model[alias] = model_results
+
+    decomp = decompose_rollout_uncertainty(results_by_model, actual_states=actual_states)
+    return results_by_model, decomp
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+    parser = argparse.ArgumentParser(description="Compute multi-seed statistical and cross-model epistemic uncertainty.")
+    parser.add_argument("--event-id", default="2023_09_ru_diesel_ban", help="Event ID from golden_events.yaml.")
+    parser.add_argument("--models", nargs="+", default=["mock", "mock-alt"], help="Model aliases from configs/models.yaml.")
+    parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2], help="Stochastic seeds (default: 0 1 2).")
+    parser.add_argument("--mode", choices=("named", "anonymized"), default="named")
+    parser.add_argument("--horizon", type=int, default=8)
+    parser.add_argument("--from-cache", action="store_true")
+    parser.add_argument("--out-json", type=Path, default=None)
+    args = parser.parse_args()
+
+    event = get_event_by_id(args.event_id)
+    results_by_model, decomp = run_multi_model_uncertainty(
+        event,
+        model_aliases=args.models,
+        seeds=args.seeds,
+        mode=args.mode,
+        horizon_weeks=args.horizon,
+        cache_only=args.from_cache,
+    )
+    print(json.dumps(asdict(decomp), indent=2))
+    if args.out_json is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(asdict(decomp), indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
