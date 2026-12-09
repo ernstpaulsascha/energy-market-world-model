@@ -4,15 +4,18 @@ import json
 import math
 from pathlib import Path
 
+from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
 from src.eval.uncertainty import (
     compute_uncertainty_calibration,
     run_multi_model_uncertainty,
 )
 from src.exploration.ucb_search import (
     build_scenario_grid,
+    build_two_sided_scenario_grid,
     run_ucb_benchmark,
     save_ucb_artifacts,
 )
+from src.llm.client import load_model_config
 from src.simulation.rollout import get_event_by_id
 
 
@@ -144,3 +147,72 @@ def test_ucb_dynamic_headers_and_budget_validation(tmp_path: Path) -> None:
             horizon_weeks=4,
             budget=0,
         )
+
+
+def test_day12_three_family_uncertainty_and_scale_profiles(tmp_path: Path) -> None:
+    """Verify 3 distinct model families decompose uncertainty cleanly and 32B/70B scale profiles load."""
+    for alias in ("gemma2-9b-v2", "mistral-7b-v2", "qwen2.5-14b-5090", "qwen2.5-32b-5090", "qwen2.5-32b-api", "llama3.3-70b-api", "mock-third"):
+        cfg = load_model_config(alias)
+        assert cfg.prompt_style == "v2"
+        assert cfg.max_tokens == 160
+
+    ev = get_event_by_id("2023_09_ru_diesel_ban")
+    params_v2 = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if DEFAULT_ENGINE_V2_YAML.exists() else None
+    _, decomp = run_multi_model_uncertainty(
+        ev,
+        model_aliases=("mock", "mock-alt", "mock-third"),
+        seeds=(0, 1),
+        horizon_weeks=4,
+        engine_params=params_v2,
+        init_positions_from_cot=True,
+        expand_v2_champions=True,
+        cache_path=tmp_path / "unc3.sqlite",
+    )
+    assert decomp.models == ["mock", "mock-alt", "mock-third"]
+    assert len(decomp.per_model_wti_end_mean) == 3
+    assert decomp.wti_end_epistemic_std > 0.0
+    assert decomp.wti_end_stat_std > 0.0
+
+
+def test_day12_two_sided_40_scenario_ucb_discovers_upside_and_downside(tmp_path: Path) -> None:
+    """Two-sided 40-scenario grid must cover cuts & unwinds and UCB must discover both tail regimes."""
+    grid40 = build_two_sided_scenario_grid()
+    assert len(grid40) == 40
+    assert len({s.scenario_id for s in grid40}) == 40
+    assert {s.shock_mbd for s in grid40} == {-3.0, -1.5, -0.5, +1.0, +2.0}
+    assert sum(1 for s in grid40 if s.shock_mbd < 0) == 24
+    assert sum(1 for s in grid40 if s.shock_mbd > 0) == 16
+    assert all(len(s.feature_vector(two_sided=True)) == 8 for s in grid40)
+
+    params_v2 = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if DEFAULT_ENGINE_V2_YAML.exists() else None
+    report = run_ucb_benchmark(
+        model_aliases=("mock", "mock-alt", "mock-third"),
+        seeds=(0,),
+        horizon_weeks=4,
+        budget=16,
+        beta=1.5,
+        top_k=4,
+        n_mc_baseline=25,
+        two_sided=True,
+        engine_params=params_v2,
+        cache_path=tmp_path / "ucb40.sqlite",
+    )
+    assert report.grid_size == 40
+    assert report.budget == 16
+    assert len(report.ucb_selected_order) == 16
+    assert report.summary_metrics["ucb_auc_recall"] > report.summary_metrics["random_auc_recall"]
+    assert report.summary_metrics["ucb_upside_top2_found"] >= 1.0
+    assert report.summary_metrics["ucb_downside_top2_found"] >= 1.0
+    assert report.summary_metrics["ucb_both_sides_discovered"] == 1.0
+
+    # Verify downside VaR cascades exhibit nonzero forced liquidations on crowded-long unwinds
+    crowded_unwinds = [
+        e for e in report.all_scenarios if e.shock_mbd > 0.0 and e.crowding_regime == "crowded"
+    ]
+    assert any(e.var_cascade_intensity > 0.0 for e in crowded_unwinds)
+
+    json_p, md_p, png_p = save_ucb_artifacts(report, out_dir=tmp_path, tag="v2_40")
+    assert json_p.exists() and md_p.exists() and png_p.exists()
+    md_text = md_p.read_text(encoding="utf-8")
+    assert "Top-3 Downside VaR-Cascade Regimes" in md_text
+    assert "40" in md_text

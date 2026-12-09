@@ -192,8 +192,13 @@ def _generate_mock_response(
     """Produce a deterministic, schema-valid mock response for fast offline testing."""
     rng = _deterministic_rng(prompt_hash, seed, model_key=model_key)
     ctx = mock_context or {}
-    # Give alternate mock families a slight systematic bias so offline tests exercise epistemic disagreement
-    family_shift = 0.08 if ("alt" in model_key) else 0.0
+    # Give alternate mock families systematic biases so 2- and 3-family tests exercise epistemic disagreement
+    if "alt" in model_key:
+        family_shift = 0.08
+    elif "third" in model_key:
+        family_shift = -0.07
+    else:
+        family_shift = 0.0
 
     if response_model is ChampionAction:
         actor = str(ctx.get("actor", "saudi_arabia"))

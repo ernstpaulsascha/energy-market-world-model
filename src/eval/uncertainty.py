@@ -26,6 +26,7 @@ from typing import Sequence
 
 import numpy as np
 
+from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
 from src.eval.metrics import evaluate_rollout, load_ground_truth_states
 from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
@@ -33,6 +34,7 @@ from src.schemas import MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import (
     DEFAULT_PANEL_PARQUET,
     get_event_by_id,
+    load_initial_macro_context_from_panel,
     load_initial_state_from_panel,
     run_rollout,
 )
@@ -225,10 +227,18 @@ def run_multi_model_uncertainty(
     cache_only: bool = False,
     use_dossiers: bool = True,
     enforce_constraints: bool = True,
+    engine_params: EngineParams | None = None,
+    init_positions_from_cot: bool = False,
+    expand_v2_champions: bool = False,
 ) -> tuple[dict[str, list[RolloutResult]], UncertaintyDecomposition]:
     """Run K seeds across each model family (batched per model) and decompose uncertainty."""
     init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
     actual_states = load_ground_truth_states(event, panel_path=panel_path, horizon_weeks=horizon_weeks)
+    macro_ctx = (
+        load_initial_macro_context_from_panel(event.announcement_date, panel_path=panel_path)
+        if (engine_params is not None and engine_params.use_seasonality)
+        else None
+    )
 
     results_by_model: dict[str, list[RolloutResult]] = {}
     for alias in model_aliases:
@@ -249,10 +259,14 @@ def run_multi_model_uncertainty(
                     mode=mode,
                     horizon_weeks=horizon_weeks,
                     seed=int(seed),
+                    engine_params=engine_params,
                     use_dossiers=use_dossiers,
                     enforce_constraints=enforce_constraints,
                     initial_stocks_kbbl=init_stocks,
                     initial_cot_total_oi=init_oi,
+                    init_positions_from_cot=init_positions_from_cot,
+                    macro_context=macro_ctx,
+                    expand_v2_champions=expand_v2_champions,
                 )
                 model_results.append(res)
         results_by_model[alias] = model_results
@@ -272,17 +286,22 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2], help="Stochastic seeds (default: 0 1 2).")
     parser.add_argument("--mode", choices=("named", "anonymized"), default="named")
     parser.add_argument("--horizon", type=int, default=8)
+    parser.add_argument("--v2", action="store_true", help="Use Layer 1 v2, COT-initialized books, macro cues, and 6-actor champions.")
     parser.add_argument("--from-cache", action="store_true")
     parser.add_argument("--out-json", type=Path, default=None)
     args = parser.parse_args()
 
     event = get_event_by_id(args.event_id)
+    engine_params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if (args.v2 and DEFAULT_ENGINE_V2_YAML.exists()) else None
     results_by_model, decomp = run_multi_model_uncertainty(
         event,
         model_aliases=args.models,
         seeds=args.seeds,
         mode=args.mode,
         horizon_weeks=args.horizon,
+        engine_params=engine_params,
+        init_positions_from_cot=bool(args.v2),
+        expand_v2_champions=bool(args.v2),
         cache_only=args.from_cache,
     )
     print(json.dumps(asdict(decomp), indent=2))

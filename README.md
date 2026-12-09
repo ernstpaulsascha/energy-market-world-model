@@ -83,6 +83,7 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | **Day 9:** Layer 1 v2: 52-Week Seasonality, Elastic Exports & Working-Curve Crack ECM | Done | `75.5%` 1w WTI dir acc, `0.254` 1w crack corr (vs `0.026` v1), `<0.02σ` zero-shock drift across Q1–Q4 |
 | **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry & Macro Cues | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, `4/4 PASS` live `qwen2.5-7b-v2` sanity checks (`0` repairs) |
 | **Day 11:** Layer 2A v2: JODI-Oil Say–Do Ground Truth & 6-Actor Champion Roster | Done | `download_jodi.py`, `champion_realized_deltas.yaml` (9 events × 6 actors), `eu_iea_bloc` & `india_asian_refiners` dossiers |
+| **Day 12:** 3rd Model Family, 32B/70B Scale Profiles & Two-Sided 40-Scenario Layer 3 UCB | Done | `gemma2`/`mistral`/`qwen2.5-32b`/`llama3.3-70b` profiles; 40-scenario two-sided GP-UCB discovers upside squeezes & downside VaR crashes |
 
 ---
 

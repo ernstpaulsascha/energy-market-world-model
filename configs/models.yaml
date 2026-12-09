@@ -102,11 +102,27 @@ models:
       options:
         num_ctx: 2048
 
+  mistral-7b-v2:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: mistral:7b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 3
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
   # -------------------------------------------------------------------------
   # v2 High-Throughput RTX 5090 (32GB VRAM) Profiles
   # Share exact cache keys (`ollama:<model>`) with `*-v2` in llm_cache_v2.sqlite
   # so big runs on the 5090 replay locally with `--from-cache` on any laptop.
-  # Start server with: OLLAMA_NUM_PARALLEL=6 ollama serve
+  # Start server with: OLLAMA_NUM_PARALLEL=6 OLLAMA_CONTEXT_LENGTH=2048 ollama serve
   # -------------------------------------------------------------------------
   qwen2.5-7b-5090:
     provider: ollama
@@ -156,6 +172,38 @@ models:
       options:
         num_ctx: 2048
 
+  mistral-7b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: mistral:7b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  qwen2.5-14b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: qwen2.5:14b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 150
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
   qwen2.5-32b-5090:
     provider: ollama
     base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
@@ -171,6 +219,36 @@ models:
     extra_body:
       options:
         num_ctx: 2048
+
+  # -------------------------------------------------------------------------
+  # Optional Hosted OpenAI-Compatible API Scale-Test Profiles (32B / 70B)
+  # Set OPENAI_API_BASE + OPENAI_API_KEY in env before running.
+  # -------------------------------------------------------------------------
+  qwen2.5-32b-api:
+    provider: openai
+    base_url: ${OPENAI_API_BASE:-https://api.together.xyz/v1}
+    api_key: ${OPENAI_API_KEY}
+    model: Qwen/Qwen2.5-32B-Instruct
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+
+  llama3.3-70b-api:
+    provider: openai
+    base_url: ${OPENAI_API_BASE:-https://api.together.xyz/v1}
+    api_key: ${OPENAI_API_KEY}
+    model: meta-llama/Llama-3.3-70B-Instruct-Turbo
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
 
   # -------------------------------------------------------------------------
   # Deterministic Offline Mock Profiles (default max_workers=1 in tests)
@@ -190,3 +268,11 @@ models:
     max_tokens: 250
     max_workers: 1
     prompt_style: v1
+
+  mock-third:
+    provider: mock
+    model: mock-deterministic-third
+    temperature: 0.0
+    max_tokens: 160
+    max_workers: 1
+    prompt_style: v2

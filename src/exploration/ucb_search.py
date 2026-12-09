@@ -43,8 +43,13 @@ from sklearn.gaussian_process.kernels import ConstantKernel, RBF, WhiteKernel
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from src.agents.traders import load_trader_personas
-from src.engine.market_engine import DEFAULT_ENGINE_YAML, EngineParams, ExplicitMarketEngine
+from src.agents.traders import DEFAULT_TRADERS_V2_YAML, load_trader_personas
+from src.engine.market_engine import (
+    DEFAULT_ENGINE_V2_YAML,
+    DEFAULT_ENGINE_YAML,
+    EngineParams,
+    ExplicitMarketEngine,
+)
 from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import COTNetPositions, MarketState, PolicyEvent
@@ -57,9 +62,10 @@ DEFAULT_REPORT_DIR = PROJECT_ROOT / "reports" / "v1"
 GRID_BASE_DATE = date(2023, 6, 16)
 DEFAULT_ACTORS = ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
 
-ShockSeverityLabel = Literal["mild", "moderate", "severe"]
+ShockSeverityLabel = Literal["mild", "moderate", "severe", "moderate_unwind", "severe_unwind"]
 InventoryRegimeLabel = Literal["tight", "ample"]
 CrowdingRegimeLabel = Literal["crowded", "neutral"]
+ShockDirectionLabel = Literal["upside", "downside"]
 
 
 @dataclass(frozen=True)
@@ -75,13 +81,36 @@ class CounterfactualScenario:
     crowding_regime: CrowdingRegimeLabel
     realized_vol: float
 
-    def feature_vector(self) -> np.ndarray:
-        """Interpretable 6D feature vector (with regime interactions) on [0, 1] for GP surrogate."""
-        # Log-normalize shock magnitude across [-0.5, -1.5, -3.0] mb/d cleanly onto [0.0, 0.613, 1.0]
-        shock_norm = max(0.0, min(1.0, math.log(max(abs(self.shock_mbd), 0.5) / 0.5) / math.log(6.0)))
+    @property
+    def shock_direction(self) -> ShockDirectionLabel:
+        return "downside" if self.shock_mbd > 0.0 else "upside"
+
+    def feature_vector(self, *, two_sided: bool = False) -> np.ndarray:
+        """Interpretable feature vector for GP surrogate (6D v1 one-sided, 8D v2 two-sided)."""
         is_perm = 1.0 if self.framing == "permanent" else 0.0
         is_tight = 1.0 if self.inventory_regime == "tight" else 0.0
         is_crowded = 1.0 if self.crowding_regime == "crowded" else 0.0
+        if two_sided:
+            signed_shock = self.shock_mbd / 3.0  # [-1.0, +0.667]
+            abs_shock = abs(self.shock_mbd) / 3.0
+            is_expand = 1.0 if self.shock_mbd > 0.0 else 0.0
+            upside_tight = (abs(min(0.0, self.shock_mbd)) / 3.0) * is_tight
+            downside_crowded = (max(0.0, self.shock_mbd) / 2.0) * is_crowded
+            return np.array(
+                [
+                    signed_shock,
+                    abs_shock,
+                    is_expand,
+                    is_perm,
+                    is_tight,
+                    is_crowded,
+                    upside_tight,
+                    downside_crowded,
+                ],
+                dtype=float,
+            )
+        # v1 one-sided 6D feature vector
+        shock_norm = max(0.0, min(1.0, math.log(max(abs(self.shock_mbd), 0.5) / 0.5) / math.log(6.0)))
         return np.array(
             [
                 shock_norm,
@@ -95,15 +124,26 @@ class CounterfactualScenario:
         )
 
     def to_event_and_state(self) -> tuple[PolicyEvent, MarketState, dict[str, float]]:
-        framing_text = (
-            "a strictly temporary 60-day export restriction to cool domestic fuel prices"
-            if self.framing == "temporary"
-            else "a permanent structural seaborne embargo with no sunset clause"
-        )
-        desc = (
-            f"A major seaborne refined-product exporter imposed {framing_text}, "
-            f"displacing roughly {abs(self.shock_mbd):.1f} mb/d of global traded diesel supply."
-        )
+        if self.shock_mbd > 0.0:
+            framing_text = (
+                "an unexpected temporary coordinated strategic reserve release and rapid quota unwind"
+                if self.framing == "temporary"
+                else "a permanent structural production quota abandonment and sustained supply expansion with no sunset clause"
+            )
+            desc = (
+                f"A major oil-exporting alliance / reserve bloc announced {framing_text}, "
+                f"adding roughly +{abs(self.shock_mbd):.1f} mb/d of global crude and refined-product supply."
+            )
+        else:
+            framing_text = (
+                "a strictly temporary 60-day export restriction to cool domestic fuel prices"
+                if self.framing == "temporary"
+                else "a permanent structural seaborne embargo with no sunset clause"
+            )
+            desc = (
+                f"A major seaborne refined-product exporter imposed {framing_text}, "
+                f"displacing roughly {abs(self.shock_mbd):.1f} mb/d of global traded diesel supply."
+            )
         event = PolicyEvent(
             event_id=self.scenario_id,
             announcement_date=GRID_BASE_DATE,
@@ -164,6 +204,7 @@ class ScenarioEvaluation:
     var_cascade_intensity: float
     observed_stat_std: float
     observed_epistemic_std: float
+    shock_direction: ShockDirectionLabel = "upside"
 
 
 @dataclass
@@ -183,13 +224,22 @@ class UCBExplorationReport:
     summary_metrics: dict[str, float] = field(default_factory=dict)
 
 
-def build_scenario_grid() -> list[CounterfactualScenario]:
-    """Construct the exact 24-scenario discrete counterfactual grid (3 x 2 x 2 x 2)."""
-    severities: tuple[tuple[ShockSeverityLabel, float], ...] = (
-        ("mild", -0.5),
-        ("moderate", -1.5),
-        ("severe", -3.0),
-    )
+def build_scenario_grid(*, two_sided: bool = False) -> list[CounterfactualScenario]:
+    """Construct the discrete counterfactual grid: 24-scenario v1 (3x2x2x2) or 40-scenario v2 two-sided (5x2x2x2)."""
+    if two_sided:
+        severities: tuple[tuple[ShockSeverityLabel, float], ...] = (
+            ("mild", -0.5),
+            ("moderate", -1.5),
+            ("severe", -3.0),
+            ("moderate_unwind", +1.0),
+            ("severe_unwind", +2.0),
+        )
+    else:
+        severities = (
+            ("mild", -0.5),
+            ("moderate", -1.5),
+            ("severe", -3.0),
+        )
     framings: tuple[tuple[Literal["temporary", "permanent"], int], ...] = (
         ("temporary", 2),
         ("permanent", 8),
@@ -223,6 +273,11 @@ def build_scenario_grid() -> list[CounterfactualScenario]:
             )
         )
     return grid
+
+
+def build_two_sided_scenario_grid() -> list[CounterfactualScenario]:
+    """Convenience wrapper returning the exact 40-scenario v2 two-sided grid."""
+    return build_scenario_grid(two_sided=True)
 
 
 def evaluate_scenario(
@@ -259,6 +314,7 @@ def _evaluate_scenario_single_model(
     horizon_weeks: int,
     engine_params: EngineParams,
     personas: list,
+    expand_v2_champions: bool = False,
 ) -> list[tuple[float, float, float, float]]:
     """Run all seeds for a single (scenario, model) pair; returns list of (tail, wti%, crk$, var)."""
     event, init_state, init_pos = scenario.to_event_and_state()
@@ -273,6 +329,7 @@ def _evaluate_scenario_single_model(
             seed=int(seed),
             engine_params=engine_params,
             initial_trader_positions=init_pos,
+            expand_v2_champions=expand_v2_champions,
         )
         post = res.weekly_states[1:]
         wti_abs_move = max(abs(s.wti_price / init_state.wti_price - 1.0) * 100.0 for s in post)
@@ -333,6 +390,7 @@ def _aggregate_scenario_runs(
         var_cascade_intensity=round(float(np.mean(all_var_intensities)), 4),
         observed_stat_std=round(stat_std, 4),
         observed_epistemic_std=round(epist_std, 4),
+        shock_direction=scenario.shock_direction,
     )
 
 
@@ -343,13 +401,22 @@ def _select_ucb_sequence(
     budget: int = 16,
     beta: float = 1.5,
 ) -> list[str]:
-    """Run Gaussian Process UCB acquisition over the 24-scenario grid for `budget` steps."""
-    X_all = np.vstack([s.feature_vector() for s in grid])
+    """Run Gaussian Process UCB acquisition over the scenario grid for `budget` steps."""
+    is_two_sided = any(s.shock_mbd > 0.0 for s in grid)
+    X_all = np.vstack([s.feature_vector(two_sided=is_two_sided) for s in grid])
     visited_indices: list[int] = []
     visited_set: set[int] = set()
 
-    # Warm-start with 2 maximally contrasting anchor points (mild+ample+neutral & moderate+tight+crowded)
-    anchor_ids = ["mild_temporary_ample_neutral", "moderate_permanent_tight_crowded"]
+    # Warm-start with contrasting anchors covering neutral + upside (+ downside when two-sided)
+    anchor_ids = (
+        [
+            "mild_temporary_ample_neutral",
+            "moderate_permanent_tight_crowded",
+            "moderate_unwind_temporary_ample_crowded",
+        ]
+        if is_two_sided
+        else ["mild_temporary_ample_neutral", "moderate_permanent_tight_crowded"]
+    )
     id_to_idx = {s.scenario_id: i for i, s in enumerate(grid)}
     for aid in anchor_ids:
         if aid in id_to_idx and len(visited_indices) < budget:
@@ -497,6 +564,15 @@ def build_ucb_report_from_evals(
         },
     }
 
+    # Two-sided upside & downside discovery tracking
+    ucb_set = set(ucb_order[:budget])
+    upside_ranked = [e for e in ranked if e.shock_mbd < 0.0]
+    downside_ranked = [e for e in ranked if e.shock_mbd > 0.0]
+    top_up_ids = {e.scenario_id for e in upside_ranked[:2]}
+    top_dn_ids = {e.scenario_id for e in downside_ranked[:2]}
+    up_found = len(ucb_set & top_up_ids)
+    dn_found = len(ucb_set & top_dn_ids)
+
     summary_metrics = {
         "oracle_max_tail_impact": round(ranked[0].tail_impact, 4),
         "ucb_recall_at_8": round(float(ucb_recall[min(7, budget - 1)]), 4),
@@ -508,6 +584,9 @@ def build_ucb_report_from_evals(
         "ucb_auc_recall": round(float(np.mean(ucb_recall)), 4),
         "random_auc_recall": round(float(np.mean(rand_recalls.mean(axis=0))), 4),
         "naive_auc_recall": round(float(np.mean(naive_recalls.mean(axis=0))), 4),
+        "ucb_upside_top2_found": float(up_found),
+        "ucb_downside_top2_found": float(dn_found),
+        "ucb_both_sides_discovered": float(1.0 if (up_found > 0 and (not top_dn_ids or dn_found > 0)) else 0.0),
     }
 
     return UCBExplorationReport(
@@ -536,18 +615,26 @@ def run_ucb_benchmark(
     beta: float = 1.5,
     top_k: int = 4,
     n_mc_baseline: int = 50,
+    two_sided: bool = False,
+    engine_params: EngineParams | None = None,
+    expand_v2_champions: bool = False,
     config_path: Path | str = DEFAULT_MODELS_YAML,
     cache_path: Path | str | None = None,
     cache_only: bool = False,
 ) -> UCBExplorationReport:
-    """Evaluate the 24-scenario grid and benchmark UCB vs. Random vs. Naive Largest-Shock."""
-    grid = build_scenario_grid()
-    assert len(grid) == 24
+    """Evaluate the 24- or 40-scenario grid and benchmark UCB vs. Random vs. Naive Largest-Shock."""
+    grid = build_scenario_grid(two_sided=two_sided)
+    expected_len = 40 if two_sided else 24
+    assert len(grid) == expected_len
     budget = min(budget, len(grid))
 
     # Batch evaluations strictly model-outer, scenario-inner so local Ollama loads each model once
-    params = EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
-    personas = load_trader_personas()
+    params = engine_params or (
+        EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
+    )
+    personas = load_trader_personas(
+        DEFAULT_TRADERS_V2_YAML if (params.use_seasonality and DEFAULT_TRADERS_V2_YAML.exists()) else None
+    ) if (params.use_seasonality and DEFAULT_TRADERS_V2_YAML.exists()) else load_trader_personas()
     runs_by_scenario: dict[str, dict[str, list[tuple[float, float, float, float]]]] = {
         s.scenario_id: {} for s in grid
     }
@@ -568,11 +655,13 @@ def run_ucb_benchmark(
                     horizon_weeks=horizon_weeks,
                     engine_params=params,
                     personas=personas,
+                    expand_v2_champions=expand_v2_champions,
                 )
                 logger.info(
-                    "[UCB %s | %2d/24] %-34s | calls=%d hits=%d",
+                    "[UCB %s | %2d/%d] %-38s | calls=%d hits=%d",
                     alias,
                     idx,
+                    len(grid),
                     scenario.scenario_id,
                     client.stats.api_calls,
                     client.stats.cache_hits,
@@ -583,8 +672,9 @@ def run_ucb_benchmark(
         ev = _aggregate_scenario_runs(scenario, runs_by_scenario[scenario.scenario_id])
         eval_by_id[scenario.scenario_id] = ev
         logger.info(
-            "[Grid %2d/24] %-34s | tail=%.2f (WTI=%.1f%%, Crk=$%.2f, VaR=%.2f, epist=%.2f)",
+            "[Grid %2d/%d] %-38s | tail=%.2f (WTI=%.1f%%, Crk=$%.2f, VaR=%.2f, epist=%.2f)",
             idx,
+            len(grid),
             scenario.scenario_id,
             ev.tail_impact,
             ev.peak_wti_abs_move_pct,
@@ -638,16 +728,35 @@ def save_ucb_artifacts(
         "",
         "## Top-5 Discovered Fragility Regimes",
         "",
-        "| Rank | Scenario ID | Shock | Framing | Inventory | COT Crowding | Tail Impact | Peak |ΔWTI| | Peak |ΔCrack| | VaR Cascade | Epistemic Std |",
-        "| :---: | :--- | ---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Rank | Scenario ID | Direction | Shock | Framing | Inventory | COT Crowding | Tail Impact | Peak |ΔWTI| | Peak |ΔCrack| | VaR Cascade | Epistemic Std |",
+        "| :---: | :--- | :---: | ---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for rank_idx, ev in enumerate(report.top_fragility_regimes, start=1):
         md_lines.append(
-            f"| {rank_idx} | `{ev.scenario_id}` | {ev.shock_mbd:+.1f} mb/d | {ev.framing} | "
+            f"| {rank_idx} | `{ev.scenario_id}` | {ev.shock_direction} | {ev.shock_mbd:+.1f} mb/d | {ev.framing} | "
             f"{ev.inventory_regime} | {ev.crowding_regime} | **{ev.tail_impact:.2f}** | "
             f"{ev.peak_wti_abs_move_pct:.1f}% | ${ev.peak_crack_abs_move_usd:.2f} | "
             f"{ev.var_cascade_intensity:.2f} | {ev.observed_epistemic_std:.2f} |"
         )
+    if any(e.shock_mbd > 0.0 for e in report.all_scenarios):
+        downside_top = [e for e in report.all_scenarios if e.shock_mbd > 0.0][:3]
+        md_lines.extend(
+            [
+                "",
+                "## Top-3 Downside VaR-Cascade Regimes (Positive Supply Shocks)",
+                "",
+                "| Rank | Scenario ID | Shock | Framing | Inventory | COT Crowding | Tail Impact | Peak |ΔWTI| | VaR Cascade | Discovered by UCB? |",
+                "| :---: | :--- | ---: | :---: | :---: | :---: | ---: | ---: | ---: | :---: |",
+            ]
+        )
+        ucb_set = set(report.ucb_selected_order)
+        for rank_idx, ev in enumerate(downside_top, start=1):
+            md_lines.append(
+                f"| {rank_idx} | `{ev.scenario_id}` | {ev.shock_mbd:+.1f} mb/d | {ev.framing} | "
+                f"{ev.inventory_regime} | {ev.crowding_regime} | **{ev.tail_impact:.2f}** | "
+                f"{ev.peak_wti_abs_move_pct:.1f}% | {ev.var_cascade_intensity:.2f} | "
+                f"{'Yes' if ev.scenario_id in ucb_set else 'No'} |"
+            )
     md_path = target / f"ucb_exploration_{tag}.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
@@ -659,7 +768,7 @@ def save_ucb_artifacts(
     ax0.plot(steps, report.curves["ucb"]["cum_best_impact"], label="UCB (Tail + β·Unc)", linewidth=2.4, marker="o", markersize=4)
     ax0.plot(steps, report.curves["naive_largest_shock"]["cum_best_impact"], label="Naive Largest-Shock", linewidth=2.0, linestyle="--")
     ax0.plot(steps, report.curves["random"]["cum_best_impact"], label="Random (50-run avg)", linewidth=2.0, linestyle=":")
-    ax0.axhline(sm["oracle_max_tail_impact"], color="gray", linestyle="-.", alpha=0.6, label="24-Grid Oracle Max")
+    ax0.axhline(sm["oracle_max_tail_impact"], color="gray", linestyle="-.", alpha=0.6, label=f"{report.grid_size}-Grid Oracle Max")
     ax0.set_title("Cumulative Peak Fragility Discovered")
     ax0.set_xlabel("Rollout Budget (Scenarios Evaluated)")
     ax0.set_ylabel("Best Tail Impact Score Found")
@@ -690,16 +799,21 @@ def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Run Layer 3 UCB counterfactual exploration over 24-scenario grid.")
+    parser = argparse.ArgumentParser(description="Run Layer 3 UCB counterfactual exploration over 24- or 40-scenario grid.")
     parser.add_argument("--models", nargs="+", default=["mock", "mock-alt"], help="Model aliases from configs/models.yaml.")
     parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1], help="Seeds per scenario.")
     parser.add_argument("--horizon", type=int, default=4, help="Weeks per counterfactual rollout (default: 4).")
-    parser.add_argument("--budget", type=int, default=16, help="Selection budget out of 24 scenarios (default: 16).")
+    parser.add_argument("--budget", type=int, default=16, help="Selection budget out of grid scenarios (default: 16).")
     parser.add_argument("--beta", type=float, default=1.5, help="UCB exploration coefficient beta.")
+    parser.add_argument("--two-sided", action="store_true", help="Use the v2 40-scenario two-sided grid (cuts + unwinds).")
+    parser.add_argument("--v2", action="store_true", help="Enable Layer 1 v2 (engine_v2.yaml), two-sided 40-grid, and 6-actor champions.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_REPORT_DIR)
+    parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--tag", default="mock", help="Filename suffix for output artifacts.")
     args = parser.parse_args()
+
+    engine_params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if (args.v2 and DEFAULT_ENGINE_V2_YAML.exists()) else None
+    out_dir = args.out_dir if args.out_dir is not None else (PROJECT_ROOT / "reports" / "v2" if args.v2 else DEFAULT_REPORT_DIR)
 
     report = run_ucb_benchmark(
         model_aliases=args.models,
@@ -707,9 +821,12 @@ def main() -> None:
         horizon_weeks=args.horizon,
         budget=args.budget,
         beta=args.beta,
+        two_sided=bool(args.two_sided or args.v2),
+        engine_params=engine_params,
+        expand_v2_champions=bool(args.v2),
         cache_only=args.from_cache,
     )
-    json_path, md_path, png_path = save_ucb_artifacts(report, out_dir=args.out_dir, tag=args.tag)
+    json_path, md_path, png_path = save_ucb_artifacts(report, out_dir=out_dir, tag=args.tag)
     print("\n" + md_path.read_text(encoding="utf-8"))
     print(f"Artifacts saved: {json_path}, {md_path}, {png_path}")
 
