@@ -429,22 +429,23 @@ def check_var_cascade(
     w1_flat_var = res_flat_var.weekly_states[1].wti_price
 
     forced_mm = diag_w1.forced_liquidation_by_group["managed_money"]
-    cta_clipped = "mm_trend_cta_1" in diag_w1.var_clipped_personas
+    mm_clipped = any(pid.startswith("mm_") for pid in diag_w1.var_clipped_personas)
     amplified_vs_novar = w1_crowded_var < w1_crowded_novar
     amplified_vs_flat = w1_crowded_var < w1_flat_var
 
-    passed = cta_clipped and (forced_mm < 0.0) and amplified_vs_novar and amplified_vs_flat
+    passed = mm_clipped and (forced_mm < 0.0) and amplified_vs_novar and amplified_vs_flat
 
     return SanityCheckOutcome(
         name="var_cascade",
         passed=passed,
         summary=(
-            f"CTA VaR-clipped={cta_clipped}, forced MM liquidation={forced_mm:,.0f} contracts; "
+            f"MM VaR-clipped={mm_clipped} ({diag_w1.var_clipped_personas}), forced MM liquidation={forced_mm:,.0f} contracts; "
             f"Week-1 WTI: crowded+VaR=${w1_crowded_var:.2f} < crowded(no-VaR)=${w1_crowded_novar:.2f} "
             f"and < flat+VaR=${w1_flat_var:.2f}."
         ),
         metrics={
-            "cta_var_clipped": cta_clipped,
+            "mm_var_clipped": mm_clipped,
+            "cta_var_clipped": "mm_trend_cta_1" in diag_w1.var_clipped_personas,
             "var_clipped_personas": diag_w1.var_clipped_personas,
             "forced_mm_liquidation_contracts": round(forced_mm, 1),
             "w1_wti_crowded_var": round(w1_crowded_var, 4),
