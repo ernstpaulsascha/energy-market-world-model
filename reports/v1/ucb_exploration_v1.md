@@ -1,6 +1,6 @@
 # Layer 3 UCB Counterfactual Exploration Report (`v1`)
 
-- **Generated (UTC):** `2026-12-08T18:19:32.451423+00:00`
+- **Generated (UTC):** `2026-12-09T03:04:09.913850+00:00`
 - **Models:** `qwen2.5-7b, llama3.1-8b` | **Seeds:** `[42]` | **Horizon:** `2`w
 - **Grid:** `24` scenarios | **Budget:** `16` rollouts | **UCB β:** `1.5`
 

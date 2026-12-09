@@ -1,6 +1,6 @@
 """Shared evaluation metrics and model-comparison harness (Day 5).
 
-Evaluates any `RolloutResult` (Simile WM, Direct LLM, ARX/GARCH, or ablations)
+Evaluates any `RolloutResult` (EMWM, Direct LLM, ARX/GARCH, or ablations)
 against actual `weekly_panel.parquet` ground truth on:
   - 8-week WTI & ULSD crack-spread RMSE / MAE
   - Weekly & cumulative directional accuracy (WTI & crack)
@@ -255,12 +255,12 @@ def compare_models_on_event(
     horizon_weeks: int = 8,
     seed: int = 42,
 ) -> tuple[dict[str, RolloutResult], list[EventMetrics]]:
-    """Run Simile WM, Direct LLM, and ARX/GARCH through the exact same evaluation harness."""
+    """Run EMWM, Direct LLM, and ARX/GARCH through the exact same evaluation harness."""
     panel = pd.read_parquet(panel_path)
     actual_states = load_ground_truth_states(event, panel=panel, horizon_weeks=horizon_weeks)
     init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
 
-    res_simile = run_rollout(
+    res_emwm = run_rollout(
         event,
         init_state,
         llm_client,
@@ -287,7 +287,7 @@ def compare_models_on_event(
     )
 
     results = {
-        "simile_wm": res_simile,
+        "emwm": res_emwm,
         "direct_llm": res_direct,
         "arx_garch": res_arx,
     }
@@ -300,7 +300,7 @@ def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Evaluate Simile WM, Direct LLM, and ARX/GARCH on an event.")
+    parser = argparse.ArgumentParser(description="Evaluate EMWM, Direct LLM, and ARX/GARCH on an event.")
     parser.add_argument("--event-id", default="2023_09_ru_diesel_ban", help="Event ID from golden_events.yaml.")
     parser.add_argument("--mode", choices=("named", "anonymized"), default="named", help="Named or anonymized framing.")
     parser.add_argument("--model", default=None, help="Model alias from configs/models.yaml.")

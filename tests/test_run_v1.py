@@ -60,7 +60,7 @@ def test_run_v1_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     first_summary = json.loads((out_dir / "v1_summary_ci.json").read_text(encoding="utf-8"))
     assert "ablation_no_dossiers" in first_summary["metrics_by_variant"]
     assert "ablation_no_constraints" in first_summary["metrics_by_variant"]
-    assert "simile_anon" in first_summary["metrics_by_variant"]
+    assert "emwm_anon" in first_summary["metrics_by_variant"]
     assert first_summary["ucb_summary"] is not None
 
     # 2. Day 7 Gate: bare --from-cache replays from manifest with 0 cache misses & 0 API calls

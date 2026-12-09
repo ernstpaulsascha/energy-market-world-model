@@ -5,7 +5,7 @@ description (no Layer 2A champions, no Layer 2B COT traders, no Layer 1 explicit
 clearing or VaR constraints) and asks it to directly output an 8-week trajectory
 of weekly WTI % returns, diesel crack-spread changes, and inventory z-score shifts.
 
-Outputs the exact same frozen `RolloutResult` contract as the Simile World Model
+Outputs the exact same frozen `RolloutResult` contract as the Energy Market World Model (EMWM)
 and ARX/GARCH baseline for apples-to-apples evaluation.
 
 Usage:

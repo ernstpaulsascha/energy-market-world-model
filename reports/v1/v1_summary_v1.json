@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-08T18:19:32.451954+00:00",
+  "generated_at_utc": "2026-12-09T03:04:09.917003+00:00",
   "tag": "v1",
   "config": {
     "models": [
@@ -110,7 +110,7 @@
     }
   ],
   "metrics_by_variant": {
-    "simile:qwen2.5-7b": {
+    "emwm:qwen2.5-7b": {
       "2022_03_us_spr_release": {
         "event_id": "2022_03_us_spr_release",
         "mode": "named",
@@ -546,7 +546,7 @@
         "mean_champion_confidence": null
       }
     },
-    "simile:llama3.1-8b": {
+    "emwm:llama3.1-8b": {
       "2022_03_us_spr_release": {
         "event_id": "2022_03_us_spr_release",
         "mode": "named",
@@ -982,11 +982,11 @@
         "mean_champion_confidence": null
       }
     },
-    "simile_ensemble": {
+    "emwm_ensemble": {
       "2022_03_us_spr_release": {
         "event_id": "2022_03_us_spr_release",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 5.729,
@@ -1010,7 +1010,7 @@
       "2022_10_opec_2mbd_cut": {
         "event_id": "2022_10_opec_2mbd_cut",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 4.166,
@@ -1034,7 +1034,7 @@
       "2023_02_eu_ru_diesel_ban": {
         "event_id": "2023_02_eu_ru_diesel_ban",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 6.398,
@@ -1058,7 +1058,7 @@
       "2023_09_ru_diesel_ban": {
         "event_id": "2023_09_ru_diesel_ban",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 5.981,
@@ -1082,7 +1082,7 @@
       "2025_01_us_ru_shadow_sanctions": {
         "event_id": "2025_01_us_ru_shadow_sanctions",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 5.97,
@@ -1106,7 +1106,7 @@
       "2025_04_opec_accelerated_unwind": {
         "event_id": "2025_04_opec_accelerated_unwind",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 9.871,
@@ -1130,7 +1130,7 @@
       "2025_10_us_rosneft_lukoil_sanctions": {
         "event_id": "2025_10_us_rosneft_lukoil_sanctions",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 3.964,
@@ -1154,7 +1154,7 @@
       "2026_03_opec_resume_unwind": {
         "event_id": "2026_03_opec_resume_unwind",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 29.592,
@@ -1178,7 +1178,7 @@
       "2026_09_us_sanctioning_ru_iran_act": {
         "event_id": "2026_09_us_sanctioning_ru_iran_act",
         "mode": "named",
-        "model_name": "simile_ensemble",
+        "model_name": "emwm_ensemble",
         "seed": 42,
         "horizon_weeks": 8,
         "wti_rmse_usd": 12.458,
@@ -1418,7 +1418,7 @@
         "mean_champion_confidence": null
       }
     },
-    "simile_anon": {
+    "emwm_anon": {
       "2022_03_us_spr_release": {
         "event_id": "2022_03_us_spr_release",
         "mode": "anonymized",

@@ -184,7 +184,7 @@ uv run python -m src.simulation.rollout --model qwen2.5-7b --event-id 2023_09_ru
 uv run python -m src.eval.sanity_checks --backend mock --stem sanity_checks_mock
 uv run python -m src.eval.sanity_checks --model qwen2.5-7b --horizon 2 --stem sanity_checks_qwen
 
-# Compare Simile WM, Direct LLM, and ARX/GARCH side-by-side on any Golden Event
+# Compare EMWM, Direct LLM, and ARX/GARCH side-by-side on any Golden Event
 uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --backend mock
 uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --model qwen2.5-7b
 ```

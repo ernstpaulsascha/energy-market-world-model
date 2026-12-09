@@ -52,7 +52,7 @@ def test_shared_eval_harness_compares_all_three_models(tmp_path: Path) -> None:
     with LLMClient.from_config(backend="mock", cache_path=cache_path) as client:
         results, metrics = compare_models_on_event(event, client, mode="named", horizon_weeks=8, seed=42)
 
-    assert set(results.keys()) == {"simile_wm", "direct_llm", "arx_garch"}
+    assert set(results.keys()) == {"emwm", "direct_llm", "arx_garch"}
     assert len(metrics) == 3
 
     for m in metrics:
@@ -61,12 +61,12 @@ def test_shared_eval_harness_compares_all_three_models(tmp_path: Path) -> None:
         assert 0.0 <= m.wti_weekly_dir_acc <= 1.0
         assert 0.0 <= m.crack_weekly_dir_acc <= 1.0
 
-    # Simile WM produces champion Say-Do & COT flow correlation; Direct LLM has no champions/traders
+    # EMWM produces champion Say-Do & COT flow correlation; Direct LLM has no champions/traders
     m_by_key = {m.model_name: m for m in metrics}
     assert m_by_key["arx_garch"].say_do_gap_mean_abs is None
-    simile_metrics = next(m for m in metrics if not m.model_name.startswith(("direct_llm:", "arx_garch")))
-    assert simile_metrics.say_do_gap_mean_abs is not None
-    assert simile_metrics.cot_flow_corr_mean is not None
+    emwm_metrics = next(m for m in metrics if not m.model_name.startswith(("direct_llm:", "arx_garch")))
+    assert emwm_metrics.say_do_gap_mean_abs is not None
+    assert emwm_metrics.cot_flow_corr_mean is not None
 
     table = format_metrics_table(metrics)
     assert "| Model |" in table

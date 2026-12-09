@@ -7,7 +7,7 @@ in reports/v1/:
            (2023 diesel bans + post-cutoff 2025-2026 events)
   - Fig 2: Simulated vs. actual CFTC COT group net flows + National Champion Say-Do visual
            & accompanying Say-Do markdown table
-  - Table 1: Main benchmark comparison (Full Simile WM vs. Direct LLM vs. ARX/GARCH),
+  - Table 1: Main benchmark comparison (Full EMWM vs. Direct LLM vs. ARX/GARCH),
              Named vs. Anonymized memorization audit, and --no-dossiers / --no-constraints
              ablation comparison (Markdown + CSV)
   - Fig 3: Cross-model epistemic uncertainty vs. OOS error calibration +
@@ -125,8 +125,8 @@ ACTOR_DISPLAY_NAMES: dict[str, str] = {
 
 PALETTE = {
     "actual": "#111827",
-    "simile": "#1D4ED8",
-    "simile_band": "#93C5FD",
+    "emwm": "#1D4ED8",
+    "emwm_band": "#93C5FD",
     "secondary": "#7C3AED",
     "direct": "#EA580C",
     "arx": "#0F766E",
@@ -146,7 +146,7 @@ def _build_ensemble_rollout(
     event_id: str,
     rollouts: list[RolloutResult],
     *,
-    label: str = "simile_ensemble",
+    label: str = "emwm_ensemble",
 ) -> RolloutResult:
     """Average weekly MarketStates across models & seeds into an ensemble RolloutResult."""
     n_steps = min(len(r.weekly_states) for r in rollouts)
@@ -357,8 +357,8 @@ def run_v1_suite(
         init_by_event[ev.event_id] = load_initial_state_from_panel(ev.announcement_date, panel_path=panel_path)
 
     # Storage for all rollouts
-    simile_named: dict[str, dict[str, list[RolloutResult]]] = {ev.event_id: {} for ev in events}
-    simile_anon: dict[str, list[RolloutResult]] = {}
+    emwm_named: dict[str, dict[str, list[RolloutResult]]] = {ev.event_id: {} for ev in events}
+    emwm_anon: dict[str, list[RolloutResult]] = {}
     direct_named: dict[str, dict[str, RolloutResult]] = {ev.event_id: {} for ev in events}
     direct_anon: dict[str, RolloutResult] = {}
     ablation_no_dossiers: dict[str, RolloutResult] = {}
@@ -393,7 +393,7 @@ def run_v1_suite(
             cache_path=cache_path,
             cache_only=cache_only,
         ) as client:
-            # 2a. Full Simile WM (Named) across ALL events x seeds
+            # 2a. Full EMWM (Named) across ALL events x seeds
             for ev in events:
                 init_state, init_stocks, init_oi = init_by_event[ev.event_id]
                 seed_runs: list[RolloutResult] = []
@@ -412,7 +412,7 @@ def run_v1_suite(
                         initial_cot_total_oi=init_oi,
                     )
                     seed_runs.append(res)
-                simile_named[ev.event_id][alias] = seed_runs
+                emwm_named[ev.event_id][alias] = seed_runs
 
             # 2b. Direct End-to-End LLM baseline (Named) across ALL events (1 call/event)
             for ev in events:
@@ -429,7 +429,7 @@ def run_v1_suite(
             if is_primary:
                 for ev in dev_events:
                     init_state, init_stocks, init_oi = init_by_event[ev.event_id]
-                    simile_anon[ev.event_id] = [
+                    emwm_anon[ev.event_id] = [
                         run_rollout(
                             ev,
                             init_state,
@@ -512,11 +512,11 @@ def run_v1_suite(
     ensemble_rollouts: dict[str, RolloutResult] = {}
 
     for alias in models:
-        metrics_by_variant[f"simile:{alias}"] = {}
+        metrics_by_variant[f"emwm:{alias}"] = {}
         metrics_by_variant[f"direct:{alias}"] = {}
-    metrics_by_variant["simile_ensemble"] = {}
+    metrics_by_variant["emwm_ensemble"] = {}
     metrics_by_variant["arx_garch"] = {}
-    metrics_by_variant["simile_anon"] = {}
+    metrics_by_variant["emwm_anon"] = {}
     metrics_by_variant["direct_anon"] = {}
     if not skip_ablations:
         metrics_by_variant["ablation_no_dossiers"] = {}
@@ -526,26 +526,26 @@ def run_v1_suite(
         eid = ev.event_id
         actual = actual_by_event[eid]
 
-        # Per-model Simile WM & Direct LLM (average across seeds per model if K>1)
+        # Per-model EMWM & Direct LLM (average across seeds per model if K>1)
         for alias in models:
-            m_runs = simile_named[eid][alias]
-            m_rep = m_runs[0] if len(m_runs) == 1 else _build_ensemble_rollout(eid, m_runs, label=f"simile:{alias}")
-            metrics_by_variant[f"simile:{alias}"][eid] = evaluate_rollout(m_rep, actual)
+            m_runs = emwm_named[eid][alias]
+            m_rep = m_runs[0] if len(m_runs) == 1 else _build_ensemble_rollout(eid, m_runs, label=f"emwm:{alias}")
+            metrics_by_variant[f"emwm:{alias}"][eid] = evaluate_rollout(m_rep, actual)
             metrics_by_variant[f"direct:{alias}"][eid] = evaluate_rollout(direct_named[eid][alias], actual)
 
         # Full cross-model + multi-seed ensemble & Law-of-Total-Variance decomposition
-        all_runs = [r for rs in simile_named[eid].values() for r in rs]
-        ens = _build_ensemble_rollout(eid, all_runs, label="simile_ensemble")
+        all_runs = [r for rs in emwm_named[eid].values() for r in rs]
+        ens = _build_ensemble_rollout(eid, all_runs, label="emwm_ensemble")
         ensemble_rollouts[eid] = ens
-        metrics_by_variant["simile_ensemble"][eid] = evaluate_rollout(ens, actual)
-        decompositions[eid] = decompose_rollout_uncertainty(simile_named[eid], actual_states=actual)
+        metrics_by_variant["emwm_ensemble"][eid] = evaluate_rollout(ens, actual)
+        decompositions[eid] = decompose_rollout_uncertainty(emwm_named[eid], actual_states=actual)
 
         # ARX/GARCH
         metrics_by_variant["arx_garch"][eid] = evaluate_rollout(arx_results[eid], actual)
 
         # Memorization audit (dev_pre2025)
-        if eid in simile_anon:
-            metrics_by_variant["simile_anon"][eid] = evaluate_rollout(simile_anon[eid][0], actual)
+        if eid in emwm_anon:
+            metrics_by_variant["emwm_anon"][eid] = evaluate_rollout(emwm_anon[eid][0], actual)
             metrics_by_variant["direct_anon"][eid] = evaluate_rollout(direct_anon[eid], actual)
 
         # Ablations
@@ -577,7 +577,7 @@ def run_v1_suite(
         ucb_dict = json.loads(ucb_json_path.read_text(encoding="utf-8"))
 
     # 5. National Champion Say-Do summary across all named primary+secondary rollouts
-    champ_rollouts = {ev.event_id: simile_named[ev.event_id][primary_model] for ev in events}
+    champ_rollouts = {ev.event_id: emwm_named[ev.event_id][primary_model] for ev in events}
     actor_say_do, event_actor_say_do = _compute_champion_say_do_stats(champ_rollouts)
 
     return {
@@ -600,7 +600,7 @@ def run_v1_suite(
         "dev_event_ids": [e.event_id for e in dev_events],
         "post_event_ids": [e.event_id for e in post_events],
         "actual_by_event": actual_by_event,
-        "simile_named": simile_named,
+        "emwm_named": emwm_named,
         "ensemble_rollouts": ensemble_rollouts,
         "direct_named": direct_named,
         "arx_results": arx_results,
@@ -645,7 +645,7 @@ def generate_fig1_trajectories(bundle: dict[str, Any], out_path: Path) -> Path:
         decomp: UncertaintyDecomposition = bundle["decompositions"][eid]
         direct = bundle["direct_named"][eid][primary]
         arx = bundle["arx_results"][eid]
-        ens_m: EventMetrics = bundle["metrics_by_variant"]["simile_ensemble"][eid]
+        ens_m: EventMetrics = bundle["metrics_by_variant"]["emwm_ensemble"][eid]
 
         act_wti = np.array([s.wti_price for s in actual])
         act_crk = np.array([s.crack_spread for s in actual])
@@ -671,12 +671,12 @@ def generate_fig1_trajectories(bundle: dict[str, Any], out_path: Path) -> Path:
             weeks,
             sim_wti - sim_wti_std,
             sim_wti + sim_wti_std,
-            color=PALETTE["simile_band"],
+            color=PALETTE["emwm_band"],
             alpha=0.35,
-            label="Simile ±1σ" if col == 0 else None,
+            label="EMWM ±1σ" if col == 0 else None,
         )
         ax_w.plot(weeks, act_wti, color=PALETTE["actual"], linewidth=2.3, marker="o", markersize=4, label="Actual" if col == 0 else None)
-        ax_w.plot(weeks, sim_wti, color=PALETTE["simile"], linewidth=2.1, marker="s", markersize=3.5, label="Full Simile WM" if col == 0 else None)
+        ax_w.plot(weeks, sim_wti, color=PALETTE["emwm"], linewidth=2.1, marker="s", markersize=3.5, label="Full EMWM" if col == 0 else None)
         ax_w.plot(weeks, dir_wti, color=PALETTE["direct"], linewidth=1.7, linestyle="--", label="Direct LLM" if col == 0 else None)
         ax_w.plot(weeks, arx_wti, color=PALETTE["arx"], linewidth=1.7, linestyle=":", label="ARX/GARCH" if col == 0 else None)
         ax_w.set_title(f"{short_lbl}\n[{split_tag}] RMSE=${ens_m.wti_rmse_usd:.2f}", fontsize=9.5, fontweight="bold")
@@ -690,11 +690,11 @@ def generate_fig1_trajectories(bundle: dict[str, Any], out_path: Path) -> Path:
             weeks,
             sim_crk - sim_crk_std,
             sim_crk + sim_crk_std,
-            color=PALETTE["simile_band"],
+            color=PALETTE["emwm_band"],
             alpha=0.35,
         )
         ax_c.plot(weeks, act_crk, color=PALETTE["actual"], linewidth=2.3, marker="o", markersize=4)
-        ax_c.plot(weeks, sim_crk, color=PALETTE["simile"], linewidth=2.1, marker="s", markersize=3.5)
+        ax_c.plot(weeks, sim_crk, color=PALETTE["emwm"], linewidth=2.1, marker="s", markersize=3.5)
         ax_c.plot(weeks, dir_crk, color=PALETTE["direct"], linewidth=1.7, linestyle="--")
         ax_c.plot(weeks, arx_crk, color=PALETTE["arx"], linewidth=1.7, linestyle=":")
         ax_c.set_title(f"Crack RMSE=${ens_m.crack_rmse_usd:.2f}", fontsize=9)
@@ -721,7 +721,7 @@ def generate_fig1_trajectories(bundle: dict[str, Any], out_path: Path) -> Path:
 
 def generate_fig2_cot_and_say_do(bundle: dict[str, Any], out_path: Path) -> Path:
     """Fig 2: Simulated vs. actual CFTC COT group net flows + National Champion Say-Do breakdown."""
-    ens_metrics = list(bundle["metrics_by_variant"]["simile_ensemble"].values())
+    ens_metrics = list(bundle["metrics_by_variant"]["emwm_ensemble"].values())
     arx_metrics = list(bundle["metrics_by_variant"]["arx_garch"].values())
     ens_sum = _summarize_metrics(ens_metrics)
     arx_sum = _summarize_metrics(arx_metrics)
@@ -752,7 +752,7 @@ def generate_fig2_cot_and_say_do(bundle: dict[str, Any], out_path: Path) -> Path
     ]
     x = np.arange(len(groups))
     w = 0.35
-    b1 = ax00.bar(x - w / 2, sim_vals, width=w, color=PALETTE["simile"], label="Full Simile WM (Layer 2B)")
+    b1 = ax00.bar(x - w / 2, sim_vals, width=w, color=PALETTE["emwm"], label="Full EMWM (Layer 2B)")
     b2 = ax00.bar(x + w / 2, arx_vals, width=w, color=PALETTE["arx"], alpha=0.8, label="ARX/GARCH")
     ax00.axhline(0.0, color="#374151", linewidth=0.9)
     ax00.set_xticks(x)
@@ -946,7 +946,7 @@ def generate_fig3_uncertainty_and_ucb(bundle: dict[str, Any], out_path: Path) ->
         sm = ucb_dict["summary_metrics"]
 
         ax1 = axes[1]
-        ax1.plot(steps, curves["ucb"]["cum_best_impact"], color=PALETTE["simile"], linewidth=2.4, marker="o", markersize=4, label="UCB (Tail + β·Unc)")
+        ax1.plot(steps, curves["ucb"]["cum_best_impact"], color=PALETTE["emwm"], linewidth=2.4, marker="o", markersize=4, label="UCB (Tail + β·Unc)")
         ax1.plot(steps, curves["naive_largest_shock"]["cum_best_impact"], color=PALETTE["direct"], linewidth=2.0, linestyle="--", label="Naive Largest-Shock")
         ax1.plot(steps, curves["random"]["cum_best_impact"], color="#6B7280", linewidth=2.0, linestyle=":", label="Random (50-run avg)")
         ax1.axhline(sm["oracle_max_tail_impact"], color="#111827", linestyle="-.", alpha=0.55, label="24-Grid Oracle Max")
@@ -957,7 +957,7 @@ def generate_fig3_uncertainty_and_ucb(bundle: dict[str, Any], out_path: Path) ->
         ax1.legend(fontsize=8, loc="lower right")
 
         ax2 = axes[2]
-        ax2.plot(steps, np.array(curves["ucb"]["top_k_recall"]) * 100.0, color=PALETTE["simile"], linewidth=2.4, marker="o", markersize=4, label=f"UCB (AUC={sm['ucb_auc_recall']:.3f})")
+        ax2.plot(steps, np.array(curves["ucb"]["top_k_recall"]) * 100.0, color=PALETTE["emwm"], linewidth=2.4, marker="o", markersize=4, label=f"UCB (AUC={sm['ucb_auc_recall']:.3f})")
         ax2.plot(steps, np.array(curves["naive_largest_shock"]["top_k_recall"]) * 100.0, color=PALETTE["direct"], linewidth=2.0, linestyle="--", label=f"Naive Shock (AUC={sm['naive_auc_recall']:.3f})")
         ax2.plot(steps, np.array(curves["random"]["top_k_recall"]) * 100.0, color="#6B7280", linewidth=2.0, linestyle=":", label=f"Random (AUC={sm['random_auc_recall']:.3f})")
         ax2.set_title(f"C. Top-{top_k} Fragility Regimes Recall", fontsize=10, fontweight="bold")
@@ -1020,11 +1020,11 @@ def generate_tables(
 
     # Ordered rows for Table 1A
     table1a_specs: list[tuple[str, str]] = [
-        ("simile_ensemble", "**Full Simile WM (Ensemble)**"),
-        (f"simile:{primary}", f"Full Simile WM (`{primary}`)"),
+        ("emwm_ensemble", "**Full EMWM (Ensemble)**"),
+        (f"emwm:{primary}", f"Full EMWM (`{primary}`)"),
     ]
     for sec in models[1:]:
-        table1a_specs.append((f"simile:{sec}", f"Full Simile WM (`{sec}`)"))
+        table1a_specs.append((f"emwm:{sec}", f"Full EMWM (`{sec}`)"))
     table1a_specs.append((f"direct:{primary}", f"Direct LLM (`{primary}`)"))
     for sec in models[1:]:
         table1a_specs.append((f"direct:{sec}", f"Direct LLM (`{sec}`)"))
@@ -1076,7 +1076,7 @@ def generate_tables(
         ]
     )
     for arch_lbl, named_k, anon_k in (
-        ("**Full Simile WM**", f"simile:{primary}", "simile_anon"),
+        ("**Full EMWM**", f"emwm:{primary}", "emwm_anon"),
         ("Direct LLM Baseline", f"direct:{primary}", "direct_anon"),
     ):
         sn = _subset_summary(named_k, dev_ids)
@@ -1114,11 +1114,11 @@ def generate_tables(
             ]
         )
         for split_label, id_filter in (("All 9 Events", None), ("Post-Cutoff 2025–26", post_ids)):
-            base = _subset_summary(f"simile:{primary}", id_filter)
+            base = _subset_summary(f"emwm:{primary}", id_filter)
             if base["n_events"] == 0:
                 continue
             for v_key, v_lbl in (
-                (f"simile:{primary}", "**Full Simile WM (Grounded + Constrained)**"),
+                (f"emwm:{primary}", "**Full EMWM (Grounded + Constrained)**"),
                 ("ablation_no_dossiers", "Ablation: `--no-dossiers`"),
                 ("ablation_no_constraints", "Ablation: `--no-constraints`"),
             ):
@@ -1137,13 +1137,13 @@ def generate_tables(
             "",
             "## 1D. Per-Event WTI & Crack-Spread 8-Week RMSE Breakdown",
             "",
-            "| Event ID | Split | Simile Ens WTI | Direct LLM WTI | ARX/GARCH WTI | Simile Ens Crack | Direct Crack | ARX Crack | Epistemic Std |",
+            "| Event ID | Split | EMWM Ens WTI | Direct LLM WTI | ARX/GARCH WTI | EMWM Ens Crack | Direct Crack | ARX Crack | Epistemic Std |",
             "| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
     for ev in bundle["events"]:
         eid = ev.event_id
-        m_ens = mv["simile_ensemble"][eid]
+        m_ens = mv["emwm_ensemble"][eid]
         m_dir = mv[f"direct:{primary}"][eid]
         m_arx = mv["arx_garch"][eid]
         dec: UncertaintyDecomposition = bundle["decompositions"][eid]
