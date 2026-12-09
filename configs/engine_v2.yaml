@@ -1,5 +1,5 @@
 metadata:
-  calibrated_at_utc: '2026-12-09T02:42:19.755629+00:00'
+  calibrated_at_utc: '2026-12-09T02:47:06.426245+00:00'
   version: v2
   note: Fitted strictly on 2010-2021; standalone OOS validated on 2022-2024; 2025-2026
     untouched.
@@ -73,3 +73,4 @@ params:
   beta_wti_ret_crack: -0.1771
   beta_shock_crack_log: 0.06
   max_weekly_crack_log_return: 0.4
+  commercial_hedge_rolloff: 0.1

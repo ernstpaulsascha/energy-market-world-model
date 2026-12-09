@@ -288,3 +288,69 @@ def test_v2_calibration_improves_standalone_oos_over_v1() -> None:
     assert float(v2_oos["oos_1w_crack_change_corr"]) > float(v1_oos["oos_1w_crack_change_corr"])
     assert float(v2_oos["oos_8w_crack_price_rmse"]) < float(v1_oos["oos_8w_crack_price_rmse"])
     assert v2_oos["oos_8w_all_finite"] is True
+
+
+def test_commercial_hedge_rolloff_prevents_book_saturation() -> None:
+    """10%/wk physical delivery roll-off decays maturing commercial shorts without decaying Managed Money."""
+    hedger = TraderPersonaConfig(
+        persona_id="hedger_producer_1",
+        name="Producer Hedger",
+        cot_group="producer",
+        mandate="Delta-conditioned rolling hedger.",
+        risk_budget=1.0,
+        var_limit=0.16,
+        horizon_weeks=12,
+    )
+    cta = TraderPersonaConfig(
+        persona_id="mm_trend_cta_1",
+        name="Trend CTA",
+        cot_group="managed_money",
+        mandate="Momentum fund.",
+        risk_budget=1.5,
+        var_limit=0.20,
+        horizon_weeks=4,
+    )
+    params = EngineParams(commercial_hedge_rolloff=0.10)
+    engine = ExplicitMarketEngine(
+        params=params,
+        enforce_constraints=True,
+        trader_personas=[hedger, cta],
+        initial_positions={"hedger_producer_1": -0.80, "mm_trend_cta_1": 0.60},
+    )
+
+    # Hold both flat (delta = 0): producer rolls off -0.80 -> -0.72 (+0.08 flow); CTA stays at +0.60
+    hold_actions = [
+        TraderAction(
+            persona_id="hedger_producer_1",
+            cot_group="producer",
+            rationale="Hold.",
+            target_position_delta=0.0,
+            conviction=1.0,
+        ),
+        TraderAction(
+            persona_id="mm_trend_cta_1",
+            cot_group="managed_money",
+            rationale="Hold.",
+            target_position_delta=0.0,
+            conviction=1.0,
+        ),
+    ]
+    flows, _, _ = engine.process_trader_actions(hold_actions, realized_vol_annual=0.25)
+    assert math.isclose(engine.trader_book["hedger_producer_1"].position, -0.72, abs_tol=1e-9)
+    assert math.isclose(engine.trader_book["mm_trend_cta_1"].position, 0.60, abs_tol=1e-9)
+    assert flows["producer"] > 0.0  # Maturing shorts rolling off create positive covering flow
+    assert math.isclose(flows["managed_money"], 0.0, abs_tol=1e-9)
+
+    # Repeated modest selling (-0.08/wk) stays strictly above -1.0 (no book saturation!)
+    sell_action = [
+        TraderAction(
+            persona_id="hedger_producer_1",
+            cot_group="producer",
+            rationale="Sell fresh hedge.",
+            target_position_delta=-0.08,
+            conviction=1.0,
+        )
+    ]
+    for _ in range(12):
+        engine.process_trader_actions(sell_action, realized_vol_annual=0.25)
+    assert -0.85 < engine.trader_book["hedger_producer_1"].position < -0.70

@@ -13,14 +13,25 @@ from src.agents.champions import (
     load_champion_dossiers,
 )
 from src.agents.traders import (
+    DEFAULT_TRADERS_V2_YAML,
     TraderPopulation,
     aggregate_desired_flows_by_group,
+    compute_cot_position_stats,
+    infer_initial_trader_positions,
     load_trader_personas,
 )
+from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
+from src.eval.sanity_checks import run_all_sanity_checks
 from src.llm.cache import DiskCache
 from src.llm.client import LLMClient, load_model_config
 from src.schemas import COTNetPositions, ChampionAction, MarketState
-from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
+from src.simulation.rollout import (
+    DEFAULT_PANEL_PARQUET,
+    get_event_by_id,
+    load_initial_macro_context_from_panel,
+    load_initial_state_from_panel,
+    run_rollout,
+)
 
 
 def _state(d: date, wti: float = 80.0, crack: float = 35.0, inv_z: float = -1.0) -> MarketState:
@@ -315,3 +326,144 @@ def test_within_week_concurrency_preserves_exact_order_and_speeds_up(tmp_path: P
         )
         assert "ONE crisp sentence (<=20 words)" in c_sys
         assert "ONE crisp sentence (<=20 words)" in t_sys
+
+
+def test_infer_initial_trader_positions_bounded_and_reflects_crowding() -> None:
+    """COT z-score position initializer must stay within [-0.85, +0.85] and reflect pre-event crowding."""
+    personas = load_trader_personas(DEFAULT_TRADERS_V2_YAML)
+
+    crowded_state = MarketState(
+        week_date=date(2023, 9, 15),
+        wti_price=89.0,
+        ulsd_price=143.0,
+        crack_spread=54.0,
+        distillate_inv_z=-0.79,
+        refinery_util=93.7,
+        realized_vol=0.27,
+        cot_net_by_group=COTNetPositions(
+            producer=-360_000.0,
+            swap_dealer=-380_000.0,
+            managed_money=460_000.0,
+        ),
+    )
+    washed_out_state = MarketState(
+        week_date=date(2022, 10, 5),
+        wti_price=82.0,
+        ulsd_price=125.0,
+        crack_spread=43.0,
+        distillate_inv_z=-1.3,
+        refinery_util=90.0,
+        realized_vol=0.45,
+        cot_net_by_group=COTNetPositions(
+            producer=-50_000.0,
+            swap_dealer=100_000.0,
+            managed_money=60_000.0,
+        ),
+    )
+
+    pos_crowded = infer_initial_trader_positions(crowded_state, personas=personas)
+    pos_washed = infer_initial_trader_positions(washed_out_state, personas=personas)
+
+    assert set(pos_crowded.keys()) == {p.persona_id for p in personas}
+    assert all(-0.85 <= v <= 0.85 for v in pos_crowded.values())
+    assert all(-0.85 <= v <= 0.85 for v in pos_washed.values())
+    assert pos_crowded["mm_trend_cta_1"] > 0.65
+    assert pos_crowded["mm_trend_cta_1"] > pos_washed["mm_trend_cta_1"] + 0.50
+    assert pos_crowded["hedger_producer_1"] < pos_washed["hedger_producer_1"]
+
+    if DEFAULT_PANEL_PARQUET.exists():
+        import pandas as pd
+
+        panel = pd.read_parquet(DEFAULT_PANEL_PARQUET)
+        stats = compute_cot_position_stats(panel, train_end="2021-12-31")
+        sep_state, _, _ = load_initial_state_from_panel(date(2023, 9, 21))
+        sep_pos = infer_initial_trader_positions(sep_state, panel_stats=stats, personas=personas)
+        assert 0.30 < sep_pos["mm_trend_cta_1"] <= 0.85
+
+
+def test_v2_positive_shock_symmetry_delta_hedgers_and_macro_cues(tmp_path: Path) -> None:
+    """v2 prompts must handle positive supply expansions symmetrically, prevent hedger saturation, and surface macro cues."""
+    spr_event = get_event_by_id("2022_03_us_spr_release")  # +1.0 mb/d supply expansion
+    dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=spr_event.announcement_date)
+    personas = {p.persona_id: p for p in load_trader_personas(DEFAULT_TRADERS_V2_YAML)}
+    macro_ctx = {"wti_4w_return": 0.12, "wti_12w_return": 0.28, "crack_4w_change": 5.0, "wti_term_structure_1_4m": 0.032}
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "v2_sym.sqlite") as client:
+        champ_pop = ChampionAgentPopulation(client, dossiers, prompt_style="v2")
+        c_sys, c_usr = champ_pop._build_prompts(
+            "saudi_arabia",
+            spr_event,
+            _state(date(2022, 3, 25), wti=110.0, crack=45.0, inv_z=-1.0),
+            week_idx=0,
+            mode="anonymized",
+            initial_wti=110.0,
+        )
+        assert "SUPPLY EXPANSION / INCREASE" in c_usr
+        assert "BEARISH supply addition" in c_sys
+        assert "Saudi Arabia" not in (c_sys + c_usr)
+        assert "2022" not in (c_sys + c_usr)
+
+        trader_pop = TraderPopulation(client, list(personas.values()), prompt_style="v2")
+        # Week 0 on positive shock (+1.0 mb/d): Macro, Fundamental, CTA should all get bearish/short cues
+        _, usr_macro = trader_pop._build_prompts(
+            personas["mm_macro_1"],
+            event=spr_event,
+            state=_state(date(2022, 3, 25), wti=110.0, crack=45.0, inv_z=-0.5),
+            week_idx=0,
+            mode="anonymized",
+            initial_wti=110.0,
+            current_position=0.40,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+            macro_context=macro_ctx,
+        )
+        _, usr_fund = trader_pop._build_prompts(
+            personas["mm_fundamental_1"],
+            event=spr_event,
+            state=_state(date(2022, 3, 25), wti=110.0, crack=45.0, inv_z=-0.5),
+            week_idx=0,
+            mode="anonymized",
+            initial_wti=110.0,
+            current_position=0.35,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+            macro_context=macro_ctx,
+        )
+        assert "TACTICAL SHORT" in usr_macro
+        assert "BEARISH FADE / SHORT" in usr_fund
+        assert "Macro & Curve Context:" in usr_macro and "backwardation (+3.2%)" in usr_macro
+        assert "Macro & Curve Context:" in usr_fund and "4w_WTI_trend=+12.0%" in usr_fund
+        assert "2022" not in usr_macro and "$110" not in usr_macro
+
+        # Anti-saturation hedger cues: saturated producer (-0.85) on flat week must get HOLD (0.0)
+        trader_pop.state_history.append(_state(date(2022, 3, 25), wti=110.0, crack=45.0, inv_z=-0.5))
+        _, usr_hedger_sat = trader_pop._build_prompts(
+            personas["hedger_producer_1"],
+            event=get_event_by_id("2023_09_ru_diesel_ban"),
+            state=_state(date(2022, 4, 1), wti=110.5, crack=45.2, inv_z=-0.5),
+            week_idx=1,
+            mode="named",
+            initial_wti=110.0,
+            current_position=-0.85,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+        )
+        assert "HOLD (0.0)" in usr_hedger_sat
+
+        # Verify pre-event macro context loader returns finite pre-event trends
+        if DEFAULT_PANEL_PARQUET.exists():
+            loaded_ctx = load_initial_macro_context_from_panel(spr_event.announcement_date)
+            assert loaded_ctx["wti_4w_return"] is not None
+            assert loaded_ctx["wti_12w_return"] is not None
+
+
+def test_v2_lucas_critique_sanity_checks_pass_mock(tmp_path: Path) -> None:
+    """All 4 Lucas-critique sanity checks must pass cleanly under Layer 1 v2 + Layer 2 v2."""
+    if not DEFAULT_ENGINE_V2_YAML.exists():
+        return
+    params_v2 = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "v2_sanity.sqlite") as client:
+        # Exercise v2 prompt_style on mock client too
+        client.config = client.config.model_copy(update={"prompt_style": "v2"})
+        report = run_all_sanity_checks(client, engine_params=params_v2, horizon_weeks=4, seed=1)
+        assert report.all_passed, f"Sanity checks failed: {[(c.name, c.passed, c.summary) for c in report.checks]}"

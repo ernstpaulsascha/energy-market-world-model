@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+import math
 from pathlib import Path
-from typing import Literal, Mapping
+from typing import Any, Literal, Mapping
 
 import yaml
 
@@ -29,6 +31,108 @@ from src.schemas import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TRADERS_YAML = PROJECT_ROOT / "configs" / "traders.yaml"
+DEFAULT_TRADERS_V2_YAML = PROJECT_ROOT / "configs" / "traders_v2.yaml"
+
+
+@dataclass(frozen=True)
+class COTPositionStats:
+    """Mean and standard deviation of CFTC COT net positions fitted strictly on 2010-2021."""
+
+    producer_mean: float = -186_538.1
+    producer_std: float = 112_156.0
+    swap_dealer_mean: float = -200_875.7
+    swap_dealer_std: float = 202_924.2
+    managed_money_mean: float = 240_366.5
+    managed_money_std: float = 107_463.8
+
+
+# Exact 2010-2021 CFTC combined (WTI + ULSD) net-position normalization stats (zero post-2021 leakage)
+DEFAULT_COT_POSITION_STATS_2010_2021 = COTPositionStats()
+
+
+def compute_cot_position_stats(panel: Any, *, train_end: str = "2021-12-31") -> COTPositionStats:
+    """Fit CFTC COT net-position mean/std strictly on panel rows <= train_end (2010-2021)."""
+    import pandas as pd
+
+    train = panel[panel["week_date"] <= pd.Timestamp(train_end)]
+    if len(train) < 52:
+        raise ValueError(f"Insufficient rows ({len(train)}) to fit COT stats up to {train_end}.")
+    return COTPositionStats(
+        producer_mean=float(train["cot_producer_net"].mean()),
+        producer_std=max(1.0, float(train["cot_producer_net"].std())),
+        swap_dealer_mean=float(train["cot_swap_dealer_net"].mean()),
+        swap_dealer_std=max(1.0, float(train["cot_swap_dealer_net"].std())),
+        managed_money_mean=float(train["cot_managed_money_net"].mean()),
+        managed_money_std=max(1.0, float(train["cot_managed_money_net"].std())),
+    )
+
+
+def infer_initial_trader_positions(
+    state: MarketState,
+    panel_stats: COTPositionStats | Mapping[str, tuple[float, float]] | None = None,
+    *,
+    personas: list[TraderPersonaConfig] | None = None,
+    bound: float = 0.85,
+) -> dict[str, float]:
+    """Map strictly pre-event CFTC COT net-position z-scores into bounded starting books in [-0.85, +0.85].
+
+    Uses 2010-2021 normalization statistics so historical crowded-long / washed-out positioning
+    initializes realistic Layer 2B trader books and VaR sensitivity with zero future leakage.
+    """
+    if isinstance(panel_stats, Mapping):
+        p_mean, p_std = panel_stats["producer"]
+        s_mean, s_std = panel_stats["swap_dealer"]
+        m_mean, m_std = panel_stats["managed_money"]
+        stats = COTPositionStats(
+            producer_mean=float(p_mean),
+            producer_std=max(1.0, float(p_std)),
+            swap_dealer_mean=float(s_mean),
+            swap_dealer_std=max(1.0, float(s_std)),
+            managed_money_mean=float(m_mean),
+            managed_money_std=max(1.0, float(m_std)),
+        )
+    else:
+        stats = panel_stats or DEFAULT_COT_POSITION_STATS_2010_2021
+
+    lim = max(0.0, min(0.95, float(bound)))
+    z_prod = (state.cot_net_by_group.producer - stats.producer_mean) / stats.producer_std
+    z_swap = (state.cot_net_by_group.swap_dealer - stats.swap_dealer_mean) / stats.swap_dealer_std
+    z_mm = (state.cot_net_by_group.managed_money - stats.managed_money_mean) / stats.managed_money_std
+
+    def _clip(val: float) -> float:
+        return round(max(-lim, min(lim, float(val))), 4)
+
+    # Commercial hedgers hold a structural short baseline (-0.25) that deepens when z_prod < 0
+    prod_base = -0.25 + 0.30 * math.tanh(z_prod / 1.5)
+    refiner_adj = -0.05 if state.crack_spread >= 35.0 else 0.0
+    # Swap dealers intermediate symmetrically around neutral
+    swap_base = 0.45 * math.tanh(z_swap / 1.5)
+    # Managed Money is structurally net long (+0.25 at z=0), crowding toward +0.85 when z_mm >> 0
+    mm_base = 0.25 + 0.55 * math.tanh(z_mm / 1.25)
+
+    known_offsets: dict[str, float] = {
+        "hedger_producer_1": prod_base,
+        "hedger_refiner_1": prod_base + refiner_adj,
+        "swap_dealer_1": swap_base,
+        "mm_trend_cta_1": mm_base + 0.08,
+        "mm_fundamental_1": mm_base,
+        "mm_macro_1": mm_base - 0.05,
+    }
+
+    if personas is None:
+        return {pid: _clip(val) for pid, val in known_offsets.items()}
+
+    positions: dict[str, float] = {}
+    for p in personas:
+        if p.persona_id in known_offsets:
+            positions[p.persona_id] = _clip(known_offsets[p.persona_id])
+        elif p.cot_group == "producer":
+            positions[p.persona_id] = _clip(prod_base)
+        elif p.cot_group == "swap_dealer":
+            positions[p.persona_id] = _clip(swap_base)
+        else:
+            positions[p.persona_id] = _clip(mm_base)
+    return positions
 
 
 def load_trader_personas(
@@ -123,20 +227,136 @@ class TraderPopulation:
         initial_wti: float,
         ret_1w_pct: float | None,
         ret_win_pct: float | None,
+        crack_1w_chg: float | None,
         inv_z_1w_chg: float | None,
         current_position: float,
         was_var_clipped: bool,
         recent_champion_signals: list[ChampionAction],
+        macro_context: Mapping[str, float | None] | None = None,
     ) -> str:
         """Compute a crisp, state-dependent quantitative desk cue tailored to each archetype."""
         pid = persona.persona_id
         r1 = 0.0 if ret_1w_pct is None else ret_1w_pct
         rw = 0.0 if ret_win_pct is None else ret_win_pct
+        c1 = 0.0 if crack_1w_chg is None else crack_1w_chg
         dz = 0.0 if inv_z_1w_chg is None else inv_z_1w_chg
         mm_net = state.cot_net_by_group.managed_money
         cum_pnl_pct = self.cum_pnl[pid] * 100.0
         high_redirect = any(c.export_redirect_intent == "high" for c in recent_champion_signals)
+        is_positive_shock = event.initial_supply_shock_mbd > 0.0
 
+        # v2 delta-conditioned & shock-symmetric desk cues
+        if self.prompt_style == "v2":
+            mc = macro_context or {}
+            wti_4w_pct = (
+                float(mc["wti_4w_return"]) * 100.0
+                if (mc.get("wti_4w_return") is not None and math.isfinite(float(mc["wti_4w_return"])))
+                else rw
+            )
+            crack_4w_val = (
+                float(mc["crack_4w_change"])
+                if (mc.get("crack_4w_change") is not None and math.isfinite(float(mc["crack_4w_change"])))
+                else c1
+            )
+
+            if pid == "hedger_producer_1":
+                if r1 <= -1.5 or (week_idx == 0 and is_positive_shock):
+                    return (
+                        f"Desk signal: Crude weakness / supply expansion (1w={r1:+.1f}%) "
+                        "-> FAVOR LIFTING/COVERING SHORT HEDGES (positive delta)."
+                    )
+                if current_position <= -0.80 and r1 < 2.0:
+                    return (
+                        f"Desk signal: Short hedge book already heavily hedged ({current_position:+.2f}) "
+                        "-> HOLD (0.0) and let maturing hedges roll off."
+                    )
+                if r1 >= 1.0 or (week_idx == 0 and not is_positive_shock and wti_4w_pct >= 4.0):
+                    return (
+                        f"Desk signal: Crude rally impulse (1w={r1:+.1f}%, 4w={wti_4w_pct:+.1f}%) "
+                        "-> FAVOR SELLING FRESH HEDGES (negative delta)."
+                    )
+                return "Desk signal: Crude stable -> HOLD (0.0) so existing hedges roll off naturally."
+
+            if pid == "hedger_refiner_1":
+                if c1 <= -1.5 or (week_idx == 0 and is_positive_shock):
+                    return (
+                        f"Desk signal: Diesel crack compressing ({c1:+.2f} 1w) / supply addition "
+                        "-> FAVOR LIFTING SHORT CRACK HEDGES (positive delta)."
+                    )
+                if current_position <= -0.80 and c1 < 3.0:
+                    return (
+                        f"Desk signal: Refiner hedge book already near limit ({current_position:+.2f}) "
+                        "-> HOLD (0.0) and let maturing hedges roll off."
+                    )
+                if c1 >= 1.5 or (week_idx == 0 and not is_positive_shock and crack_4w_val >= 4.0):
+                    return (
+                        f"Desk signal: Diesel crack widening ({c1:+.2f} 1w) "
+                        "-> FAVOR LOCKING IN MARGIN BY SELLING HEDGES (negative delta)."
+                    )
+                return "Desk signal: Diesel crack stable -> HOLD (0.0) so existing hedges roll off naturally."
+
+            if pid == "swap_dealer_1":
+                if r1 > 1.0 or mm_net > 260_000.0:
+                    return (
+                        f"Desk signal: Managed Money crowded long ({mm_net:,.0f} net) / price up {r1:+.1f}% "
+                        "-> INTERMEDIATE AS CONTRARIAN SELLER (negative delta)."
+                    )
+                if r1 < -1.0 or mm_net < 140_000.0:
+                    return "Desk signal: Speculative selling / de-risking -> ABSORB FLOW AS BUYER (positive delta)."
+                return "Desk signal: Balanced OTC flow -> stay near neutral (0.0)."
+
+            if pid == "mm_trend_cta_1":
+                if was_var_clipped or state.realized_vol >= 0.50:
+                    return f"Desk signal: Volatility spike (Vol={state.realized_vol:.2f}) / VaR stop -> DELEVERAGE TOWARD 0.0."
+                if r1 > 1.0 or rw > 2.5 or (week_idx == 0 and event.initial_supply_shock_mbd < 0):
+                    return f"Desk signal: Positive trend impulse (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL BUY (positive delta)."
+                if r1 < -1.0 or rw < -2.5 or (week_idx == 0 and is_positive_shock):
+                    return f"Desk signal: Negative trend impulse / supply expansion (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL SELL (negative delta)."
+                return "Desk signal: Flat trend -> hold current position (0.0)."
+
+            if pid == "mm_fundamental_1":
+                if is_positive_shock and week_idx <= 3:
+                    return (
+                        f"Desk signal: Bearish supply expansion ({event.initial_supply_shock_mbd:+.2f} mb/d, "
+                        f"InvZ={state.distillate_inv_z:+.2f}) -> BEARISH FADE / SHORT (negative delta)."
+                    )
+                if dz > 0.10 or state.distillate_inv_z > 0.25:
+                    return (
+                        f"Desk signal: Distillate stocks rebuilding (InvZ={state.distillate_inv_z:+.2f}, ΔInvZ={dz:+.2f}) "
+                        "-> FADE RALLY / TAKE PROFITS (negative delta)."
+                    )
+                if state.distillate_inv_z < -0.5 and dz <= 0.05:
+                    size_note = "modest size (temporary shock)" if event.framing == "temporary" else "high conviction (permanent shock)"
+                    return f"Desk signal: Tight inventories (InvZ={state.distillate_inv_z:+.2f}) -> BULLISH {size_note} (positive delta)."
+                return "Desk signal: Mixed physical balance -> hold or trim."
+
+            if pid == "mm_macro_1":
+                if is_positive_shock:
+                    if week_idx <= 2 and current_position > -0.6:
+                        return (
+                            f"Desk signal: Early bearish supply expansion ({event.initial_supply_shock_mbd:+.2f} mb/d) "
+                            "-> ESTABLISH TACTICAL SHORT / UNWIND LONGS (negative delta)."
+                        )
+                    if cum_pnl_pct >= 2.5 or week_idx >= max(3, event.duration_weeks):
+                        return (
+                            f"Desk signal: Supply-expansion shock maturing (week t={week_idx}, cum_PnL={cum_pnl_pct:+.1f}%) "
+                            "-> COVER SHORTS / ROTATE TOWARD NEUTRAL (positive delta)."
+                        )
+                    return "Desk signal: Monitor bearish supply overhang -> hold or trim."
+                if week_idx <= 2 and current_position < 0.6:
+                    if event.framing == "permanent":
+                        return "Desk signal: Early permanent geopolitical shock -> ESTABLISH TAIL-RISK LONG (positive delta)."
+                    return "Desk signal: Early temporary policy ban -> MODEST TACTICAL LONG (+0.10 to +0.25)."
+                if high_redirect or cum_pnl_pct >= 2.5 or week_idx >= max(3, event.duration_weeks):
+                    return (
+                        f"Desk signal: Shock aging / rerouting active (week t={week_idx}, cum_PnL={cum_pnl_pct:+.1f}%) "
+                        "-> TAKE PROFITS / ROTATE OUT (negative delta)."
+                    )
+                return "Desk signal: Monitor macro tail risk -> hold or trim."
+
+            return "Desk signal: Follow your mandate and risk limits."
+
+        # v1 frozen desk cues (preserved byte-for-byte for --from-cache reproducibility)
         if pid == "hedger_producer_1":
             if state.wti_price >= 72.0 and (week_idx == 0 or r1 >= 0.5):
                 level = f"${state.wti_price:.1f}/bbl" if mode == "named" else f"{(state.wti_price / max(initial_wti, 1e-6)) * 100:.1f} idx"
@@ -196,6 +416,51 @@ class TraderPopulation:
 
         return "Desk signal: Follow your mandate and risk limits."
 
+    def _format_macro_context_line(
+        self,
+        persona: TraderPersonaConfig,
+        *,
+        state: MarketState,
+        initial_wti: float,
+        macro_context: Mapping[str, float | None] | None,
+    ) -> str:
+        """Format zero-lookahead 4w/12w WTI trend & futures curve slope for Macro & Fundamental desks (v2)."""
+        if self.prompt_style != "v2" or persona.persona_id not in ("mm_macro_1", "mm_fundamental_1"):
+            return ""
+        mc = macro_context or {}
+        sim_cum_ret = (state.wti_price / max(initial_wti, 1e-6)) - 1.0
+
+        raw_4w = mc.get("wti_4w_return")
+        raw_12w = mc.get("wti_12w_return")
+        raw_curve = mc.get("wti_term_structure_1_4m")
+
+        # Blend pre-event trend with live simulated cumulative return cleanly
+        if raw_4w is not None and math.isfinite(float(raw_4w)):
+            wti_4w_eff = ((1.0 + float(raw_4w)) * (1.0 + sim_cum_ret) - 1.0) * 100.0
+            t4_str = f"{wti_4w_eff:+.1f}%"
+        else:
+            t4_str = f"{sim_cum_ret * 100.0:+.1f}%"
+
+        if raw_12w is not None and math.isfinite(float(raw_12w)):
+            wti_12w_eff = ((1.0 + float(raw_12w)) * (1.0 + sim_cum_ret) - 1.0) * 100.0
+            t12_str = f"{wti_12w_eff:+.1f}%"
+        else:
+            t12_str = "n/a"
+
+        if raw_curve is not None and math.isfinite(float(raw_curve)):
+            slope_pct = float(raw_curve) * 100.0
+            regime = "backwardation" if slope_pct > 0.5 else ("contango" if slope_pct < -0.5 else "flat")
+            curve_str = f"{regime} ({slope_pct:+.1f}%)"
+        else:
+            # Qualitative proxy strictly from current InvZ (anonymized-safe)
+            curve_str = (
+                "tight/backwardation proxy"
+                if state.distillate_inv_z < -0.5
+                else ("ample/contango proxy" if state.distillate_inv_z > 0.5 else "balanced curve")
+            )
+
+        return f"- Macro & Curve Context: 4w_WTI_trend={t4_str}, 12w_WTI_trend={t12_str}, curve={curve_str}\n"
+
     def _build_prompts(
         self,
         persona: TraderPersonaConfig,
@@ -208,6 +473,7 @@ class TraderPopulation:
         current_position: float,
         was_var_clipped: bool,
         recent_champion_signals: list[ChampionAction],
+        macro_context: Mapping[str, float | None] | None = None,
     ) -> tuple[str, str]:
         scale = 1.0 if mode == "named" else (100.0 / max(initial_wti, 1e-6))
 
@@ -233,6 +499,7 @@ class TraderPopulation:
         # Compute quantitative market cues (1w & 4w momentum, ΔInvZ, ΔCrack)
         ret_1w_pct: float | None = None
         ret_win_pct: float | None = None
+        crack_1w_chg: float | None = None
         inv_z_1w_chg: float | None = None
         if self.state_history:
             prev = self.state_history[-1]
@@ -258,10 +525,18 @@ class TraderPopulation:
             initial_wti=initial_wti,
             ret_1w_pct=ret_1w_pct,
             ret_win_pct=ret_win_pct,
+            crack_1w_chg=crack_1w_chg,
             inv_z_1w_chg=inv_z_1w_chg,
             current_position=current_position,
             was_var_clipped=was_var_clipped,
             recent_champion_signals=recent_champion_signals,
+            macro_context=macro_context,
+        )
+        macro_line = self._format_macro_context_line(
+            persona,
+            state=state,
+            initial_wti=initial_wti,
+            macro_context=macro_context,
         )
 
         # Format rolling state history
@@ -334,6 +609,7 @@ class TraderPopulation:
             f"Swap={state.cot_net_by_group.swap_dealer:,.0f}, "
             f"ManagedMoney={state.cot_net_by_group.managed_money:,.0f}\n"
             f"- {cues_line}\n"
+            f"{macro_line}"
             f"- {archetype_cue}\n\n"
             f"Recent Market History:\n{history_block}\n\n"
             f"Your Recent Trades & PnL:\n{own_block}\n\n"
@@ -354,6 +630,7 @@ class TraderPopulation:
         positions_by_persona: Mapping[str, float] | None = None,
         var_clipped_last_week: set[str] | list[str] | None = None,
         recent_champion_signals: list[ChampionAction] | None = None,
+        macro_context: Mapping[str, float | None] | None = None,
     ) -> list[TraderAction]:
         """Update weekly PnL, generate TraderActions for all 6 personas, and advance memory."""
         positions = positions_by_persona or {}
@@ -377,6 +654,7 @@ class TraderPopulation:
                     current_position=float(positions.get(persona.persona_id, 0.0)),
                     was_var_clipped=persona.persona_id in clipped_set,
                     recent_champion_signals=signals,
+                    macro_context=macro_context,
                 ),
             )
             for persona in self.personas

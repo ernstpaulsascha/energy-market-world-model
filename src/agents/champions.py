@@ -233,27 +233,51 @@ class ChampionAgentPopulation:
                 f"(Crack Index Spread: {state.crack_spread * scale:.1f})"
             )
 
-        reflection_rule = (
-            "4. Keep `reflection` to ONE crisp sentence (<=20 words).\n\n"
-            if self.prompt_style == "v2"
-            else "4. Keep `reflection` to 1-2 crisp sentences.\n\n"
-        )
-        system_prompt = (
-            "You are simulating a strategic national energy actor (National Champion) in an energy market world model.\n"
-            "Rules:\n"
-            "1. Ground your decision in your structural profile (fiscal breakeven, spare capacity, sanction exposure).\n"
-            "2. Explicitly distinguish `public_stance` (political messaging / 'Say') from "
-            "`actual_supply_delta_pct_spare` in [-1.0, +1.0] (true physical adjustment as fraction of spare capacity / 'Do'; "
-            "0.0 = unchanged, +0.25 = deploy 25% of spare capacity, -0.25 = cut by 25% of spare capacity).\n"
-            "3. Distinguish temporary shocks (short duration, wait-and-see) from permanent structural embargoes.\n"
-            f"{reflection_rule}"
-            f"{dossier_block}"
-        )
+        if self.prompt_style == "v2":
+            system_prompt = (
+                "You are simulating a strategic national energy actor (National Champion) in an energy market world model.\n"
+                "Rules:\n"
+                "1. Ground your decision in your structural profile (fiscal breakeven, spare capacity, sanction exposure).\n"
+                "2. Explicitly distinguish `public_stance` (political messaging / 'Say') from "
+                "`actual_supply_delta_pct_spare` in [-1.0, +1.0] (true physical adjustment as fraction of spare capacity / 'Do'; "
+                "0.0 = unchanged, +0.25 = deploy 25% of spare capacity, -0.25 = cut by 25% of spare capacity).\n"
+                "3. Distinguish temporary shocks from permanent structural embargoes, AND respect shock direction symmetrically: "
+                "when `initial_direct_impact > 0` (supply expansion / quota unwind / SPR release), treat it as a BEARISH supply "
+                "addition—participating actors should expand/release (`>= 0.0`, stance `'expand'`/`'release_spr'`) rather than "
+                "defaulting to a cut unless crude plunges well below fiscal breakeven.\n"
+                "4. Keep `reflection` to ONE crisp sentence (<=20 words).\n\n"
+                f"{dossier_block}"
+            )
+            shock_dir_tag = (
+                "SUPPLY EXPANSION / INCREASE"
+                if event.initial_supply_shock_mbd > 0.0
+                else ("SUPPLY DISRUPTION / CUT" if event.initial_supply_shock_mbd < 0.0 else "NEUTRAL POLICY")
+            )
+            shock_header = (
+                f"Policy Shock ({shock_dir_tag}, framing={event.framing}, "
+                f"initial_direct_impact={event.initial_supply_shock_mbd:+.2f} mb/d, "
+                f"expected_duration={event.duration_weeks} weeks):"
+            )
+        else:
+            system_prompt = (
+                "You are simulating a strategic national energy actor (National Champion) in an energy market world model.\n"
+                "Rules:\n"
+                "1. Ground your decision in your structural profile (fiscal breakeven, spare capacity, sanction exposure).\n"
+                "2. Explicitly distinguish `public_stance` (political messaging / 'Say') from "
+                "`actual_supply_delta_pct_spare` in [-1.0, +1.0] (true physical adjustment as fraction of spare capacity / 'Do'; "
+                "0.0 = unchanged, +0.25 = deploy 25% of spare capacity, -0.25 = cut by 25% of spare capacity).\n"
+                "3. Distinguish temporary shocks (short duration, wait-and-see) from permanent structural embargoes.\n"
+                "4. Keep `reflection` to 1-2 crisp sentences.\n\n"
+                f"{dossier_block}"
+            )
+            shock_header = (
+                f"Policy Shock (framing={event.framing}, initial_direct_impact={event.initial_supply_shock_mbd:+.2f} mb/d, "
+                f"expected_duration={event.duration_weeks} weeks):"
+            )
 
         user_prompt = (
             f"{header}\n"
-            f"Policy Shock (framing={event.framing}, initial_direct_impact={event.initial_supply_shock_mbd:+.2f} mb/d, "
-            f"expected_duration={event.duration_weeks} weeks):\n"
+            f"{shock_header}\n"
             f"{event.description_for_mode(mode)}\n\n"
             f"Current Market State:\n"
             f"{price_block}\n"

@@ -21,8 +21,9 @@ import logging
 import time
 from dataclasses import asdict
 from datetime import date
+import math
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Mapping
 
 import pandas as pd
 import yaml
@@ -34,8 +35,15 @@ from src.agents.champions import (
     load_champion_dossiers,
     should_trigger_champions,
 )
-from src.agents.traders import DEFAULT_TRADERS_YAML, TraderPopulation, load_trader_personas
+from src.agents.traders import (
+    DEFAULT_TRADERS_V2_YAML,
+    DEFAULT_TRADERS_YAML,
+    TraderPopulation,
+    infer_initial_trader_positions,
+    load_trader_personas,
+)
 from src.engine.market_engine import (
+    DEFAULT_ENGINE_V2_YAML,
     DEFAULT_ENGINE_YAML,
     EngineParams,
     ExplicitMarketEngine,
@@ -109,6 +117,26 @@ def load_initial_state_from_panel(
     return state, float(row["distillate_stocks"]), float(row["cot_total_oi"])
 
 
+def load_initial_macro_context_from_panel(
+    announcement_date: date,
+    panel_path: Path | str = DEFAULT_PANEL_PARQUET,
+) -> dict[str, float | None]:
+    """Load strictly pre-event (week_date <= announcement_date) macro trend & curve slope features."""
+    df = pd.read_parquet(panel_path)
+    pre = df[df["week_date"] <= pd.Timestamp(announcement_date)].sort_values("week_date")
+    if pre.empty:
+        return {}
+    row = pre.iloc[-1]
+    context: dict[str, float | None] = {}
+    for col in ("wti_4w_return", "wti_12w_return", "crack_4w_change", "wti_term_structure_1_4m"):
+        if col in row.index and pd.notna(row[col]):
+            val = float(row[col])
+            context[col] = val if math.isfinite(val) else None
+        else:
+            context[col] = None
+    return context
+
+
 def run_rollout(
     event: PolicyEvent,
     initial_state: MarketState,
@@ -120,13 +148,15 @@ def run_rollout(
     engine_params: EngineParams | None = None,
     seasonal_norms: SeasonalNorms | None = None,
     dossiers_dir: Path | str = DEFAULT_DOSSIERS_DIR,
-    traders_yaml: Path | str = DEFAULT_TRADERS_YAML,
+    traders_yaml: Path | str | None = None,
     use_dossiers: bool = True,
     enforce_constraints: bool = True,
     use_seasonality: bool | None = None,
     initial_stocks_kbbl: float | None = None,
     initial_cot_total_oi: float | None = None,
     initial_trader_positions: dict[str, float] | None = None,
+    init_positions_from_cot: bool = False,
+    macro_context: Mapping[str, float | None] | None = None,
     shock_decay: float | None = None,
     champion_supply_scale: float | None = None,
     max_workers: int | None = None,
@@ -140,15 +170,25 @@ def run_rollout(
         params = params.model_copy(update={"use_seasonality": bool(use_seasonality)})
     eff_shock_decay = params.shock_decay if shock_decay is None else float(shock_decay)
     eff_champ_scale = params.champion_supply_scale if champion_supply_scale is None else float(champion_supply_scale)
-    personas = load_trader_personas(traders_yaml)
+    if traders_yaml is not None:
+        resolved_traders_yaml: Path | str = traders_yaml
+    elif llm_client.config.prompt_style == "v2" and DEFAULT_TRADERS_V2_YAML.exists():
+        resolved_traders_yaml = DEFAULT_TRADERS_V2_YAML
+    else:
+        resolved_traders_yaml = DEFAULT_TRADERS_YAML
+    personas = load_trader_personas(resolved_traders_yaml)
     # Anti-leakage: strictly exclude every dossier fact dated >= event.announcement_date
     dossiers = load_champion_dossiers(dossiers_dir, cutoff_date=event.announcement_date)
+
+    eff_init_positions = initial_trader_positions
+    if eff_init_positions is None and init_positions_from_cot:
+        eff_init_positions = infer_initial_trader_positions(initial_state, personas=personas)
 
     engine = ExplicitMarketEngine(
         params=params,
         enforce_constraints=enforce_constraints,
         trader_personas=personas,
-        initial_positions=initial_trader_positions,
+        initial_positions=eff_init_positions,
         seasonal_norms=seasonal_norms,
     )
     champions = ChampionAgentPopulation(
@@ -220,6 +260,7 @@ def run_rollout(
                 positions_by_persona=positions_snapshot,
                 var_clipped_last_week=last_var_clipped,
                 recent_champion_signals=week_champ_actions if week_champ_actions else last_champion_signals,
+                macro_context=macro_context,
             )
             trader_actions_by_week[week_idx] = week_trader_actions
 
@@ -320,6 +361,8 @@ def main() -> None:
     parser.add_argument("--no-dossiers", action="store_true", help="Ablation: disable champion dossiers.")
     parser.add_argument("--no-constraints", action="store_true", help="Ablation: disable Layer 1 physical/VaR bounds.")
     parser.add_argument("--no-seasonality", action="store_true", help="Ablation: disable Layer 1 v2 52-week seasonal norms.")
+    parser.add_argument("--v2", action="store_true", help="Use Layer 1 v2 (engine_v2.yaml), COT-initialized books, macro cues, and v2 model default.")
+    parser.add_argument("--init-cot-positions", action="store_true", help="Initialize Layer 2B trader positions from pre-event CFTC COT z-scores.")
     parser.add_argument("--engine-config", type=Path, default=None, help="Path to Layer 1 engine YAML (e.g., configs/engine_v2.yaml).")
     parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
     parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
@@ -328,10 +371,21 @@ def main() -> None:
 
     event = get_event_by_id(args.event_id)
     initial_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date)
-    engine_params = EngineParams.from_yaml(args.engine_config) if args.engine_config is not None else None
+    macro_ctx = load_initial_macro_context_from_panel(event.announcement_date) if args.v2 else None
+
+    if args.engine_config is not None:
+        engine_params = EngineParams.from_yaml(args.engine_config)
+    elif args.v2 and DEFAULT_ENGINE_V2_YAML.exists():
+        engine_params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+    else:
+        engine_params = None
+
+    effective_model = args.model
+    if effective_model is None and args.v2 and args.backend != "mock":
+        effective_model = "qwen2.5-7b-v2"
 
     client_kwargs: dict[str, Any] = {
-        "model_alias": args.model,
+        "model_alias": effective_model,
         "config_path": DEFAULT_MODELS_YAML,
         "backend": args.backend,
         "cache_only": args.from_cache,
@@ -355,6 +409,8 @@ def main() -> None:
             use_seasonality=(False if args.no_seasonality else None),
             initial_stocks_kbbl=init_stocks,
             initial_cot_total_oi=init_oi,
+            init_positions_from_cot=bool(args.v2 or args.init_cot_positions),
+            macro_context=macro_ctx,
             max_workers=args.max_workers,
             log_path=args.log_jsonl,
         )

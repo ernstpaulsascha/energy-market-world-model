@@ -451,6 +451,7 @@ def calibrate_engine_v2_params(
         beta_seas_crack=round(beta_seas_crack, 4),
         beta_wti_ret_crack=round(beta_wti_ret_crack, 4),
         beta_shock_crack_log=0.06,
+        commercial_hedge_rolloff=0.10,
     )
 
     fit_info: dict[str, int | str | float] = {

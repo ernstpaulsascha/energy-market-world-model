@@ -151,6 +151,8 @@ class EngineParams(BaseModel):
     beta_wti_ret_crack: float = Field(default=0.0)
     beta_shock_crack_log: float = Field(default=0.06, ge=0.0)
     max_weekly_crack_log_return: float = Field(default=0.40, gt=0.0)
+    # Weekly physical delivery roll-off on commercial producer/refiner hedge books (0.0 in v1, ~0.10 in v2)
+    commercial_hedge_rolloff: float = Field(default=0.0, ge=0.0, le=0.50)
 
     @classmethod
     def from_yaml(cls, path: Path | str = DEFAULT_ENGINE_YAML) -> EngineParams:
@@ -311,9 +313,14 @@ class ExplicitMarketEngine:
             action = actions_by_id.get(persona_id)
             raw_delta = (action.target_position_delta * action.conviction) if action is not None else 0.0
             prev_pos = entry.position
+            # Commercial hedgers experience weekly physical delivery roll-off on maturing hedges
+            if entry.cot_group == "producer" and self.params.commercial_hedge_rolloff > 0.0:
+                effective_prev_pos = prev_pos * (1.0 - self.params.commercial_hedge_rolloff)
+            else:
+                effective_prev_pos = prev_pos
 
             if self.enforce_constraints:
-                desired_pos = max(-1.0, min(1.0, prev_pos + raw_delta))
+                desired_pos = max(-1.0, min(1.0, effective_prev_pos + raw_delta))
                 var_cap = self.max_var_position(entry.var_limit, realized_vol_annual)
                 if abs(desired_pos) > var_cap:
                     new_pos = math.copysign(var_cap, desired_pos)
@@ -321,7 +328,7 @@ class ExplicitMarketEngine:
                 else:
                     new_pos = desired_pos
             else:
-                desired_pos = prev_pos + raw_delta
+                desired_pos = effective_prev_pos + raw_delta
                 new_pos = desired_pos
 
             realized_delta_norm = new_pos - prev_pos

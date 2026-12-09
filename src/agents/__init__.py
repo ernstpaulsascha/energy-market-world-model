@@ -13,9 +13,14 @@ _CHAMP_EXPORTS = {
     "should_trigger_champions",
 }
 _TRADER_EXPORTS = {
+    "COTPositionStats",
+    "DEFAULT_COT_POSITION_STATS_2010_2021",
+    "DEFAULT_TRADERS_V2_YAML",
     "DEFAULT_TRADERS_YAML",
     "TraderPopulation",
     "aggregate_desired_flows_by_group",
+    "compute_cot_position_stats",
+    "infer_initial_trader_positions",
     "load_trader_personas",
 }
 

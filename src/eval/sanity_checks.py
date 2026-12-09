@@ -26,7 +26,12 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from src.engine.market_engine import DEFAULT_ENGINE_YAML, EngineParams, ExplicitMarketEngine
+from src.engine.market_engine import (
+    DEFAULT_ENGINE_V2_YAML,
+    DEFAULT_ENGINE_YAML,
+    EngineParams,
+    ExplicitMarketEngine,
+)
 from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import COTNetPositions, MarketState, PolicyEvent
@@ -519,14 +524,29 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=4, help="Controlled rollout horizon in weeks (default: 4).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
+    parser.add_argument("--v2", action="store_true", help="Run sanity checks with Layer 1 v2 (engine_v2.yaml) and v2 model default.")
+    parser.add_argument("--engine-config", type=Path, default=None, help="Override Layer 1 engine YAML.")
     parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
     parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_REPORT_DIR, help="Report output directory.")
+    parser.add_argument("--out-dir", type=Path, default=None, help="Report output directory (default: reports/v2 for --v2 else reports/v1).")
     parser.add_argument("--stem", default="sanity_checks_report", help="Output filename stem.")
     args = parser.parse_args()
 
+    if args.engine_config is not None:
+        engine_params = EngineParams.from_yaml(args.engine_config)
+    elif args.v2 and DEFAULT_ENGINE_V2_YAML.exists():
+        engine_params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+    else:
+        engine_params = None
+
+    effective_model = args.model
+    if effective_model is None and args.v2 and args.backend != "mock":
+        effective_model = "qwen2.5-7b-v2"
+
+    out_dir = args.out_dir if args.out_dir is not None else (PROJECT_ROOT / "reports" / "v2" if args.v2 else DEFAULT_REPORT_DIR)
+
     client_kwargs = {
-        "model_alias": args.model,
+        "model_alias": effective_model,
         "config_path": DEFAULT_MODELS_YAML,
         "backend": args.backend,
         "cache_only": args.from_cache,
@@ -536,8 +556,13 @@ def main() -> None:
         client_kwargs["cache_path"] = args.cache_path
 
     with LLMClient.from_config(**client_kwargs) as client:
-        report = run_all_sanity_checks(client, horizon_weeks=args.horizon, seed=args.seed)
-        json_path, md_path = write_sanity_report(report, out_dir=args.out_dir, stem=args.stem)
+        report = run_all_sanity_checks(
+            client,
+            engine_params=engine_params,
+            horizon_weeks=args.horizon,
+            seed=args.seed,
+        )
+        json_path, md_path = write_sanity_report(report, out_dir=out_dir, stem=args.stem)
 
         for chk in report.checks:
             tag = "PASS" if chk.passed else "FAIL"
