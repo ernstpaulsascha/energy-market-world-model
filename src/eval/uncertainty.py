@@ -221,7 +221,7 @@ def run_multi_model_uncertainty(
     horizon_weeks: int = 8,
     panel_path: Path | str = DEFAULT_PANEL_PARQUET,
     config_path: Path | str = DEFAULT_MODELS_YAML,
-    cache_path: Path | str = DEFAULT_CACHE_PATH,
+    cache_path: Path | str | None = None,
     cache_only: bool = False,
     use_dossiers: bool = True,
     enforce_constraints: bool = True,
@@ -233,12 +233,14 @@ def run_multi_model_uncertainty(
     results_by_model: dict[str, list[RolloutResult]] = {}
     for alias in model_aliases:
         model_results: list[RolloutResult] = []
-        with LLMClient.from_config(
-            model_alias=alias,
-            config_path=config_path,
-            cache_path=cache_path,
-            cache_only=cache_only,
-        ) as client:
+        client_kwargs: dict[str, object] = {
+            "model_alias": alias,
+            "config_path": config_path,
+            "cache_only": cache_only,
+        }
+        if cache_path is not None:
+            client_kwargs["cache_path"] = cache_path
+        with LLMClient.from_config(**client_kwargs) as client:  # type: ignore[arg-type]
             for seed in seeds:
                 res = run_rollout(
                     event,

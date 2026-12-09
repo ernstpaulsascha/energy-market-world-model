@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-_CACHE_EXPORTS = {"DEFAULT_CACHE_PATH", "DiskCache", "hash_prompt"}
+_CACHE_EXPORTS = {"DEFAULT_CACHE_PATH", "DEFAULT_V2_CACHE_PATH", "DiskCache", "hash_prompt"}
 _CLIENT_EXPORTS = {
     "CacheMissError",
     "ClientStats",

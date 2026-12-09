@@ -9,8 +9,9 @@ and provides category flow aggregation utilities.
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Mapping
+from typing import Literal, Mapping
 
 import yaml
 
@@ -68,10 +69,16 @@ class TraderPopulation:
         personas: list[TraderPersonaConfig],
         *,
         memory_window: int = 4,
+        max_workers: int | None = None,
+        prompt_style: Literal["v1", "v2"] | None = None,
     ) -> None:
         self.llm_client = llm_client
         self.personas = list(personas)
         self.memory_window = max(1, int(memory_window))
+        self.max_workers = max(1, int(llm_client.config.max_workers if max_workers is None else max_workers))
+        self.prompt_style: Literal["v1", "v2"] = (
+            llm_client.config.prompt_style if prompt_style is None else prompt_style
+        )
         self.state_history: deque[MarketState] = deque(maxlen=self.memory_window)
         self.action_history: dict[str, deque[TraderAction]] = defaultdict(
             lambda: deque(maxlen=self.memory_window)
@@ -204,6 +211,11 @@ class TraderPopulation:
     ) -> tuple[str, str]:
         scale = 1.0 if mode == "named" else (100.0 / max(initial_wti, 1e-6))
 
+        rationale_cue = (
+            "and any VaR stop-outs. Keep `rationale` to ONE crisp sentence (<=20 words)."
+            if self.prompt_style == "v2"
+            else "and any VaR stop-outs. Keep `rationale` to 1-2 crisp sentences."
+        )
         system_prompt = (
             f"You are '{persona.name}' (persona_id='{persona.persona_id}', cot_group='{persona.cot_group}').\n"
             f"Mandate: {persona.mandate}\n"
@@ -215,7 +227,7 @@ class TraderPopulation:
             "2. Respect position bounds [-1.0, +1.0]: if `current_position` is already near +1.0 (or -1.0), "
             "do NOT keep adding in the same direction; either hold (0.0) or trim/take profit as conditions shift.\n"
             "3. React dynamically to weekly price momentum, inventory z-score changes (ΔInvZ), your own PnL, "
-            "and any VaR stop-outs. Keep `rationale` to 1-2 crisp sentences."
+            f"{rationale_cue}"
         )
 
         # Compute quantitative market cues (1w & 4w momentum, ΔInvZ, ΔCrack)
@@ -350,21 +362,29 @@ class TraderPopulation:
         ref_wti = initial_wti if (initial_wti is not None and initial_wti > 0) else state.wti_price
 
         self._record_weekly_pnl(state, positions)
-        actions: list[TraderAction] = []
 
-        for persona in self.personas:
-            sys_prompt, usr_prompt = self._build_prompts(
+        # Pre-build all prompts on the main thread in deterministic self.personas order
+        prompt_jobs: list[tuple[TraderPersonaConfig, str, str]] = [
+            (
                 persona,
-                event=event,
-                state=state,
-                week_idx=week_idx,
-                mode=mode,
-                initial_wti=ref_wti,
-                current_position=float(positions.get(persona.persona_id, 0.0)),
-                was_var_clipped=persona.persona_id in clipped_set,
-                recent_champion_signals=signals,
+                *self._build_prompts(
+                    persona,
+                    event=event,
+                    state=state,
+                    week_idx=week_idx,
+                    mode=mode,
+                    initial_wti=ref_wti,
+                    current_position=float(positions.get(persona.persona_id, 0.0)),
+                    was_var_clipped=persona.persona_id in clipped_set,
+                    recent_champion_signals=signals,
+                ),
             )
-            action = self.llm_client.complete_structured(
+            for persona in self.personas
+        ]
+
+        def _query_one(job: tuple[TraderPersonaConfig, str, str]) -> TraderAction:
+            persona, sys_prompt, usr_prompt = job
+            return self.llm_client.complete_structured(
                 sys_prompt,
                 usr_prompt,
                 TraderAction,
@@ -374,6 +394,17 @@ class TraderPopulation:
                     "cot_group": persona.cot_group,
                 },
             )
+
+        effective_workers = min(self.max_workers, len(prompt_jobs))
+        if effective_workers > 1:
+            with ThreadPoolExecutor(max_workers=effective_workers) as pool:
+                raw_actions = list(pool.map(_query_one, prompt_jobs))
+        else:
+            raw_actions = [_query_one(job) for job in prompt_jobs]
+
+        # Re-apply results strictly in deterministic self.personas order
+        actions: list[TraderAction] = []
+        for persona, action in zip(self.personas, raw_actions):
             if action.persona_id != persona.persona_id or action.cot_group != persona.cot_group:
                 action = action.model_copy(
                     update={"persona_id": persona.persona_id, "cot_group": persona.cot_group}

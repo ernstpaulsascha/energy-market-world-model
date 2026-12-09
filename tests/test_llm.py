@@ -1,12 +1,15 @@
 """Unit tests for src/llm/cache.py and src/llm/client.py."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import threading
+import time
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from src.llm.cache import DiskCache, hash_prompt
+from src.llm.cache import DEFAULT_CACHE_PATH, DEFAULT_V2_CACHE_PATH, DiskCache, hash_prompt
 from src.llm.client import (
     CacheMissError,
     LLMClient,
@@ -178,3 +181,121 @@ def test_ollama_client_raises_after_exhausting_repairs(tmp_path: Path) -> None:
         assert client.stats.repairs_attempted == 2
         assert client.stats.repairs_succeeded == 0
         assert cache.count() == 0
+
+
+def test_v2_and_5090_profiles_cache_isolation_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    qwen_v1 = load_model_config("qwen2.5-7b")
+    assert qwen_v1.max_tokens == 250
+    assert qwen_v1.prompt_style == "v1"
+    assert qwen_v1.cache_path is None
+
+    qwen_v2 = load_model_config("qwen2.5-7b-v2")
+    assert qwen_v2.max_tokens == 160
+    assert qwen_v2.max_workers == 3
+    assert qwen_v2.prompt_style == "v2"
+    assert qwen_v2.cache_path == "data/cache/llm_cache_v2.sqlite"
+
+    qwen_5090 = load_model_config("qwen2.5-7b-5090")
+    assert qwen_5090.max_tokens == 160
+    assert qwen_5090.max_workers == 6
+    assert qwen_5090.prompt_style == "v2"
+    assert qwen_5090.cache_path == "data/cache/llm_cache_v2.sqlite"
+
+    # Cache keys match between -v2 and -5090 so 5090 runs replay seamlessly on laptop
+    with LLMClient.from_config("qwen2.5-7b-v2", cache_only=True) as c_v2, LLMClient.from_config(
+        "qwen2.5-7b-5090", cache_only=True
+    ) as c_5090:
+        assert c_v2.cache is not None and c_v2.cache.db_path == DEFAULT_V2_CACHE_PATH
+        assert c_5090.cache is not None and c_5090.cache.db_path == DEFAULT_V2_CACHE_PATH
+        assert c_v2.cache_model_key == c_5090.cache_model_key == "ollama:qwen2.5:7b"
+
+    with LLMClient.from_config("qwen2.5-7b", cache_only=True) as c_v1:
+        assert c_v1.cache is not None and c_v1.cache.db_path == DEFAULT_CACHE_PATH
+
+    # Environment overrides for remote RTX 5090 endpoint & workers
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://100.64.0.9:11434/v1")
+    monkeypatch.setenv("EMWM_MAX_WORKERS", "8")
+    remote_cfg = load_model_config("qwen2.5-7b-v2")
+    assert remote_cfg.base_url == "http://100.64.0.9:11434/v1"
+    assert remote_cfg.max_workers == 8
+    # Mock stays at max_workers=1 even when EMWM_MAX_WORKERS is set
+    assert load_model_config("mock").max_workers == 1
+
+
+def test_disk_cache_thread_safety_under_concurrent_writes(tmp_path: Path) -> None:
+    db_path = tmp_path / "concurrent_cache.sqlite"
+    n_threads = 8
+    n_items_per_thread = 25
+
+    def _worker(tid: int) -> None:
+        for i in range(n_items_per_thread):
+            ph = hash_prompt(f"sys-{tid}", f"usr-{i}", "TraderAction")
+            payload = f'{{"tid": {tid}, "i": {i}}}'
+            cache.set(
+                model="ollama:qwen2.5:7b",
+                prompt_hash=ph,
+                seed=tid,
+                temperature=0.3,
+                schema_name="TraderAction",
+                response_text=payload,
+            )
+            got = cache.get(
+                model="ollama:qwen2.5:7b",
+                prompt_hash=ph,
+                seed=tid,
+                temperature=0.3,
+                schema_name="TraderAction",
+            )
+            assert got == payload
+
+    with DiskCache(db_path) as cache:
+        with ThreadPoolExecutor(max_workers=n_threads) as pool:
+            list(pool.map(_worker, range(n_threads)))
+        assert cache.count() == n_threads * n_items_per_thread
+
+
+def test_llm_client_concurrent_stats_and_max_tokens_override(tmp_path: Path) -> None:
+    cfg = load_model_config("qwen2.5-7b-v2")
+
+    class _ConcurrentFakeOpenAI:
+        def __init__(self) -> None:
+            self.lock = threading.Lock()
+            self.calls: list[dict[str, Any]] = []
+            self.active = 0
+            self.peak_active = 0
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs: Any) -> Any:
+            with self.lock:
+                self.calls.append(kwargs)
+                self.active += 1
+                self.peak_active = max(self.peak_active, self.active)
+            time.sleep(0.03)
+            with self.lock:
+                self.active -= 1
+            text = (
+                '{"persona_id": "mm_trend_cta_1", "cot_group": "managed_money", '
+                '"rationale": "Trend up.", "target_position_delta": 0.2, "conviction": 0.8}'
+            )
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=text))]
+            )
+
+    fake_api = _ConcurrentFakeOpenAI()
+    with DiskCache(tmp_path / "conc_client.sqlite") as cache:
+        client = LLMClient(cfg, cache=cache, backend="openai", openai_client=fake_api)
+
+        def _call(idx: int) -> TraderAction:
+            return client.complete_structured(
+                "sys", f"unique-prompt-{idx}", TraderAction, seed=idx, max_tokens=160 + idx
+            )
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(_call, range(8)))
+
+        assert len(results) == 8
+        assert fake_api.peak_active >= 2  # Truly ran concurrently
+        assert client.stats.api_calls == 8
+        assert client.stats.cache_misses == 8
+        assert cache.count() == 8
+        assert sorted(c["max_tokens"] for c in fake_api.calls) == [160 + i for i in range(8)]

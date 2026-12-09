@@ -537,7 +537,7 @@ def run_ucb_benchmark(
     top_k: int = 4,
     n_mc_baseline: int = 50,
     config_path: Path | str = DEFAULT_MODELS_YAML,
-    cache_path: Path | str = DEFAULT_CACHE_PATH,
+    cache_path: Path | str | None = None,
     cache_only: bool = False,
 ) -> UCBExplorationReport:
     """Evaluate the 24-scenario grid and benchmark UCB vs. Random vs. Naive Largest-Shock."""
@@ -552,12 +552,14 @@ def run_ucb_benchmark(
         s.scenario_id: {} for s in grid
     }
     for alias in model_aliases:
-        with LLMClient.from_config(
-            model_alias=alias,
-            config_path=config_path,
-            cache_path=cache_path,
-            cache_only=cache_only,
-        ) as client:
+        client_kwargs: dict[str, object] = {
+            "model_alias": alias,
+            "config_path": config_path,
+            "cache_only": cache_only,
+        }
+        if cache_path is not None:
+            client_kwargs["cache_path"] = cache_path
+        with LLMClient.from_config(**client_kwargs) as client:  # type: ignore[arg-type]
             for idx, scenario in enumerate(grid, start=1):
                 runs_by_scenario[scenario.scenario_id][alias] = _evaluate_scenario_single_model(
                     scenario,

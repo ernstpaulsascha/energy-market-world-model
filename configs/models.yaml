@@ -1,18 +1,34 @@
-# Local LLM endpoints configured for Ollama (OpenAI-compatible /v1 API)
-# Pull models before running real rollouts:
+# Local & remote OpenAI-compatible LLM endpoints (configured for Ollama /v1 API)
+#
+# Pull models before running live rollouts:
 #   ollama pull qwen2.5:7b
 #   ollama pull llama3.1:8b
+#   ollama pull gemma2:9b          # Day 12: 3rd model family
+#   ollama pull qwen2.5:32b        # RTX 5090 32GB VRAM: local scale test!
+#
+# Recommended Ollama server parallelism:
+#   - Apple M4 16GB (local dev):   OLLAMA_NUM_PARALLEL=3 ollama serve
+#   - RTX 5090 32GB (big runs):    OLLAMA_NUM_PARALLEL=6 ollama serve
+#
+# Remote / env overrides (optional, no YAML edit needed):
+#   - OLLAMA_BASE_URL=http://<host>:11434/v1
+#   - EMWM_MAX_WORKERS=6
 
 default_model: qwen2.5-7b
 
 models:
+  # -------------------------------------------------------------------------
+  # v1 Frozen Checkpoint Profiles (use data/cache/llm_cache.sqlite)
+  # -------------------------------------------------------------------------
   qwen2.5-7b:
     provider: ollama
-    base_url: http://localhost:11434/v1
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
     api_key: ollama
     model: qwen2.5:7b
     temperature: 0.3
     max_tokens: 250
+    max_workers: 3
+    prompt_style: v1
     timeout_seconds: 120
     # Ollama's OpenAI-compatible endpoint supports JSON mode cleanly
     response_format: json_object
@@ -22,25 +38,155 @@ models:
 
   llama3.1-8b:
     provider: ollama
-    base_url: http://localhost:11434/v1
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
     api_key: ollama
     model: llama3.1:8b
     temperature: 0.3
     max_tokens: 250
+    max_workers: 3
+    prompt_style: v1
     timeout_seconds: 120
     response_format: json_object
     extra_body:
       options:
         num_ctx: 2048
 
+  # -------------------------------------------------------------------------
+  # v2 Local Profiles (concise max_tokens=160, isolated llm_cache_v2.sqlite)
+  # -------------------------------------------------------------------------
+  qwen2.5-7b-v2:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: qwen2.5:7b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 3
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  llama3.1-8b-v2:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: llama3.1:8b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 3
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  gemma2-9b-v2:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: gemma2:9b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 3
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  # -------------------------------------------------------------------------
+  # v2 High-Throughput RTX 5090 (32GB VRAM) Profiles
+  # Share exact cache keys (`ollama:<model>`) with `*-v2` in llm_cache_v2.sqlite
+  # so big runs on the 5090 replay locally with `--from-cache` on any laptop.
+  # Start server with: OLLAMA_NUM_PARALLEL=6 ollama serve
+  # -------------------------------------------------------------------------
+  qwen2.5-7b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: qwen2.5:7b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  llama3.1-8b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: llama3.1:8b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  gemma2-9b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: gemma2:9b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 6
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 120
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  qwen2.5-32b-5090:
+    provider: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434/v1}
+    api_key: ollama
+    model: qwen2.5:32b
+    temperature: 0.3
+    max_tokens: 160
+    max_workers: 4
+    prompt_style: v2
+    cache_path: data/cache/llm_cache_v2.sqlite
+    timeout_seconds: 180
+    response_format: json_object
+    extra_body:
+      options:
+        num_ctx: 2048
+
+  # -------------------------------------------------------------------------
+  # Deterministic Offline Mock Profiles (default max_workers=1 in tests)
+  # -------------------------------------------------------------------------
   mock:
     provider: mock
     model: mock-deterministic
     temperature: 0.0
     max_tokens: 250
+    max_workers: 1
+    prompt_style: v1
 
   mock-alt:
     provider: mock
     model: mock-deterministic-alt
     temperature: 0.0
     max_tokens: 250
+    max_workers: 1
+    prompt_style: v1

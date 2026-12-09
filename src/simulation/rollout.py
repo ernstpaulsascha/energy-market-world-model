@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import time
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -121,6 +122,7 @@ def run_rollout(
     initial_trader_positions: dict[str, float] | None = None,
     shock_decay: float | None = None,
     champion_supply_scale: float | None = None,
+    max_workers: int | None = None,
     log_path: Path | str | None = None,
 ) -> RolloutResult:
     """Execute a coupled multi-week world-model rollout (Layer 2A -> Layer 2B -> Layer 1)."""
@@ -139,8 +141,10 @@ def run_rollout(
         trader_personas=personas,
         initial_positions=initial_trader_positions,
     )
-    champions = ChampionAgentPopulation(llm_client, dossiers, use_dossiers=use_dossiers)
-    traders = TraderPopulation(llm_client, personas, memory_window=4)
+    champions = ChampionAgentPopulation(
+        llm_client, dossiers, use_dossiers=use_dossiers, max_workers=max_workers
+    )
+    traders = TraderPopulation(llm_client, personas, memory_window=4, max_workers=max_workers)
 
     weekly_states: list[MarketState] = [initial_state]
     champion_actions_by_week: dict[int, list[ChampionAction]] = {}
@@ -305,19 +309,26 @@ def main() -> None:
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
     parser.add_argument("--no-dossiers", action="store_true", help="Ablation: disable champion dossiers.")
     parser.add_argument("--no-constraints", action="store_true", help="Ablation: disable Layer 1 physical/VaR bounds.")
+    parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
+    parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
     parser.add_argument("--log-jsonl", type=Path, default=None, help="Optional JSONL trace output path.")
     args = parser.parse_args()
 
     event = get_event_by_id(args.event_id)
     initial_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date)
 
-    with LLMClient.from_config(
-        model_alias=args.model,
-        config_path=DEFAULT_MODELS_YAML,
-        backend=args.backend,
-        cache_path=DEFAULT_CACHE_PATH,
-        cache_only=args.from_cache,
-    ) as client:
+    client_kwargs: dict[str, Any] = {
+        "model_alias": args.model,
+        "config_path": DEFAULT_MODELS_YAML,
+        "backend": args.backend,
+        "cache_only": args.from_cache,
+        "max_workers": args.max_workers,
+    }
+    if args.cache_path is not None:
+        client_kwargs["cache_path"] = args.cache_path
+
+    t0 = time.perf_counter()
+    with LLMClient.from_config(**client_kwargs) as client:
         result = run_rollout(
             event,
             initial_state,
@@ -329,11 +340,14 @@ def main() -> None:
             enforce_constraints=not args.no_constraints,
             initial_stocks_kbbl=init_stocks,
             initial_cot_total_oi=init_oi,
+            max_workers=args.max_workers,
             log_path=args.log_jsonl,
         )
+        elapsed_s = time.perf_counter() - t0
         print(
             f"Rollout complete: event={result.event_id}, mode={result.mode}, "
-            f"model={result.model_name}, seed={result.seed}, states={len(result.weekly_states)}"
+            f"model={result.model_name}, seed={result.seed}, states={len(result.weekly_states)}, "
+            f"workers={client.config.max_workers}, elapsed={elapsed_s:.2f}s"
         )
         print(f"Champion trigger weeks: {sorted(result.champion_actions.keys())}")
         print(f"LLM stats: {client.stats}")

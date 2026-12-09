@@ -308,17 +308,23 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=8, help="Evaluation horizon in weeks (default: 8).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
+    parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
+    parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
     parser.add_argument("--out-json", type=Path, default=None, help="Optional path to save metrics JSON.")
     args = parser.parse_args()
 
     event = get_event_by_id(args.event_id)
-    with LLMClient.from_config(
-        model_alias=args.model,
-        config_path=DEFAULT_MODELS_YAML,
-        backend=args.backend,
-        cache_path=DEFAULT_CACHE_PATH,
-        cache_only=args.from_cache,
-    ) as client:
+    client_kwargs = {
+        "model_alias": args.model,
+        "config_path": DEFAULT_MODELS_YAML,
+        "backend": args.backend,
+        "cache_only": args.from_cache,
+        "max_workers": args.max_workers,
+    }
+    if args.cache_path is not None:
+        client_kwargs["cache_path"] = args.cache_path
+
+    with LLMClient.from_config(**client_kwargs) as client:
         _, metrics = compare_models_on_event(
             event,
             client,

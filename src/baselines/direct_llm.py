@@ -162,6 +162,7 @@ def run_direct_llm_baseline(
         usr_prompt,
         DirectLLMForecast,
         seed=seed,
+        max_tokens=max(llm_client.config.max_tokens, 250),
         mock_context={"mock_payload": mock_payload},
     )
 
@@ -239,16 +240,20 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=8, help="Forecast horizon in weeks.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
+    parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
     args = parser.parse_args()
 
     event = get_event_by_id(args.event_id)
-    with LLMClient.from_config(
-        model_alias=args.model,
-        config_path=DEFAULT_MODELS_YAML,
-        backend=args.backend,
-        cache_path=DEFAULT_CACHE_PATH,
-        cache_only=args.from_cache,
-    ) as client:
+    client_kwargs = {
+        "model_alias": args.model,
+        "config_path": DEFAULT_MODELS_YAML,
+        "backend": args.backend,
+        "cache_only": args.from_cache,
+    }
+    if args.cache_path is not None:
+        client_kwargs["cache_path"] = args.cache_path
+
+    with LLMClient.from_config(**client_kwargs) as client:
         res = run_direct_llm_baseline(
             event, client, mode=args.mode, horizon_weeks=args.horizon, seed=args.seed
         )

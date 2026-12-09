@@ -78,7 +78,8 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | **Day 3:** Grounded Layer 2A Champions & Layer 2B COT Traders | Done | Both 2023 diesel bans ran cleanly on local `qwen2.5:7b` (0 schema failures) |
 | **Day 4:** Sharpened Trader Cues, Pre-2025 Adapter Tuning, 4 Sanity Checks | Done | Sep 2023 WTI RMSE `$5.28/bbl`; `4/4 PASS` sanity checks on live `qwen2.5:7b` |
 | **Day 5:** Full 9 Golden Events, Dossiers (`2022–2026`), `ARX/GARCH` + `Direct LLM`, `metrics.py`, Leakage Audit | Done | 4 pre-2025 + 5 post-cutoff events; **40/40 tests green** |
-| **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Next | — |
+| **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Done | Frozen v1 checkpoint in `reports/v1/` & `data/cache/llm_cache.sqlite` |
+| **Day 8:** Within-Week Concurrency, Thread-Safe WAL Cache, v2 & RTX 5090 Profiles | Done | `ThreadPoolExecutor` in Layer 2A/2B, `max_tokens=160` v2 profile (`llm_cache_v2.sqlite`), RTX 5090 presets |
 
 ---
 
@@ -145,11 +146,25 @@ uv run python scripts/build_panel.py
 This produces `data/processed/weekly_panel.parquet` with strict publication-lag alignment (EIA Weekly Petroleum Status Report lagged 5 days to Wednesday release; CFTC Tuesday positions lagged 3 days to Friday afternoon release).
 
 ### 4. Set up local LLMs with Ollama (for real rollouts)
-Install [Ollama](https://ollama.com) (e.g., `brew install ollama`), start the background server, and pull the v1 models:
+Install [Ollama](https://ollama.com) (e.g., `brew install ollama`), start the server with parallel request slots enabled, and pull models:
 ```bash
-brew services start ollama
+# Apple M4 16GB (local dev — 3 parallel slots, 2048 ctx per slot to stay within Metal RAM):
+OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=2048 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+
+# RTX 5090 32GB VRAM (big v2 sweeps — 6 parallel slots, plus local 32B scale test):
+OLLAMA_NUM_PARALLEL=6 OLLAMA_CONTEXT_LENGTH=2048 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+
+# Pull models:
 ollama pull qwen2.5:7b
 ollama pull llama3.1:8b
+ollama pull gemma2:9b      # Day 12: 3rd model family
+ollama pull qwen2.5:32b    # RTX 5090 32GB: local 32B scale test
+```
+Use `-v2` profiles locally (`qwen2.5-7b-v2`, `max_workers: 3`) or `-5090` profiles on the RTX 5090 (`qwen2.5-7b-5090`, `max_workers: 6`). Both share identical cache keys in `data/cache/llm_cache_v2.sqlite`, so copying `llm_cache_v2.sqlite` back to any laptop replays with `--from-cache` in `<10s` and `0` API calls. Optional env overrides: `OLLAMA_BASE_URL=http://<host>:11434/v1` and `EMWM_MAX_WORKERS=6`.
+
+Verify live parallel speedup & zero-repair compliance on any machine:
+```bash
+uv run python scripts/benchmark_throughput.py --v2-model qwen2.5-7b-v2 --horizon 8 --skip-baseline --save-to-v2-cache
 ```
 
 ### 5. Run Calibration, Rollouts & Sanity Checks

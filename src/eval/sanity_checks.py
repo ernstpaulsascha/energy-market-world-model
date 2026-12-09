@@ -519,17 +519,23 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=4, help="Controlled rollout horizon in weeks (default: 4).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
+    parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
+    parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_REPORT_DIR, help="Report output directory.")
     parser.add_argument("--stem", default="sanity_checks_report", help="Output filename stem.")
     args = parser.parse_args()
 
-    with LLMClient.from_config(
-        model_alias=args.model,
-        config_path=DEFAULT_MODELS_YAML,
-        backend=args.backend,
-        cache_path=DEFAULT_CACHE_PATH,
-        cache_only=args.from_cache,
-    ) as client:
+    client_kwargs = {
+        "model_alias": args.model,
+        "config_path": DEFAULT_MODELS_YAML,
+        "backend": args.backend,
+        "cache_only": args.from_cache,
+        "max_workers": args.max_workers,
+    }
+    if args.cache_path is not None:
+        client_kwargs["cache_path"] = args.cache_path
+
+    with LLMClient.from_config(**client_kwargs) as client:
         report = run_all_sanity_checks(client, horizon_weeks=args.horizon, seed=args.seed)
         json_path, md_path = write_sanity_report(report, out_dir=args.out_dir, stem=args.stem)
 

@@ -2,6 +2,9 @@
 
 from datetime import date
 from pathlib import Path
+import time
+from types import SimpleNamespace
+from typing import Any
 
 from src.agents.champions import (
     DEFAULT_DOSSIERS_DIR,
@@ -14,7 +17,8 @@ from src.agents.traders import (
     aggregate_desired_flows_by_group,
     load_trader_personas,
 )
-from src.llm.client import LLMClient
+from src.llm.cache import DiskCache
+from src.llm.client import LLMClient, load_model_config
 from src.schemas import COTNetPositions, ChampionAction, MarketState
 from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
 
@@ -207,3 +211,107 @@ def test_export_redirect_mitigation_scaling() -> None:
     assert compute_export_redirect_mitigation([]) == 0.0
     assert compute_export_redirect_mitigation([low_act]) == 0.10
     assert compute_export_redirect_mitigation([low_act, high_act], max_mitigation=0.45) == 0.45
+
+
+def test_within_week_concurrency_preserves_exact_order_and_speeds_up(tmp_path: Path) -> None:
+    """Concurrent Champion & Trader calls must match sequential output bit-for-bit even with inverted latencies."""
+    event = get_event_by_id("2023_09_ru_diesel_ban")
+    init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date)
+    dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=event.announcement_date)
+    personas = load_trader_personas()
+
+    # 1. Full 8-week mock rollout: max_workers=1 vs max_workers=6 must be bit-for-bit identical
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "seq.sqlite", max_workers=1) as c_seq, (
+        LLMClient.from_config(backend="mock", cache_path=tmp_path / "par.sqlite", max_workers=6)
+    ) as c_par:
+        res_seq = run_rollout(
+            event,
+            init_state,
+            c_seq,
+            mode="named",
+            horizon_weeks=8,
+            seed=42,
+            initial_stocks_kbbl=init_stocks,
+            initial_cot_total_oi=init_oi,
+        )
+        res_par = run_rollout(
+            event,
+            init_state,
+            c_par,
+            mode="named",
+            horizon_weeks=8,
+            seed=42,
+            initial_stocks_kbbl=init_stocks,
+            initial_cot_total_oi=init_oi,
+        )
+        assert res_seq == res_par
+
+    # 2. Inverted artificial latencies: first persona/actor sleeps longest, last finishes first.
+    # Returned action lists MUST still match exact persona/actor order AND show real wall-clock speedup.
+    persona_delays = {p.persona_id: 0.02 * (len(personas) - idx) for idx, p in enumerate(personas)}
+    actor_delays = {a: 0.02 * (len(event.affected_actors) - idx) for idx, a in enumerate(event.affected_actors)}
+
+    class _DelayedFakeOpenAI:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs: Any) -> Any:
+            user_msg = kwargs["messages"][-1]["content"]
+            for pid, dly in persona_delays.items():
+                if f"persona_id='{pid}'" in user_msg:
+                    time.sleep(dly)
+                    cot = next(p.cot_group for p in personas if p.persona_id == pid)
+                    txt = (
+                        f'{{"persona_id": "{pid}", "cot_group": "{cot}", '
+                        f'"rationale": "Concise {pid}.", "target_position_delta": 0.15, "conviction": 0.75}}'
+                    )
+                    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=txt))])
+            for aid, dly in actor_delays.items():
+                if f"actor='{aid}'" in user_msg:
+                    time.sleep(dly)
+                    txt = (
+                        f'{{"actor": "{aid}", "reflection": "Concise {aid}.", '
+                        f'"public_stance": "hold_quota", "actual_supply_delta_pct_spare": 0.05, '
+                        f'"export_redirect_intent": "low", "confidence": 0.8}}'
+                    )
+                    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=txt))])
+            raise AssertionError(f"Unexpected prompt: {user_msg[:120]}")
+
+    cfg_v2 = load_model_config("qwen2.5-7b-v2")
+    with DiskCache(tmp_path / "lat_par.sqlite") as cache:
+        client = LLMClient(cfg_v2, cache=cache, backend="openai", openai_client=_DelayedFakeOpenAI())
+        champ_pop = ChampionAgentPopulation(client, dossiers, max_workers=4)
+        trader_pop = TraderPopulation(client, personas, max_workers=6)
+
+        t0 = time.perf_counter()
+        champ_actions, _ = champ_pop.act(
+            event=event, state=init_state, week_idx=0, mode="named", seed=42
+        )
+        trader_actions = trader_pop.act(
+            event=event, state=init_state, week_idx=0, mode="named", seed=42
+        )
+        par_elapsed = time.perf_counter() - t0
+
+        assert [a.actor for a in champ_actions] == list(event.affected_actors)
+        assert [a.persona_id for a in trader_actions] == [p.persona_id for p in personas]
+        # Sequential sum of delays is (0.08+0.06+0.04+0.02) + (0.12+0.10+0.08+0.06+0.04+0.02) = 0.62s;
+        # Concurrent max per layer is 0.08s + 0.12s = 0.20s -> must be well under 0.45s
+        assert par_elapsed < 0.45
+
+        # Also verify v2 concise rationale cues are active in prompts
+        c_sys, _ = champ_pop._build_prompts(
+            "saudi_arabia", event, init_state, week_idx=0, mode="named", initial_wti=init_state.wti_price
+        )
+        t_sys, _ = trader_pop._build_prompts(
+            personas[0],
+            event=event,
+            state=init_state,
+            week_idx=0,
+            mode="named",
+            initial_wti=init_state.wti_price,
+            current_position=0.0,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+        )
+        assert "ONE crisp sentence (<=20 words)" in c_sys
+        assert "ONE crisp sentence (<=20 words)" in t_sys

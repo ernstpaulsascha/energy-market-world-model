@@ -16,6 +16,7 @@ import logging
 import os
 import random
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -33,6 +34,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODELS_YAML = PROJECT_ROOT / "configs" / "models.yaml"
 
 T = TypeVar("T", bound=BaseModel)
+_UNSET: Any = object()
+_ENV_PATTERN = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*))?\}$")
+
+
+def _expand_env_value(value: str) -> str:
+    """Expand `${VAR}` or `${VAR:-default}` placeholders using environment variables."""
+    match = _ENV_PATTERN.match(value.strip())
+    if not match:
+        return value
+    env_var, default = match.group(1), match.group(2)
+    env_val = os.environ.get(env_var)
+    if env_val is not None and env_val != "":
+        return env_val
+    return default if default is not None else ""
 
 
 class CacheMissError(RuntimeError):
@@ -55,6 +70,9 @@ class ModelConfig(BaseModel):
     api_key: str = "ollama"
     temperature: float = Field(default=0.3, ge=0.0, le=2.0)
     max_tokens: int = Field(default=400, ge=16)
+    max_workers: int = Field(default=1, ge=1, le=32)
+    prompt_style: Literal["v1", "v2"] = "v1"
+    cache_path: str | None = None
     timeout_seconds: float = Field(default=120.0, gt=0.0)
     response_format: Literal["json_object", "none"] = "json_object"
     extra_body: dict[str, Any] = Field(default_factory=dict)
@@ -85,12 +103,16 @@ def load_model_config(
         raise KeyError(f"Unknown model alias '{alias}'. Available in {path.name}: {available}")
 
     entry = dict(models_map[alias])
-    # Allow ${ENV_VAR} expansion in api_key if used with hosted OpenAI-compatible APIs later
-    api_key = str(entry.get("api_key", "ollama"))
-    if api_key.startswith("${") and api_key.endswith("}"):
-        env_var = api_key[2:-1]
-        api_key = os.environ.get(env_var, "")
-    entry["api_key"] = api_key
+    # Allow ${ENV_VAR} and ${ENV_VAR:-default} expansion in api_key and base_url
+    entry["api_key"] = _expand_env_value(str(entry.get("api_key", "ollama")))
+    if entry.get("base_url") is not None:
+        entry["base_url"] = _expand_env_value(str(entry["base_url"]))
+
+    # Optional environment override for hardware-specific concurrency (e.g. RTX 5090 vs Mac)
+    env_workers = os.environ.get("EMWM_MAX_WORKERS")
+    if env_workers and entry.get("provider") != "mock":
+        entry["max_workers"] = int(env_workers)
+
     return ModelConfig(alias=alias, **entry)
 
 
@@ -139,8 +161,11 @@ def extract_json_object(raw_text: str) -> str:
     raise ValueError(f"Unclosed JSON object in response: {raw_text[:200]!r}")
 
 
-def _build_schema_instruction(response_model: type[BaseModel]) -> str:
-    schema_json = json.dumps(response_model.model_json_schema(), indent=2)
+def _build_schema_instruction(response_model: type[BaseModel], *, compact: bool = False) -> str:
+    if compact:
+        schema_json = json.dumps(response_model.model_json_schema(), separators=(",", ":"))
+    else:
+        schema_json = json.dumps(response_model.model_json_schema(), indent=2)
     return (
         "\n\nOUTPUT CONTRACT (STRICT):\n"
         "Respond with a SINGLE valid JSON object conforming strictly to this JSON Schema. "
@@ -250,6 +275,7 @@ class LLMClient:
         self.cache_only = cache_only
         self.max_retries = max(0, int(max_retries))
         self.stats = ClientStats()
+        self._stats_lock = threading.Lock()
         self._openai_client = openai_client
 
         if self.backend == "openai" and self._openai_client is None and not self.cache_only:
@@ -259,6 +285,10 @@ class LLMClient:
                 timeout=self.config.timeout_seconds,
             )
 
+    def _inc_stat(self, field_name: str, delta: int = 1) -> None:
+        with self._stats_lock:
+            setattr(self.stats, field_name, getattr(self.stats, field_name) + delta)
+
     @classmethod
     def from_config(
         cls,
@@ -266,14 +296,29 @@ class LLMClient:
         *,
         config_path: Path | str = DEFAULT_MODELS_YAML,
         backend: Literal["openai", "mock"] | None = None,
-        cache_path: Path | str | None = DEFAULT_CACHE_PATH,
+        cache_path: Path | str | None = _UNSET,
         cache_only: bool = False,
         max_retries: int = 2,
+        max_workers: int | None = None,
     ) -> LLMClient:
         """Construct an LLMClient from configs/models.yaml."""
         effective_alias = "mock" if (backend == "mock" and model_alias is None) else model_alias
         cfg = load_model_config(effective_alias, config_path=config_path)
-        cache = DiskCache(cache_path) if cache_path is not None else None
+        if max_workers is not None:
+            cfg = cfg.model_copy(update={"max_workers": int(max_workers)})
+
+        if cache_path is _UNSET:
+            if cfg.cache_path:
+                cfg_cache = Path(cfg.cache_path)
+                resolved_cache: Path | None = cfg_cache if cfg_cache.is_absolute() else (PROJECT_ROOT / cfg_cache)
+            else:
+                resolved_cache = DEFAULT_CACHE_PATH
+        elif cache_path is None:
+            resolved_cache = None
+        else:
+            resolved_cache = Path(cache_path)
+
+        cache = DiskCache(resolved_cache) if resolved_cache is not None else None
         return cls(
             cfg,
             cache=cache,
@@ -296,6 +341,7 @@ class LLMClient:
         seed: int,
         temperature: float,
         json_mode: bool,
+        max_tokens: int | None = None,
     ) -> str:
         if self._openai_client is None:
             raise RuntimeError("OpenAI-compatible client is not initialized.")
@@ -304,7 +350,7 @@ class LLMClient:
             "model": self.config.model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": self.config.max_tokens,
+            "max_tokens": self.config.max_tokens if max_tokens is None else int(max_tokens),
             "seed": int(seed),
         }
         if json_mode and self.config.response_format == "json_object":
@@ -318,7 +364,7 @@ class LLMClient:
         if extra_body:
             kwargs["extra_body"] = extra_body
 
-        self.stats.api_calls += 1
+        self._inc_stat("api_calls")
         response = self._openai_client.chat.completions.create(**kwargs)
         content = response.choices[0].message.content
         return content or ""
@@ -331,6 +377,7 @@ class LLMClient:
         *,
         seed: int = 0,
         temperature: float | None = None,
+        max_tokens: int | None = None,
         mock_context: dict[str, Any] | None = None,
     ) -> T:
         """Return a strictly validated Pydantic object, with disk caching and 2-try repair."""
@@ -348,10 +395,10 @@ class LLMClient:
                 schema_name=schema_name,
             )
             if cached is not None:
-                self.stats.cache_hits += 1
+                self._inc_stat("cache_hits")
                 return response_model.model_validate_json(cached)
 
-        self.stats.cache_misses += 1
+        self._inc_stat("cache_misses")
 
         if self.cache_only:
             raise CacheMissError(
@@ -382,7 +429,9 @@ class LLMClient:
             return parsed
 
         # 3. Live OpenAI-compatible (Ollama) call with up to `max_retries` repair loops
-        full_system = system_prompt + _build_schema_instruction(response_model)
+        full_system = system_prompt + _build_schema_instruction(
+            response_model, compact=(self.config.prompt_style == "v2")
+        )
         messages: list[dict[str, str]] = [
             {"role": "system", "content": full_system},
             {"role": "user", "content": user_prompt},
@@ -393,7 +442,7 @@ class LLMClient:
 
         for attempt in range(self.max_retries + 1):
             if attempt > 0:
-                self.stats.repairs_attempted += 1
+                self._inc_stat("repairs_attempted")
                 logger.warning(
                     "Repair attempt %d/%d for %s (%s): %s",
                     attempt,
@@ -408,6 +457,7 @@ class LLMClient:
                 seed=seed,
                 temperature=temp,
                 json_mode=True,
+                max_tokens=max_tokens,
             )
             last_raw = raw_text
 
@@ -415,7 +465,7 @@ class LLMClient:
                 json_str = extract_json_object(raw_text)
                 parsed = response_model.model_validate_json(json_str)
                 if attempt > 0:
-                    self.stats.repairs_succeeded += 1
+                    self._inc_stat("repairs_succeeded")
                 if self.cache is not None:
                     self.cache.set(
                         model=self.cache_model_key,
@@ -468,10 +518,10 @@ class LLMClient:
                 schema_name="text",
             )
             if cached is not None:
-                self.stats.cache_hits += 1
+                self._inc_stat("cache_hits")
                 return cached
 
-        self.stats.cache_misses += 1
+        self._inc_stat("cache_misses")
         if self.cache_only:
             raise CacheMissError(
                 f"Cache miss in --from-cache mode for text prompt {prompt_hash[:12]}."

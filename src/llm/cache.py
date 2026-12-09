@@ -10,12 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CACHE_PATH = PROJECT_ROOT / "data" / "cache" / "llm_cache.sqlite"
+DEFAULT_V2_CACHE_PATH = PROJECT_ROOT / "data" / "cache" / "llm_cache_v2.sqlite"
 
 
 def hash_prompt(system_prompt: str, user_prompt: str, schema_name: str = "") -> str:
@@ -38,33 +40,41 @@ def _format_temperature(temperature: float) -> str:
 
 
 class DiskCache:
-    """SQLite-backed disk cache for LLM responses."""
+    """Thread-safe SQLite-backed disk cache (WAL mode) for LLM responses."""
 
     def __init__(self, db_path: Path | str = DEFAULT_CACHE_PATH) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path), timeout=30.0)
-        self._conn.execute("PRAGMA journal_mode=WAL;")
-        self._conn.execute("PRAGMA synchronous=NORMAL;")
-        self._init_schema()
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(
+            str(self.db_path),
+            timeout=30.0,
+            check_same_thread=False,
+        )
+        with self._lock:
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA synchronous=NORMAL;")
+            self._conn.execute("PRAGMA busy_timeout=30000;")
+            self._init_schema()
 
     def _init_schema(self) -> None:
-        self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS llm_cache (
-                model TEXT NOT NULL,
-                prompt_hash TEXT NOT NULL,
-                seed INTEGER NOT NULL,
-                temperature TEXT NOT NULL,
-                schema_name TEXT NOT NULL,
-                response_text TEXT NOT NULL,
-                created_at_utc TEXT NOT NULL,
-                metadata_json TEXT,
-                PRIMARY KEY (model, prompt_hash, seed, temperature, schema_name)
+        with self._lock:
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS llm_cache (
+                    model TEXT NOT NULL,
+                    prompt_hash TEXT NOT NULL,
+                    seed INTEGER NOT NULL,
+                    temperature TEXT NOT NULL,
+                    schema_name TEXT NOT NULL,
+                    response_text TEXT NOT NULL,
+                    created_at_utc TEXT NOT NULL,
+                    metadata_json TEXT,
+                    PRIMARY KEY (model, prompt_hash, seed, temperature, schema_name)
+                )
+                """
             )
-            """
-        )
-        self._conn.commit()
+            self._conn.commit()
 
     def get(
         self,
@@ -76,19 +86,20 @@ class DiskCache:
         schema_name: str = "",
     ) -> str | None:
         """Return cached response text if present, otherwise None."""
-        cur = self._conn.execute(
-            """
-            SELECT response_text
-            FROM llm_cache
-            WHERE model = ?
-              AND prompt_hash = ?
-              AND seed = ?
-              AND temperature = ?
-              AND schema_name = ?
-            """,
-            (model, prompt_hash, int(seed), _format_temperature(temperature), schema_name),
-        )
-        row = cur.fetchone()
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                SELECT response_text
+                FROM llm_cache
+                WHERE model = ?
+                  AND prompt_hash = ?
+                  AND seed = ?
+                  AND temperature = ?
+                  AND schema_name = ?
+                """,
+                (model, prompt_hash, int(seed), _format_temperature(temperature), schema_name),
+            )
+            row = cur.fetchone()
         return str(row[0]) if row is not None else None
 
     def set(
@@ -105,26 +116,27 @@ class DiskCache:
         """Insert or replace a cached response entry."""
         now_utc = datetime.now(timezone.utc).isoformat()
         meta_str = json.dumps(metadata, sort_keys=True) if metadata is not None else None
-        self._conn.execute(
-            """
-            INSERT OR REPLACE INTO llm_cache (
-                model, prompt_hash, seed, temperature, schema_name,
-                response_text, created_at_utc, metadata_json
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO llm_cache (
+                    model, prompt_hash, seed, temperature, schema_name,
+                    response_text, created_at_utc, metadata_json
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    model,
+                    prompt_hash,
+                    int(seed),
+                    _format_temperature(temperature),
+                    schema_name,
+                    response_text,
+                    now_utc,
+                    meta_str,
+                ),
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                model,
-                prompt_hash,
-                int(seed),
-                _format_temperature(temperature),
-                schema_name,
-                response_text,
-                now_utc,
-                meta_str,
-            ),
-        )
-        self._conn.commit()
+            self._conn.commit()
 
     def has(
         self,
@@ -147,16 +159,19 @@ class DiskCache:
         )
 
     def count(self) -> int:
-        cur = self._conn.execute("SELECT COUNT(*) FROM llm_cache")
-        row = cur.fetchone()
+        with self._lock:
+            cur = self._conn.execute("SELECT COUNT(*) FROM llm_cache")
+            row = cur.fetchone()
         return int(row[0]) if row is not None else 0
 
     def clear(self) -> None:
-        self._conn.execute("DELETE FROM llm_cache")
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute("DELETE FROM llm_cache")
+            self._conn.commit()
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     def __enter__(self) -> DiskCache:
         return self

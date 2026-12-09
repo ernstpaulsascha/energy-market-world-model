@@ -10,9 +10,10 @@ deterministically via each actor's real spare capacity (mb/d) into Layer 1.
 from __future__ import annotations
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Literal
 
 import yaml
 
@@ -166,10 +167,16 @@ class ChampionAgentPopulation:
         dossiers: dict[str, ChampionDossier],
         *,
         use_dossiers: bool = True,
+        max_workers: int | None = None,
+        prompt_style: Literal["v1", "v2"] | None = None,
     ) -> None:
         self.llm_client = llm_client
         self.dossiers = dossiers
         self.use_dossiers = use_dossiers
+        self.max_workers = max(1, int(llm_client.config.max_workers if max_workers is None else max_workers))
+        self.prompt_style: Literal["v1", "v2"] = (
+            llm_client.config.prompt_style if prompt_style is None else prompt_style
+        )
         self.memory: dict[str, list[ChampionAction]] = defaultdict(list)
         self.last_round_signals: list[ChampionAction] = []
 
@@ -226,6 +233,11 @@ class ChampionAgentPopulation:
                 f"(Crack Index Spread: {state.crack_spread * scale:.1f})"
             )
 
+        reflection_rule = (
+            "4. Keep `reflection` to ONE crisp sentence (<=20 words).\n\n"
+            if self.prompt_style == "v2"
+            else "4. Keep `reflection` to 1-2 crisp sentences.\n\n"
+        )
         system_prompt = (
             "You are simulating a strategic national energy actor (National Champion) in an energy market world model.\n"
             "Rules:\n"
@@ -234,7 +246,7 @@ class ChampionAgentPopulation:
             "`actual_supply_delta_pct_spare` in [-1.0, +1.0] (true physical adjustment as fraction of spare capacity / 'Do'; "
             "0.0 = unchanged, +0.25 = deploy 25% of spare capacity, -0.25 = cut by 25% of spare capacity).\n"
             "3. Distinguish temporary shocks (short duration, wait-and-see) from permanent structural embargoes.\n"
-            "4. Keep `reflection` to 1-2 crisp sentences.\n\n"
+            f"{reflection_rule}"
             f"{dossier_block}"
         )
 
@@ -268,25 +280,44 @@ class ChampionAgentPopulation:
         """Run all affected champions and return (actions, net_champion_supply_delta_mbd)."""
         target_actors = list(actors) if actors is not None else list(event.affected_actors)
         ref_wti = initial_wti if (initial_wti is not None and initial_wti > 0) else state.wti_price
-        actions: list[ChampionAction] = []
-        total_supply_delta_mbd = 0.0
 
-        for actor_id in target_actors:
-            sys_prompt, usr_prompt = self._build_prompts(
+        # Pre-build all prompts on the main thread in exact target_actors order (read-only over state/memory)
+        prompt_jobs: list[tuple[str, str, str]] = [
+            (
                 actor_id,
-                event,
-                state,
-                week_idx=week_idx,
-                mode=mode,
-                initial_wti=ref_wti,
+                *self._build_prompts(
+                    actor_id,
+                    event,
+                    state,
+                    week_idx=week_idx,
+                    mode=mode,
+                    initial_wti=ref_wti,
+                ),
             )
-            action = self.llm_client.complete_structured(
+            for actor_id in target_actors
+        ]
+
+        def _query_one(job: tuple[str, str, str]) -> ChampionAction:
+            actor_id, sys_prompt, usr_prompt = job
+            return self.llm_client.complete_structured(
                 sys_prompt,
                 usr_prompt,
                 ChampionAction,
                 seed=seed,
                 mock_context={"actor": actor_id},
             )
+
+        effective_workers = min(self.max_workers, len(prompt_jobs))
+        if effective_workers > 1:
+            with ThreadPoolExecutor(max_workers=effective_workers) as pool:
+                raw_actions = list(pool.map(_query_one, prompt_jobs))
+        else:
+            raw_actions = [_query_one(job) for job in prompt_jobs]
+
+        # Re-apply results strictly in deterministic target_actors order
+        actions: list[ChampionAction] = []
+        total_supply_delta_mbd = 0.0
+        for actor_id, action in zip(target_actors, raw_actions):
             if action.actor != actor_id:
                 action = action.model_copy(update={"actor": actor_id})
 
