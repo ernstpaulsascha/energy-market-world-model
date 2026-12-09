@@ -1,24 +1,22 @@
 {
-  "updated_at_utc": "2026-12-08T06:11:40.459937+00:00",
+  "updated_at_utc": "2026-12-08T18:19:32.451954+00:00",
   "models": [
-    "mock",
-    "mock-alt"
+    "qwen2.5-7b",
+    "llama3.1-8b"
   ],
   "seeds": [
-    0,
-    1,
-    2
+    42
   ],
   "horizon_weeks": 8,
   "ucb_seeds": [
-    0,
-    1
+    42
   ],
-  "ucb_horizon": 4,
+  "ucb_horizon": 2,
   "ucb_budget": 16,
   "ucb_beta": 1.5,
   "skip_ablations": false,
   "skip_ucb": false,
+  "ucb_json": null,
   "event_ids": [
     "2022_03_us_spr_release",
     "2022_10_opec_2mbd_cut",
@@ -30,5 +28,5 @@
     "2026_03_opec_resume_unwind",
     "2026_09_us_sanctioning_ru_iran_act"
   ],
-  "tag": "mock"
+  "tag": "v1"
 }
