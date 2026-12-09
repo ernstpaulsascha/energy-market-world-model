@@ -45,6 +45,9 @@ ANONYMIZED_ACTOR_LABELS: dict[str, str] = {
 }
 
 
+_DOSSIER_DIR_CACHE: dict[tuple[Path, tuple[tuple[str, int], ...]], dict[str, ChampionDossier]] = {}
+
+
 def load_champion_dossiers(
     dossiers_dir: Path | str = DEFAULT_DOSSIERS_DIR,
     *,
@@ -55,16 +58,22 @@ def load_champion_dossiers(
     if not directory.exists():
         raise FileNotFoundError(f"Dossiers directory not found: {directory}")
 
-    dossiers: dict[str, ChampionDossier] = {}
-    for path in sorted(directory.glob("*.yaml")):
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if not raw:
-            continue
-        dossier = ChampionDossier.model_validate(raw)
-        if cutoff_date is not None:
-            dossier = dossier.filter_as_of(cutoff_date)
-        dossiers[dossier.actor_id] = dossier
-    return dossiers
+    yaml_paths = sorted(directory.glob("*.yaml"))
+    cache_key = (directory.resolve(), tuple((p.name, p.stat().st_mtime_ns) for p in yaml_paths))
+    base_dossiers = _DOSSIER_DIR_CACHE.get(cache_key)
+    if base_dossiers is None:
+        base_dossiers = {}
+        for path in yaml_paths:
+            raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if not raw:
+                continue
+            dossier = ChampionDossier.model_validate(raw)
+            base_dossiers[dossier.actor_id] = dossier
+        _DOSSIER_DIR_CACHE[cache_key] = base_dossiers
+
+    if cutoff_date is None:
+        return dict(base_dossiers)
+    return {actor_id: d.filter_as_of(cutoff_date) for actor_id, d in base_dossiers.items()}
 
 
 def should_trigger_champions(

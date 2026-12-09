@@ -58,7 +58,7 @@ def _is_chronos_available() -> bool:
 
 
 def _load_chronos_pipeline(model_id: str, device: str = "auto") -> Any:
-    """Lazy-load and cache a Chronos pipeline (CUDA/MPS/CPU)."""
+    """Lazy-load and cache a Chronos pipeline (CUDA/MPS/CPU) with safe Blackwell/VRAM CPU fallback."""
     import torch
     from chronos import BaseChronosPipeline
 
@@ -72,15 +72,39 @@ def _load_chronos_pipeline(model_id: str, device: str = "auto") -> Any:
     else:
         resolved_device = device
 
+    def _from_pretrained(target_device: str) -> Any:
+        dtype = torch.bfloat16 if target_device == "cuda" else torch.float32
+        try:
+            return BaseChronosPipeline.from_pretrained(
+                model_id,
+                device_map=target_device,
+                dtype=dtype,
+            )
+        except TypeError:
+            return BaseChronosPipeline.from_pretrained(
+                model_id,
+                device_map=target_device,
+                torch_dtype=dtype,
+            )
+
     key = (model_id, resolved_device)
     if key not in _PIPELINE_CACHE:
         logger.info("Loading pretrained Chronos pipeline '%s' on %s...", model_id, resolved_device)
-        dtype = torch.bfloat16 if resolved_device == "cuda" else torch.float32
-        _PIPELINE_CACHE[key] = BaseChronosPipeline.from_pretrained(
-            model_id,
-            device_map=resolved_device,
-            dtype=dtype,
-        )
+        try:
+            _PIPELINE_CACHE[key] = _from_pretrained(resolved_device)
+        except RuntimeError as exc:
+            if device == "auto" and resolved_device != "cpu":
+                logger.warning(
+                    "Chronos load failed on %s (%s); falling back cleanly to CPU.",
+                    resolved_device,
+                    exc,
+                )
+                cpu_key = (model_id, "cpu")
+                if cpu_key not in _PIPELINE_CACHE:
+                    _PIPELINE_CACHE[cpu_key] = _from_pretrained("cpu")
+                _PIPELINE_CACHE[key] = _PIPELINE_CACHE[cpu_key]
+            else:
+                raise
     return _PIPELINE_CACHE[key]
 
 
@@ -94,13 +118,28 @@ def _forecast_univariate_chronos(
     """Generate zero-shot median forecast for one univariate series using pretrained Chronos."""
     import torch
 
-    pipeline = _load_chronos_pipeline(model_id, device=device)
     context = torch.tensor(np.asarray(history, dtype=np.float32))
-    quantiles, _mean = pipeline.predict_quantiles(
-        context=context,
-        prediction_length=horizon_weeks,
-        quantile_levels=[0.5],
-    )
+    try:
+        pipeline = _load_chronos_pipeline(model_id, device=device)
+        quantiles, _mean = pipeline.predict_quantiles(
+            context=context,
+            prediction_length=horizon_weeks,
+            quantile_levels=[0.5],
+        )
+    except RuntimeError as exc:
+        if device == "auto":
+            logger.warning(
+                "Chronos inference failed on accelerated device (%s); retrying on CPU.",
+                exc,
+            )
+            pipeline = _load_chronos_pipeline(model_id, device="cpu")
+            quantiles, _mean = pipeline.predict_quantiles(
+                context=context,
+                prediction_length=horizon_weeks,
+                quantile_levels=[0.5],
+            )
+        else:
+            raise
     # quantiles shape: (1, prediction_length, 1) or (prediction_length, 1)
     med = np.asarray(quantiles.detach().cpu().float().numpy()).reshape(-1)[:horizon_weeks]
     return [float(v) for v in med]

@@ -169,8 +169,18 @@ class DiskCache:
             self._conn.execute("DELETE FROM llm_cache")
             self._conn.commit()
 
+    def checkpoint(self) -> None:
+        """Flush WAL journal into the main SQLite file so the DB is self-contained for handoff."""
+        with self._lock:
+            self._conn.commit()
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+
     def close(self) -> None:
         with self._lock:
+            try:
+                self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            except sqlite3.Error:
+                pass
             self._conn.close()
 
     def __enter__(self) -> DiskCache:

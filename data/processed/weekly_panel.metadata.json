@@ -1,5 +1,5 @@
 {
-  "built_at_utc": "2026-12-09T02:40:21.788327+00:00",
+  "built_at_utc": "2026-12-09T08:18:56.283380+00:00",
   "rows": 860,
   "min_week_date": "2010-06-11",
   "max_week_date": "2026-11-27",
@@ -38,6 +38,9 @@
     "cot_producer_net",
     "cot_swap_dealer_net",
     "cot_managed_money_net",
+    "eia_fut_release_date",
+    "wti_fut_c1",
+    "wti_fut_c4",
     "wti_term_structure_1_4m",
     "delta_cot_producer_net",
     "delta_cot_swap_dealer_net",

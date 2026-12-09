@@ -39,6 +39,9 @@ def iso_week_key(d: date) -> int:
     return min(52, max(1, int(d.isocalendar().week)))
 
 
+_SEASONAL_NORMS_CACHE: dict[tuple[Path, int], SeasonalNorms] = {}
+
+
 class SeasonalNorms(BaseModel):
     """52-week smoothed seasonal reference profiles fitted strictly on 2010-2021."""
 
@@ -70,9 +73,16 @@ class SeasonalNorms(BaseModel):
 
     @classmethod
     def from_yaml(cls, path: Path | str = DEFAULT_SEASONAL_NORMS_YAML) -> SeasonalNorms:
-        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        p = Path(path)
+        cache_key = (p.resolve(), p.stat().st_mtime_ns)
+        cached = _SEASONAL_NORMS_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
         norms_dict = raw.get("norms", raw)
-        return cls.model_validate(norms_dict)
+        norms = cls.model_validate(norms_dict)
+        _SEASONAL_NORMS_CACHE[cache_key] = norms
+        return norms
 
     def to_yaml(self, path: Path | str, metadata: dict | None = None) -> None:
         payload: dict = {}

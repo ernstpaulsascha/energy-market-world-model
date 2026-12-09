@@ -135,6 +135,9 @@ def infer_initial_trader_positions(
     return positions
 
 
+_PERSONAS_CACHE: dict[tuple[Path, int], list[TraderPersonaConfig]] = {}
+
+
 def load_trader_personas(
     config_path: Path | str = DEFAULT_TRADERS_YAML,
 ) -> list[TraderPersonaConfig]:
@@ -142,9 +145,14 @@ def load_trader_personas(
     path = Path(config_path)
     if not path.exists():
         raise FileNotFoundError(f"Trader config file not found: {path}")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    entries = raw.get("personas", raw)
-    return [TraderPersonaConfig.model_validate(item) for item in entries]
+    cache_key = (path.resolve(), path.stat().st_mtime_ns)
+    cached = _PERSONAS_CACHE.get(cache_key)
+    if cached is None:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        entries = raw.get("personas", raw)
+        cached = [TraderPersonaConfig.model_validate(item) for item in entries]
+        _PERSONAS_CACHE[cache_key] = cached
+    return list(cached)
 
 
 def aggregate_desired_flows_by_group(

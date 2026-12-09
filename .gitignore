@@ -15,9 +15,14 @@ wheels/
 # Environment secrets (e.g., EIA / OpenAI API keys)
 .env
 
+# OS junk
+.DS_Store
+
 # Raw downloaded data (large, reproducible via scripts/)
 data/raw/*
 !data/raw/.gitkeep
 
-# Local SQLite LLM response cache
-data/cache/
+# Local SQLite LLM response cache (large; commit chronos_cache.json only by default)
+data/cache/*
+!data/cache/.gitkeep
+!data/cache/chronos_cache.json

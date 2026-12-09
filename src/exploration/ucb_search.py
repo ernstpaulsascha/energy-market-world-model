@@ -315,6 +315,7 @@ def _evaluate_scenario_single_model(
     engine_params: EngineParams,
     personas: list,
     expand_v2_champions: bool = False,
+    traders_yaml: Path | str | None = None,
 ) -> list[tuple[float, float, float, float]]:
     """Run all seeds for a single (scenario, model) pair; returns list of (tail, wti%, crk$, var)."""
     event, init_state, init_pos = scenario.to_event_and_state()
@@ -328,6 +329,7 @@ def _evaluate_scenario_single_model(
             horizon_weeks=horizon_weeks,
             seed=int(seed),
             engine_params=engine_params,
+            traders_yaml=traders_yaml,
             initial_trader_positions=init_pos,
             expand_v2_champions=expand_v2_champions,
         )
@@ -632,9 +634,16 @@ def run_ucb_benchmark(
     params = engine_params or (
         EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
     )
-    personas = load_trader_personas(
-        DEFAULT_TRADERS_V2_YAML if (params.use_seasonality and DEFAULT_TRADERS_V2_YAML.exists()) else None
-    ) if (params.use_seasonality and DEFAULT_TRADERS_V2_YAML.exists()) else load_trader_personas()
+    resolved_traders_yaml = (
+        DEFAULT_TRADERS_V2_YAML
+        if (params.use_seasonality and DEFAULT_TRADERS_V2_YAML.exists())
+        else None
+    )
+    personas = (
+        load_trader_personas(resolved_traders_yaml)
+        if resolved_traders_yaml is not None
+        else load_trader_personas()
+    )
     runs_by_scenario: dict[str, dict[str, list[tuple[float, float, float, float]]]] = {
         s.scenario_id: {} for s in grid
     }
@@ -656,6 +665,7 @@ def run_ucb_benchmark(
                     engine_params=params,
                     personas=personas,
                     expand_v2_champions=expand_v2_champions,
+                    traders_yaml=resolved_traders_yaml,
                 )
                 logger.info(
                     "[UCB %s | %2d/%d] %-38s | calls=%d hits=%d",
