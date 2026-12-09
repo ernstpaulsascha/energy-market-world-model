@@ -194,9 +194,24 @@ def build_weekly_panel(
     prices["ulsd_price"] = prices["ulsd_price_gal"] * GALLONS_PER_BARREL
     prices["crack_spread"] = prices["ulsd_price"] - prices["wti_price"]
     prices["wti_log_return"] = np.log(prices["wti_price"] / prices["wti_price"].shift(1))
+    prices["wti_4w_return"] = (prices["wti_price"] / prices["wti_price"].shift(4)) - 1.0
+    prices["wti_12w_return"] = (prices["wti_price"] / prices["wti_price"].shift(12)) - 1.0
     prices["crack_change"] = prices["crack_spread"] - prices["crack_spread"].shift(1)
+    prices["crack_4w_change"] = prices["crack_spread"] - prices["crack_spread"].shift(4)
     prices["realized_vol"] = compute_causal_ewma_vol(prices["wti_price"])
     prices["eia_price_release_date"] = prices["eia_price_date"]
+
+    # Optional NYMEX WTI futures term structure (strictly causal: release_date = period)
+    fut_c1_path = eia_dir / "wti_fut_c1.csv"
+    fut_c4_path = eia_dir / "wti_fut_c4.csv"
+    if fut_c1_path.exists() and fut_c4_path.exists():
+        c1 = load_eia_series(eia_dir, "wti_fut_c1")
+        c4 = load_eia_series(eia_dir, "wti_fut_c4")
+        fut = pd.merge(c1, c4, on="period", how="inner").sort_values("period")
+        fut = fut.rename(columns={"period": "eia_fut_release_date"})
+        fut["wti_term_structure_1_4m"] = (fut["wti_fut_c1"] - fut["wti_fut_c4"]) / fut["wti_fut_c1"].replace(0.0, np.nan)
+    else:
+        fut = None
 
     # 2. Weekly Petroleum Status Report (published following Wednesday -> release_date = period + 5d)
     stocks = load_eia_series(eia_dir, "distillate_stocks")
@@ -267,6 +282,17 @@ def build_weekly_panel(
         direction="backward",
         tolerance=pd.Timedelta(days=14),
     )
+    if fut is not None:
+        panel = pd.merge_asof(
+            panel,
+            fut.sort_values("eia_fut_release_date"),
+            left_on="week_date",
+            right_on="eia_fut_release_date",
+            direction="backward",
+            tolerance=pd.Timedelta(days=14),
+        )
+    else:
+        panel["wti_term_structure_1_4m"] = np.nan
 
     # 6. Weekly COT flow deltas (strictly backward differences)
     for col in (
@@ -352,6 +378,10 @@ def verify_panel_integrity(panel: pd.DataFrame) -> None:
         raise AssertionError("Lookahead violation: cftc_release_date > week_date.")
     if not (panel["cftc_report_date"] < panel["week_date"]).all():
         raise AssertionError("Lookahead violation: CFTC Tuesday report_date is not strictly before week_date.")
+    if "eia_fut_release_date" in panel.columns:
+        valid_fut = panel["eia_fut_release_date"].notna()
+        if valid_fut.any() and not (panel.loc[valid_fut, "eia_fut_release_date"] <= panel.loc[valid_fut, "week_date"]).all():
+            raise AssertionError("Lookahead violation: eia_fut_release_date > week_date.")
 
     # 3. Validate every row against the frozen MarketState Pydantic contract
     for _, row in panel.iterrows():

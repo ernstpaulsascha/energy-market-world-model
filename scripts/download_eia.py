@@ -111,6 +111,28 @@ EIA_SERIES: tuple[EIASeriesSpec, ...] = (
     ),
 )
 
+# Optional NYMEX WTI futures curve series (Day 9: term-structure backwardation/contango context)
+EIA_OPTIONAL_FUTURES_SERIES: tuple[EIASeriesSpec, ...] = (
+    EIASeriesSpec(
+        name="wti_fut_c1",
+        series_code="RCLC1",
+        legacy_id="PET.RCLC1.W",
+        v2_route="petroleum/pri/fut",
+        units="$/bbl",
+        description="Cushing, OK Crude Oil Future Contract 1 (Weekly)",
+        is_spot_price=True,
+    ),
+    EIASeriesSpec(
+        name="wti_fut_c4",
+        series_code="RCLC4",
+        legacy_id="PET.RCLC4.W",
+        v2_route="petroleum/pri/fut",
+        units="$/bbl",
+        description="Cushing, OK Crude Oil Future Contract 4 (Weekly)",
+        is_spot_price=True,
+    ),
+)
+
 
 def _load_dotenv_key(env_path: Path, key_name: str = "EIA_API_KEY") -> str | None:
     """Minimal .env reader so we don't require python-dotenv."""
@@ -320,6 +342,11 @@ def main() -> None:
     parser.add_argument("--end", default=None, help="Optional end date YYYY-MM-DD.")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for raw EIA files.")
     parser.add_argument("--force", action="store_true", help="Re-download even if CSV already exists.")
+    parser.add_argument(
+        "--include-futures",
+        action="store_true",
+        help="Also download optional NYMEX WTI futures contracts 1 & 4 (RCLC1, RCLC4) for term structure.",
+    )
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -345,7 +372,8 @@ def main() -> None:
         "series": {},
     }
 
-    for spec in EIA_SERIES:
+    series_to_download = list(EIA_SERIES) + (list(EIA_OPTIONAL_FUTURES_SERIES) if args.include_futures else [])
+    for spec in series_to_download:
         csv_path = args.out_dir / f"{spec.name}.csv"
         if csv_path.exists() and not args.force:
             existing = pd.read_csv(csv_path)

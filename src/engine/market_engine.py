@@ -14,22 +14,74 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Mapping
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.schemas import COTGroup, COTNetPositions, MarketState, TraderAction, TraderPersonaConfig
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ENGINE_YAML = PROJECT_ROOT / "configs" / "engine.yaml"
+DEFAULT_ENGINE_V2_YAML = PROJECT_ROOT / "configs" / "engine_v2.yaml"
+DEFAULT_SEASONAL_NORMS_YAML = PROJECT_ROOT / "configs" / "seasonal_norms.yaml"
 
 VAR_Z_99 = 2.3263478740408408
 WEEKS_PER_YEAR = 52.0
 DAYS_PER_WEEK = 7.0
 KBBL_PER_MB = 1000.0
+
+
+def iso_week_key(d: date) -> int:
+    """Map any calendar date to an ISO week index in 1..52 (merging rare week 53 into 52)."""
+    return min(52, max(1, int(d.isocalendar().week)))
+
+
+class SeasonalNorms(BaseModel):
+    """52-week smoothed seasonal reference profiles fitted strictly on 2010-2021."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    distillate_stocks_kbbl: dict[int, float]
+    refinery_util_pct: dict[int, float]
+    distillate_supplied_kbd: dict[int, float]
+    distillate_exports_kbd: dict[int, float]
+    crack_spread_usd: dict[int, float]
+
+    @field_validator(
+        "distillate_stocks_kbbl",
+        "refinery_util_pct",
+        "distillate_supplied_kbd",
+        "distillate_exports_kbd",
+        "crack_spread_usd",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_week_keys(cls, v: object) -> dict[int, float]:
+        if not isinstance(v, Mapping):
+            raise TypeError("Seasonal profile must be a mapping from ISO week (1..52) to float.")
+        out = {int(k): float(val) for k, val in v.items()}
+        missing = [w for w in range(1, 53) if w not in out]
+        if missing:
+            raise ValueError(f"Seasonal profile missing ISO weeks: {missing[:5]}")
+        return out
+
+    @classmethod
+    def from_yaml(cls, path: Path | str = DEFAULT_SEASONAL_NORMS_YAML) -> SeasonalNorms:
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        norms_dict = raw.get("norms", raw)
+        return cls.model_validate(norms_dict)
+
+    def to_yaml(self, path: Path | str, metadata: dict | None = None) -> None:
+        payload: dict = {}
+        if metadata:
+            payload["metadata"] = metadata
+        payload["norms"] = self.model_dump()
+        out_path = Path(path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
 
 class EngineParams(BaseModel):
@@ -86,6 +138,19 @@ class EngineParams(BaseModel):
     max_weekly_wti_log_return: float = Field(default=0.30, gt=0.0)
     min_crack_spread_usd: float = Field(default=2.0, ge=0.0)
     max_crack_spread_usd: float = Field(default=150.0, gt=0.0)
+
+    # --- Layer 1 v2 extensions (default False/0.0 to preserve frozen v1 configs/engine.yaml) ---
+    use_seasonality: bool = Field(default=False)
+    use_log_crack_ecm: bool = Field(default=False)
+    export_crack_elasticity: float = Field(default=0.0, ge=0.0, le=1.0)
+    refinery_log_crack_elasticity: float = Field(default=0.0, ge=0.0, le=5.0)
+    crack_eq_intercept: float = Field(default=0.0)
+    crack_eq_inv_z: float = Field(default=0.0)
+    crack_eq_log_wti: float = Field(default=0.0)
+    beta_seas_crack: float = Field(default=1.0, ge=0.0, le=2.0)
+    beta_wti_ret_crack: float = Field(default=0.0)
+    beta_shock_crack_log: float = Field(default=0.06, ge=0.0)
+    max_weekly_crack_log_return: float = Field(default=0.40, gt=0.0)
 
     @classmethod
     def from_yaml(cls, path: Path | str = DEFAULT_ENGINE_YAML) -> EngineParams:
@@ -144,9 +209,16 @@ class ExplicitMarketEngine:
         enforce_constraints: bool = True,
         trader_personas: list[TraderPersonaConfig] | None = None,
         initial_positions: Mapping[str, float] | None = None,
+        seasonal_norms: SeasonalNorms | None = None,
     ) -> None:
         self.params = params or EngineParams()
         self.enforce_constraints = enforce_constraints
+        if seasonal_norms is not None:
+            self.seasonal_norms: SeasonalNorms | None = seasonal_norms
+        elif self.params.use_seasonality and DEFAULT_SEASONAL_NORMS_YAML.exists():
+            self.seasonal_norms = SeasonalNorms.from_yaml(DEFAULT_SEASONAL_NORMS_YAML)
+        else:
+            self.seasonal_norms = None
         self.trader_book: dict[str, TraderBookEntry] = {}
         if trader_personas:
             self.reset_trader_book(trader_personas, initial_positions=initial_positions)
@@ -169,13 +241,21 @@ class ExplicitMarketEngine:
             for p in trader_personas
         }
 
-    def stocks_from_z(self, distillate_inv_z: float) -> float:
+    def stocks_from_z(self, distillate_inv_z: float, week_date: date | None = None) -> float:
         p = self.params
-        return p.seasonal_norm_stocks_kbbl + distillate_inv_z * p.seasonal_std_stocks_kbbl
+        if self.seasonal_norms is not None and p.use_seasonality and week_date is not None:
+            norm = self.seasonal_norms.distillate_stocks_kbbl[iso_week_key(week_date)]
+        else:
+            norm = p.seasonal_norm_stocks_kbbl
+        return norm + distillate_inv_z * p.seasonal_std_stocks_kbbl
 
-    def z_from_stocks(self, stocks_kbbl: float) -> float:
+    def z_from_stocks(self, stocks_kbbl: float, week_date: date | None = None) -> float:
         p = self.params
-        return (stocks_kbbl - p.seasonal_norm_stocks_kbbl) / p.seasonal_std_stocks_kbbl
+        if self.seasonal_norms is not None and p.use_seasonality and week_date is not None:
+            norm = self.seasonal_norms.distillate_stocks_kbbl[iso_week_key(week_date)]
+        else:
+            norm = p.seasonal_norm_stocks_kbbl
+        return (stocks_kbbl - norm) / p.seasonal_std_stocks_kbbl
 
     def tightness_multiplier(self, distillate_inv_z: float) -> float:
         """Nonlinear storage-tightness amplification factor m(z_t) > 0."""
@@ -280,28 +360,77 @@ class ExplicitMarketEngine:
         # ------------------------------------------------------------------
         # 1. Exact Physical Inventory Balance & Refinery Utilization
         # ------------------------------------------------------------------
-        prev_stocks = float(stocks_kbbl) if stocks_kbbl is not None else self.stocks_from_z(state.distillate_inv_z)
-
-        # Refinery utilization responds smoothly to crack-spread incentives with seasonal mean reversion
-        raw_util_delta = (
-            p.refinery_crack_elasticity * (state.crack_spread - p.reference_crack_spread)
-            + p.refinery_util_mean_reversion * (p.base_refinery_util_pct - state.refinery_util)
+        next_week_date = state.week_date + timedelta(days=7)
+        use_seas = bool(p.use_seasonality and self.seasonal_norms is not None)
+        prev_stocks = (
+            float(stocks_kbbl)
+            if stocks_kbbl is not None
+            else self.stocks_from_z(state.distillate_inv_z, week_date=state.week_date)
         )
-        if self.enforce_constraints:
-            util_delta = max(-p.max_weekly_util_step_pct, min(p.max_weekly_util_step_pct, raw_util_delta))
-            next_util = max(p.min_refinery_util_pct, min(p.max_refinery_util_pct, state.refinery_util + util_delta))
+
+        if use_seas:
+            assert self.seasonal_norms is not None
+            wk_curr = iso_week_key(state.week_date)
+            wk_next = iso_week_key(next_week_date)
+            s_stocks_curr = self.seasonal_norms.distillate_stocks_kbbl[wk_curr]
+            s_stocks_next = self.seasonal_norms.distillate_stocks_kbbl[wk_next]
+            s_util_curr = self.seasonal_norms.refinery_util_pct[wk_curr]
+            s_util_next = self.seasonal_norms.refinery_util_pct[wk_next]
+            s_dem_curr = self.seasonal_norms.distillate_supplied_kbd[wk_curr]
+            s_exp_curr = self.seasonal_norms.distillate_exports_kbd[wk_curr]
+            s_crk_curr = self.seasonal_norms.crack_spread_usd[wk_curr]
+            s_crk_next = self.seasonal_norms.crack_spread_usd[wk_next]
+
+            # Refinery utilization follows seasonal turnaround schedule + anomaly reversion + log-crack incentive
+            u_anom = state.refinery_util - s_util_curr
+            next_u_anom = (1.0 - p.refinery_util_mean_reversion) * u_anom + (
+                p.refinery_log_crack_elasticity * math.log(max(state.crack_spread / max(s_crk_curr, 1.0), 0.2))
+            )
+            raw_util_delta = (s_util_next + next_u_anom) - state.refinery_util
+            if self.enforce_constraints:
+                util_delta = max(-p.max_weekly_util_step_pct, min(p.max_weekly_util_step_pct, raw_util_delta))
+                next_util = max(p.min_refinery_util_pct, min(p.max_refinery_util_pct, state.refinery_util + util_delta))
+            else:
+                next_util = max(0.0, min(100.0, state.refinery_util + raw_util_delta))
+
+            # Equilibrium seasonal production absorbs normal weekly seasonal stock build/draw (zero phantom drift)
+            eq_seasonal_build_kbd = (s_stocks_next - s_stocks_curr) / DAYS_PER_WEEK
+            base_prod_kbd = max(0.0, s_dem_curr + s_exp_curr + eq_seasonal_build_kbd)
+            prod_kbd = max(0.0, base_prod_kbd * (next_util / max(s_util_next, 1e-6)))
+
+            # Price-responsive demand & crack-elastic US distillate exports
+            ref_ulsd = p.reference_wti_price + s_crk_curr
+            price_ratio = max(state.ulsd_price / max(ref_ulsd, 1.0), 0.2)
+            demand_kbd = s_dem_curr * (price_ratio ** p.demand_price_elasticity)
+            crack_ratio = max(state.crack_spread / max(s_crk_curr, 1.0), 0.2)
+            exports_kbd = s_exp_curr * (crack_ratio ** p.export_crack_elasticity)
         else:
-            next_util = max(0.0, min(100.0, state.refinery_util + raw_util_delta))
+            s_stocks_curr = p.seasonal_norm_stocks_kbbl
+            s_stocks_next = p.seasonal_norm_stocks_kbbl
+            s_crk_curr = p.reference_crack_spread
+            s_crk_next = p.reference_crack_spread
 
-        # Exact weekly physical flows (in thousand barrels, kbbl = kb/d * 7)
-        base_prod_kbd = p.base_distillate_demand_kbd + p.base_distillate_exports_kbd
-        prod_kbd = base_prod_kbd * (next_util / p.base_refinery_util_pct)
+            # v1 path: Refinery utilization responds smoothly to crack-spread incentives with annual mean reversion
+            raw_util_delta = (
+                p.refinery_crack_elasticity * (state.crack_spread - p.reference_crack_spread)
+                + p.refinery_util_mean_reversion * (p.base_refinery_util_pct - state.refinery_util)
+            )
+            if self.enforce_constraints:
+                util_delta = max(-p.max_weekly_util_step_pct, min(p.max_weekly_util_step_pct, raw_util_delta))
+                next_util = max(p.min_refinery_util_pct, min(p.max_refinery_util_pct, state.refinery_util + util_delta))
+            else:
+                next_util = max(0.0, min(100.0, state.refinery_util + raw_util_delta))
 
-        # Price-responsive weekly US distillate demand
-        ref_ulsd = p.reference_wti_price + p.reference_crack_spread
-        price_ratio = max(state.ulsd_price / ref_ulsd, 0.2)
-        demand_kbd = p.base_distillate_demand_kbd * (price_ratio ** p.demand_price_elasticity)
-        exports_kbd = p.base_distillate_exports_kbd
+            # Exact weekly physical flows (in thousand barrels, kbbl = kb/d * 7)
+            base_prod_kbd = p.base_distillate_demand_kbd + p.base_distillate_exports_kbd
+            prod_kbd = base_prod_kbd * (next_util / p.base_refinery_util_pct)
+
+            # Price-responsive weekly US distillate demand & optional crack-elastic exports
+            ref_ulsd = p.reference_wti_price + p.reference_crack_spread
+            price_ratio = max(state.ulsd_price / ref_ulsd, 0.2)
+            demand_kbd = p.base_distillate_demand_kbd * (price_ratio ** p.demand_price_elasticity)
+            crack_ratio = max(state.crack_spread / max(p.reference_crack_spread, 1.0), 0.2)
+            exports_kbd = p.base_distillate_exports_kbd * (crack_ratio ** p.export_crack_elasticity)
 
         prod_kbbl = prod_kbd * DAYS_PER_WEEK
         demand_kbbl = demand_kbd * DAYS_PER_WEEK
@@ -326,8 +455,12 @@ class ExplicitMarketEngine:
             prev_stocks + prod_kbbl + supply_shock_kbbl - demand_kbbl - exports_kbbl
         )
 
-        next_inv_z = self.z_from_stocks(next_stocks)
-        delta_inv_z = next_inv_z - state.distillate_inv_z
+        if use_seas:
+            delta_inv_z = ((next_stocks - prev_stocks) - (s_stocks_next - s_stocks_curr)) / p.seasonal_std_stocks_kbbl
+            next_inv_z = state.distillate_inv_z + delta_inv_z
+        else:
+            next_inv_z = self.z_from_stocks(next_stocks)
+            delta_inv_z = next_inv_z - state.distillate_inv_z
 
         # ------------------------------------------------------------------
         # 2. COT Trader Flows & VaR Volatility Stops
@@ -382,20 +515,53 @@ class ExplicitMarketEngine:
 
         next_wti = state.wti_price * math.exp(wti_ret)
 
-        raw_crack_change = (
-            p.crack_intercept
-            + p.beta_mr_crack * (p.reference_crack_spread - state.crack_spread)
-            + p.beta_inv_crack * delta_inv_z
-            + p.beta_shock_crack * tight_mult * shortage_mbd
-            + p.lambda_mm_crack * f_mm
-        )
-        if self.enforce_constraints:
-            next_crack = max(
-                p.min_crack_spread_usd,
-                min(p.max_crack_spread_usd, state.crack_spread + raw_crack_change),
+        if p.use_log_crack_ecm:
+            # Working-Curve log-crack equilibrium + seasonal cycle + short-run WTI passthrough
+            curr_crack_safe = max(state.crack_spread, 1.0)
+            eq_log_crack = (
+                math.log(max(s_crk_curr, 1.0))
+                + p.crack_eq_intercept
+                + p.crack_eq_inv_z * state.distillate_inv_z
+                + p.crack_eq_log_wti * math.log(max(state.wti_price, 1.0) / p.reference_wti_price)
             )
+            ecm_gap = eq_log_crack - math.log(curr_crack_safe)
+            seas_log_step = math.log(max(s_crk_next, 1.0) / max(s_crk_curr, 1.0))
+            raw_crack_log_ret = (
+                p.crack_intercept
+                + p.beta_mr_crack * ecm_gap
+                + p.beta_seas_crack * seas_log_step
+                + p.beta_inv_crack * delta_inv_z
+                + p.beta_wti_ret_crack * wti_ret
+                + p.lambda_mm_crack * f_mm
+                + p.beta_shock_crack_log * tight_mult * shortage_mbd
+            )
+            if self.enforce_constraints:
+                crack_log_ret = max(
+                    -p.max_weekly_crack_log_return,
+                    min(p.max_weekly_crack_log_return, raw_crack_log_ret),
+                )
+                next_crack = max(
+                    p.min_crack_spread_usd,
+                    min(p.max_crack_spread_usd, curr_crack_safe * math.exp(crack_log_ret)),
+                )
+            else:
+                crack_log_ret = max(-2.0, min(2.0, raw_crack_log_ret))
+                next_crack = curr_crack_safe * math.exp(crack_log_ret)
         else:
-            next_crack = state.crack_spread + raw_crack_change
+            raw_crack_change = (
+                p.crack_intercept
+                + p.beta_mr_crack * (p.reference_crack_spread - state.crack_spread)
+                + p.beta_inv_crack * delta_inv_z
+                + p.beta_shock_crack * tight_mult * shortage_mbd
+                + p.lambda_mm_crack * f_mm
+            )
+            if self.enforce_constraints:
+                next_crack = max(
+                    p.min_crack_spread_usd,
+                    min(p.max_crack_spread_usd, state.crack_spread + raw_crack_change),
+                )
+            else:
+                next_crack = state.crack_spread + raw_crack_change
 
         actual_crack_change = next_crack - state.crack_spread
         next_ulsd = max(1e-3, next_wti + next_crack)
@@ -408,7 +574,7 @@ class ExplicitMarketEngine:
         next_vol = math.sqrt(max(0.0, next_weekly_var * WEEKS_PER_YEAR))
 
         next_state = MarketState(
-            week_date=state.week_date + timedelta(days=7),
+            week_date=next_week_date,
             wti_price=round(next_wti, 4),
             ulsd_price=round(next_ulsd, 4),
             crack_spread=round(actual_crack, 4),

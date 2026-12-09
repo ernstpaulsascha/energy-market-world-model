@@ -131,9 +131,26 @@ def test_build_weekly_panel_zero_lookahead_and_parquet_roundtrip(tmp_path: Path)
     assert row["cftc_report_date"] == row["week_date"] - pd.Timedelta(days=3)
     assert row["cftc_release_date"] == row["week_date"]
 
-    # Verify ULSD conversion and crack spread identity
+    # Verify ULSD conversion, crack spread identity, and causal macro momentum features
     assert np.isclose(row["ulsd_price"], row["ulsd_price_gal"] * GALLONS_PER_BARREL)
     assert np.isclose(row["crack_spread"], row["ulsd_price"] - row["wti_price"])
+    assert "wti_4w_return" in panel.columns and panel["wti_4w_return"].notna().all()
+    assert "wti_12w_return" in panel.columns and panel["wti_12w_return"].notna().all()
+    assert "wti_term_structure_1_4m" in panel.columns
+    expected_4w = (panel.iloc[10]["wti_price"] / panel.iloc[6]["wti_price"]) - 1.0
+    assert np.isclose(panel.iloc[10]["wti_4w_return"], expected_4w, atol=1e-9)
+
+    # Verify optional NYMEX futures term-structure join is strictly causal when present
+    pd.DataFrame({"period": fridays.strftime("%Y-%m-%d"), "value": wti_vals + 1.0}).to_csv(
+        eia_dir / "wti_fut_c1.csv", index=False
+    )
+    pd.DataFrame({"period": fridays.strftime("%Y-%m-%d"), "value": wti_vals - 1.0}).to_csv(
+        eia_dir / "wti_fut_c4.csv", index=False
+    )
+    panel_fut = build_weekly_panel(eia_dir=eia_dir, cftc_csv=cftc_csv, start_date="2010-01-01")
+    verify_panel_integrity(panel_fut)
+    assert panel_fut["wti_term_structure_1_4m"].notna().all()
+    assert (panel_fut["wti_term_structure_1_4m"] > 0.0).all()  # c1 > c4 -> backwardation > 0
 
     # Verify Parquet roundtrip and MarketState schema conversion
     parquet_path = tmp_path / "weekly_panel.parquet"

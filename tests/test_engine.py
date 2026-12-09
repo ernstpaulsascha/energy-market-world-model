@@ -6,8 +6,20 @@ from pathlib import Path
 import math
 import pandas as pd
 
-from src.engine.calibrate import calibrate_engine_params, evaluate_standalone_oos
-from src.engine.market_engine import DEFAULT_ENGINE_YAML, EngineParams, ExplicitMarketEngine
+from src.engine.calibrate import (
+    calibrate_engine_params,
+    calibrate_engine_v2_params,
+    evaluate_standalone_oos,
+)
+from src.engine.market_engine import (
+    DEFAULT_ENGINE_V2_YAML,
+    DEFAULT_ENGINE_YAML,
+    DEFAULT_SEASONAL_NORMS_YAML,
+    EngineParams,
+    ExplicitMarketEngine,
+    SeasonalNorms,
+    iso_week_key,
+)
 from src.schemas import COTNetPositions, MarketState, TraderAction, TraderPersonaConfig
 
 
@@ -173,3 +185,106 @@ def test_calibration_on_real_panel_if_present() -> None:
     assert oos["oos_8w_all_finite"] is True
     assert oos["oos_1w_wti_ret_corr"] > 0.25  # Historical COT flows track OOS WTI returns well
     assert 20.0 < float(oos["oos_8w_min_wti_price"]) < float(oos["oos_8w_max_wti_price"]) < 250.0
+
+
+def test_v2_seasonal_exact_conservation_and_zero_phantom_drift_all_quarters() -> None:
+    """Layer 1 v2 must keep exact conservation (residual == 0.0) and |drift| <= 0.25σ across all 4 quarters."""
+    if not (DEFAULT_ENGINE_V2_YAML.exists() and DEFAULT_SEASONAL_NORMS_YAML.exists()):
+        return
+
+    params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+    norms = SeasonalNorms.from_yaml(DEFAULT_SEASONAL_NORMS_YAML)
+    engine = ExplicitMarketEngine(params=params, enforce_constraints=True, seasonal_norms=norms)
+
+    quarter_starts = (
+        date(2023, 1, 13),   # Q1 winter draw / spring turnaround entry
+        date(2023, 4, 14),   # Q2 spring turnaround exit
+        date(2023, 7, 14),   # Q3 high-utilization summer peak
+        date(2023, 10, 13),  # Q4 autumn harvest / heating build
+    )
+
+    for start_dt in quarter_starts:
+        wk0 = iso_week_key(start_dt)
+        state = MarketState(
+            week_date=start_dt,
+            wti_price=params.reference_wti_price,
+            ulsd_price=params.reference_wti_price + norms.crack_spread_usd[wk0],
+            crack_spread=norms.crack_spread_usd[wk0],
+            distillate_inv_z=0.0,
+            refinery_util=norms.refinery_util_pct[wk0],
+            realized_vol=0.25,
+            cot_net_by_group=COTNetPositions(producer=-100_000.0, swap_dealer=-150_000.0, managed_money=180_000.0),
+        )
+        stocks = engine.stocks_from_z(state.distillate_inv_z, week_date=start_dt)
+        max_abs_drift = 0.0
+        for _ in range(8):
+            state, diag = engine.step(state, net_supply_shock_mbd=0.0, stocks_kbbl=stocks)
+            stocks = diag.next_stocks_kbbl
+            assert not diag.inventory_clamped
+            assert math.isclose(diag.conservation_residual_kbbl, 0.0, abs_tol=1e-6)
+            expected_next = (
+                diag.prev_stocks_kbbl
+                + diag.production_kbbl
+                + diag.supply_shock_kbbl
+                - diag.demand_kbbl
+                - diag.exports_kbbl
+            )
+            assert math.isclose(diag.next_stocks_kbbl, expected_next, rel_tol=1e-9, abs_tol=1e-6)
+            max_abs_drift = max(max_abs_drift, abs(state.distillate_inv_z))
+
+        assert max_abs_drift <= 0.25, f"Phantom drift {max_abs_drift:.3f}σ exceeded ±0.25σ starting {start_dt}"
+
+
+def test_v2_crack_elastic_exports_and_shock_monotonicity() -> None:
+    """Higher diesel cracks must lift US distillate exports; supply cuts must monotonically raise WTI & cracks."""
+    if not (DEFAULT_ENGINE_V2_YAML.exists() and DEFAULT_SEASONAL_NORMS_YAML.exists()):
+        return
+
+    params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+    norms = SeasonalNorms.from_yaml(DEFAULT_SEASONAL_NORMS_YAML)
+    engine = ExplicitMarketEngine(params=params, enforce_constraints=True, seasonal_norms=norms)
+
+    assert params.use_seasonality is True
+    assert params.use_log_crack_ecm is True
+    assert params.export_crack_elasticity > 0.0
+
+    low_crk = _base_state(crack_spread=18.0)
+    high_crk = _base_state(crack_spread=55.0)
+    _, d_low = engine.step(low_crk, net_supply_shock_mbd=0.0)
+    _, d_high = engine.step(high_crk, net_supply_shock_mbd=0.0)
+    assert d_high.exports_kbbl > d_low.exports_kbbl
+
+    # Monotonicity across supply cuts and tightness amplification
+    base = _base_state(distillate_inv_z=0.0)
+    s_small, _ = engine.step(base, net_supply_shock_mbd=-0.5)
+    s_med, _ = engine.step(base, net_supply_shock_mbd=-1.5)
+    s_large, _ = engine.step(base, net_supply_shock_mbd=-3.0)
+    assert s_small.wti_price < s_med.wti_price < s_large.wti_price
+    assert s_small.crack_spread < s_med.crack_spread < s_large.crack_spread
+
+    _, d_tight = engine.step(_base_state(distillate_inv_z=-1.5), net_supply_shock_mbd=-1.5)
+    _, d_ample = engine.step(_base_state(distillate_inv_z=+1.5), net_supply_shock_mbd=-1.5)
+    assert d_tight.wti_log_return > d_ample.wti_log_return
+    assert d_tight.crack_change > d_ample.crack_change
+
+
+def test_v2_calibration_improves_standalone_oos_over_v1() -> None:
+    panel_path = Path(__file__).resolve().parents[1] / "data" / "processed" / "weekly_panel.parquet"
+    if not panel_path.exists():
+        return
+
+    panel = pd.read_parquet(panel_path)
+    pre_test = panel[panel["week_date"] <= "2024-12-31"].copy()
+
+    v1_params, _ = calibrate_engine_params(pre_test)
+    v1_oos = evaluate_standalone_oos(pre_test, v1_params)
+
+    v2_params, v2_norms, fit_info = calibrate_engine_v2_params(pre_test)
+    v2_oos = evaluate_standalone_oos(pre_test, v2_params, seasonal_norms=v2_norms)
+
+    assert str(fit_info["train_end"]) <= "2021-12-31"
+    assert float(v2_oos["oos_1w_wti_dir_acc"]) >= 0.72
+    assert float(v2_oos["oos_1w_crack_change_corr"]) > 0.15
+    assert float(v2_oos["oos_1w_crack_change_corr"]) > float(v1_oos["oos_1w_crack_change_corr"])
+    assert float(v2_oos["oos_8w_crack_price_rmse"]) < float(v1_oos["oos_8w_crack_price_rmse"])
+    assert v2_oos["oos_8w_all_finite"] is True

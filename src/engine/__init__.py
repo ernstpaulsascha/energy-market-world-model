@@ -5,16 +5,22 @@ from __future__ import annotations
 from typing import Any
 
 _ENGINE_EXPORTS = {
+    "DEFAULT_ENGINE_V2_YAML",
     "DEFAULT_ENGINE_YAML",
+    "DEFAULT_SEASONAL_NORMS_YAML",
     "EngineParams",
     "ExplicitMarketEngine",
+    "SeasonalNorms",
     "StepDiagnostics",
     "TraderBookEntry",
+    "iso_week_key",
 }
 _CAL_EXPORTS = {
     "CalibrationReport",
     "calibrate_engine_params",
+    "calibrate_engine_v2_params",
     "evaluate_standalone_oos",
+    "fit_seasonal_norms",
     "tune_layer1_layer2_adapters",
 }
 
