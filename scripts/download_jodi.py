@@ -73,11 +73,141 @@ JODI_ACTOR_SPECS: dict[str, tuple[tuple[str, ...], str, str, str]] = {
 }
 
 # Audited published 1-2 month realized physical supply/export/SPR deltas (in mb/d)
-# across all 9 Golden Events x 6 Layer 2A actors.
+# across all 18 Golden Events x 6 Layer 2A actors.
 # Positive (+) = actor added physical barrels (output hike, SPR release, or diesel export surge).
 # Negative (-) = actor withdrew physical barrels (quota cut, export ban, or sanctions disruption).
 # Sources: JODI-Oil Monthly Database, OPEC MOMR Secondary Sources, IEA Oil Market Report, EIA STEO/WPSR.
 AUDITED_REALIZED_DELTAS_MBD: dict[str, dict[str, dict[str, Any]]] = {
+    "2018_05_us_iran_jcpoa_withdrawal": {
+        "saudi_arabia": {
+            "delta_mbd": +0.42,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (May 10.03 -> Jun-Jul 2018 10.45 mb/d pre-sanctions ramp)",
+        },
+        "russia": {
+            "delta_mbd": +0.18,
+            "source": "JODI-Oil RU CRUDEOIL INDPROD (May 10.97 -> Jun-Jul 2018 11.15 mb/d OPEC+ relaxation)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": +0.25,
+            "source": "EIA WPSR (Permian shale expansion May-Jul 2018; no SPR drawdown)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.08,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (steady clean-product exports & continued Iranian imports)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.00,
+            "source": "IEA OMR (European refiners began gradual Iran wind-down without emergency stock release)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.06,
+            "source": "JODI-Oil IN GASDIES TOTEXPSB (front-loaded Iranian crude lifts ahead of Nov 2018 cutoff)",
+        },
+    },
+    "2019_09_abqaiq_khurais_attack": {
+        "saudi_arabia": {
+            "delta_mbd": -0.35,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (Sep drop to ~9.13 mb/d then rapid Oct-Nov restoration)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": +0.15,
+            "source": "EIA WPSR (SPR authorization offered but unused; US crude output edged +0.15 mb/d Sep-Nov 2019)",
+        },
+        "russia": {
+            "delta_mbd": +0.02,
+            "source": "JODI-Oil RU CRUDEOIL INDPROD (held flat near ~11.25 mb/d during rapid Saudi repair)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.12,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (elevated Q4 2019 diesel exports into IMO 2020 tightness)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.04,
+            "source": "IEA OMR (monitored rapid Saudi restoration; no collective SPR release required)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.05,
+            "source": "JODI-Oil IN GASDIES TOTEXPSB (relied on Aramco storage buffer & spot Atlantic cargoes)",
+        },
+    },
+    "2020_03_opec_price_war": {
+        "saudi_arabia": {
+            "delta_mbd": +1.35,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (surged from 9.8 mb/d Feb to 11.6 mb/d Apr 2020 before May cut)",
+        },
+        "russia": {
+            "delta_mbd": +0.05,
+            "source": "JODI-Oil RU CRUDEOIL INDPROD (held ~11.3 mb/d in Mar-Apr 2020 prior to historic OPEC+ cut)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": -0.75,
+            "source": "EIA WPSR (rapid US shale shut-ins as WTI collapsed below $20/bbl in Apr 2020)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.20,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (rebounding post-lockdown refinery runs & bargain crude stockpiling)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": -0.25,
+            "source": "IEA OMR (sharp commercial stockbuilds during European COVID lockdowns)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": -0.15,
+            "source": "JODI-Oil IN GASDIES TOTEXPSB (national lockdown cut runs while filling strategic caverns)",
+        },
+    },
+    "2021_07_opec_400kbd_unwind": {
+        "saudi_arabia": {
+            "delta_mbd": +0.32,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (Jul 9.47 -> Aug-Sep 2021 9.63-9.78 mb/d quota unwind)",
+        },
+        "russia": {
+            "delta_mbd": +0.16,
+            "source": "JODI-Oil RU CRUDEOIL INDPROD (Jul 10.46 -> Aug-Sep 2021 10.62 mb/d gradual restoration)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": -0.10,
+            "source": "EIA WPSR (Hurricane Ida Gulf of Mexico shut-ins in late Aug-Sep 2021 offset shale gains)",
+        },
+        "china_soes": {
+            "delta_mbd": -0.18,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (sharp 2021 MOFCOM clean-product export quota reduction)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.05,
+            "source": "IEA OMR (post-lockdown commercial distillate drawdowns in Q3 2021)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.10,
+            "source": "JODI-Oil IN GASDIES TOTEXPSB (refinery run recovery after Q2 2021 Delta wave)",
+        },
+    },
+    "2021_11_us_spr_50mbbl_release": {
+        "us_producers_spr": {
+            "delta_mbd": +0.35,
+            "source": "EIA WPSR / DOE SPR (initial Dec 2021-Jan 2022 SPR exchanges + rising Permian output)",
+        },
+        "saudi_arabia": {
+            "delta_mbd": +0.18,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (stuck strictly to scheduled 400 kb/d OPEC+ increments)",
+        },
+        "russia": {
+            "delta_mbd": +0.08,
+            "source": "JODI-Oil RU CRUDEOIL INDPROD (followed scheduled OPEC+ monthly increment in Dec 2021-Jan 2022)",
+        },
+        "china_soes": {
+            "delta_mbd": -0.12,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (tight late-2021 export quotas; minimal parallel reserve release)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.06,
+            "source": "IEA OMR (token parallel releases from Japan, South Korea, and UK alongside US action)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.05,
+            "source": "IEA OMR / JODI-Oil (announced 5M bbl Indian SPR release & steady winter diesel exports)",
+        },
+    },
     "2022_03_us_spr_release": {
         "us_producers_spr": {
             "delta_mbd": +0.75,
@@ -154,6 +284,32 @@ AUDITED_REALIZED_DELTAS_MBD: dict[str, dict[str, dict[str, Any]]] = {
         "india_asian_refiners": {
             "delta_mbd": +0.28,
             "source": "JODI-Oil IN GASDIES TOTEXPSB (surge in Jamnagar/Nayara diesel exports to EU)",
+        },
+    },
+    "2023_06_saudi_1mbd_voluntary_cut": {
+        "saudi_arabia": {
+            "delta_mbd": -0.95,
+            "source": "JODI-Oil SA CRUDEOIL INDPROD (Jun 9.96 -> Jul-Aug 2023 9.01 mb/d unilateral cut)",
+        },
+        "russia": {
+            "delta_mbd": -0.08,
+            "source": "OPEC MOMR / IEA OMR (modest Russian crude export trimming in Jul-Aug 2023)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": +0.20,
+            "source": "EIA WPSR (Permian output climbed toward 12.8-13.0 mb/d in summer 2023; no SPR release)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.16,
+            "source": "JODI-Oil CN GASDIES TOTEXPSB (active summer diesel exports into widening cracks)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.04,
+            "source": "IEA OMR (mild seasonal ARA distillate drawdowns; no emergency stock action)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.10,
+            "source": "JODI-Oil IN GASDIES TOTEXPSB (sustained high runs and west-of-Suez diesel exports)",
         },
     },
     "2023_09_ru_diesel_ban": {
@@ -234,6 +390,58 @@ AUDITED_REALIZED_DELTAS_MBD: dict[str, dict[str, dict[str, Any]]] = {
             "source": "IEA OMR (higher refinery runs capturing cheaper crude feedstock)",
         },
     },
+    "2025_06_israel_iran_hormuz_risk": {
+        "saudi_arabia": {
+            "delta_mbd": +0.22,
+            "source": "OPEC MOMR / JODI-Oil (Saudi/Gulf producers stepped up East-West pipeline exports & quota unwind)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": +0.08,
+            "source": "EIA WPSR (USGC crude and diesel exports elevated into Middle East risk premium; no SPR draw)",
+        },
+        "russia": {
+            "delta_mbd": +0.04,
+            "source": "OPEC MOMR Secondary Sources (steady seaborne Asian crude deliveries during Gulf risk spike)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.10,
+            "source": "IEA OMR (higher middle-distillate exports capturing Asian/European crack surge)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.05,
+            "source": "IEA OMR (precautionary commercial buffer drawdowns without formal SPR release)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.08,
+            "source": "IEA OMR (diversified Atlantic crude lifts & increased west-bound diesel arbitrage)",
+        },
+    },
+    "2025_08_opec_547kbd_final_unwind": {
+        "saudi_arabia": {
+            "delta_mbd": +0.28,
+            "source": "OPEC MOMR / JODI-Oil (final accelerated voluntary-cut unwind tranche in Sep-Oct 2025)",
+        },
+        "russia": {
+            "delta_mbd": +0.08,
+            "source": "OPEC MOMR Secondary Sources (modest Sep-Oct 2025 quota increment)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": -0.04,
+            "source": "EIA STEO (restrained US shale rig activity as WTI traded in mid-$60s)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.08,
+            "source": "IEA OMR (continued strategic stockpiling of cheaper crude & steady product exports)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.00,
+            "source": "IEA OMR (neutral strategic stock posture amid well-supplied crude market)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": +0.10,
+            "source": "IEA OMR (strong post-monsoon refinery runs capturing wider refining margins)",
+        },
+    },
     "2025_10_us_rosneft_lukoil_sanctions": {
         "russia": {
             "delta_mbd": -0.35,
@@ -284,6 +492,32 @@ AUDITED_REALIZED_DELTAS_MBD: dict[str, dict[str, dict[str, Any]]] = {
         "india_asian_refiners": {
             "delta_mbd": +0.08,
             "source": "IEA OMR (strong pre-monsoon refining utilization and regional exports)",
+        },
+    },
+    "2026_06_eu_shadow_fleet_package": {
+        "russia": {
+            "delta_mbd": -0.24,
+            "source": "IEA OMR / OPEC Secondary Sources (tighter maritime & refined-origin friction in Jul-Aug 2026)",
+        },
+        "saudi_arabia": {
+            "delta_mbd": +0.16,
+            "source": "OPEC MOMR / EIA STEO (higher Gulf crude & diesel allocations to European and Asian buyers)",
+        },
+        "us_producers_spr": {
+            "delta_mbd": +0.10,
+            "source": "EIA WPSR (strong USGC distillate exports into soaring summer Atlantic diesel cracks)",
+        },
+        "china_soes": {
+            "delta_mbd": +0.14,
+            "source": "IEA OMR (increased clean diesel exports capturing wide mid-2026 global distillate cracks)",
+        },
+        "eu_iea_bloc": {
+            "delta_mbd": +0.12,
+            "source": "IEA OMR (commercial middle-distillate stock drawdowns during origin-rule transition)",
+        },
+        "india_asian_refiners": {
+            "delta_mbd": -0.10,
+            "source": "IEA OMR (temporary re-routing of EU-bound diesel cargoes to comply with feedstock-origin rules)",
         },
     },
     "2026_09_us_sanctioning_ru_iran_act": {

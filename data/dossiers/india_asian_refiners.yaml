@@ -1,6 +1,36 @@
 actor_id: "india_asian_refiners"
 display_name: "India & Asian Export Refiners (Reliance / Nayara / IOC / Regional Hub)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.8
+    export_dependency: "medium"
+    sanction_exposure: "medium"
+    notes: "Major crude importer purchasing ~0.5 mb/d Iranian barrels; complex export refineries (Jamnagar, Vadinar) flex crude slate quickly under US sanction waivers."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.8
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Heavily dependent on Persian Gulf crude (~60% of imports) with ~5.0 mb/d complex refining capacity serving domestic and export diesel markets."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Price-sensitive Asian refiners and Indian strategic caverns poised to absorb deeply discounted crude cargoes if producer price wars erupt."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Refinery runs rebounding from Q2 2021 Delta wave; Asian refiners advocating for faster OPEC+ supply restoration to lower crude import bills."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Indian government holding ~38M bbl strategic reserves and discussing coordinated token SPR release alongside US, Japan, and South Korea."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: null
     spare_capacity_mbd: 0.9
@@ -55,6 +85,10 @@ historical_statements:
   - as_of_date: "2025-09-25"
     summary: "Indian private and state refiners maintained diversified crude import slates while expanding clean-product export flexibility."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "Highly commercial procurement: complies with secondary US sanctions once waivers expire while rapidly substituting Middle East and USGC grades."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Opportunistically increases crude stockpiling and clean-product export utilization whenever feedstock discounts or regional cracks widen."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "Highly commercial arbitrage behavior: rapidly shifts crude slate and diesel export destinations in response to feedstock discounts and regional crack spreads."
   - as_of_date: "2022-12-31"

@@ -1,6 +1,36 @@
 actor_id: "us_producers_spr"
 display_name: "United States (Private Shale Producers & DOE Strategic Petroleum Reserve)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: 50.0
+    spare_capacity_mbd: 1.5
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Permian shale expanding rapidly past 10.5 mb/d; SPR holds ~660M bbl giving DOE ample emergency buffer."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: 52.0
+    spare_capacity_mbd: 1.4
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "US crude output near record ~12.4 mb/d; SPR holds ~645M bbl available for immediate authorization in severe supply disruptions."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: 52.0
+    spare_capacity_mbd: 1.3
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "US shale output at ~13.0 mb/d with heavily leveraged E&Ps vulnerable to sharp WTI drops below $45/bbl; SPR holds ~635M bbl."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: 55.0
+    spare_capacity_mbd: 1.4
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "US crude production recovering slowly near 11.2 mb/d as public shale operators enforce post-2020 capital discipline; SPR holds ~621M bbl."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: 57.0
+    spare_capacity_mbd: 1.5
+    export_dependency: "medium"
+    sanction_exposure: "low"
+    notes: "Rising retail gasoline and diesel prices increase White House pressure for coordinated SPR releases; SPR holds ~605M bbl."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: 58.0
     spare_capacity_mbd: 1.5
@@ -55,6 +85,10 @@ historical_statements:
   - as_of_date: "2025-05-15"
     summary: "Major US shale operators reiterated strict reinvestment caps and flat rig counts unless WTI sustains well above $70/bbl."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "Private US shale responds to sustained WTI price changes with a 2-6 month drilling lag; DOE SPR releases execute reliably when authorized."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Shale operators cut rigs and shut in marginal wells rapidly when WTI collapses below breakeven; DOE avoids market-share wars."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "DOE SPR deliveries follow announced schedules closely; private shale responds to price signals with a 2-6 month lag."
   - as_of_date: "2022-12-31"

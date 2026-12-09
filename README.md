@@ -84,6 +84,7 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry & Macro Cues | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, `4/4 PASS` live `qwen2.5-7b-v2` sanity checks (`0` repairs) |
 | **Day 11:** Layer 2A v2: JODI-Oil Say–Do Ground Truth & 6-Actor Champion Roster | Done | `download_jodi.py`, `champion_realized_deltas.yaml` (9 events × 6 actors), `eu_iea_bloc` & `india_asian_refiners` dossiers |
 | **Day 12:** 3rd Model Family, 32B/70B Scale Profiles & Two-Sided 40-Scenario Layer 3 UCB | Done | `gemma2`/`mistral`/`qwen2.5-32b`/`llama3.3-70b` profiles; 40-scenario two-sided GP-UCB discovers upside squeezes & downside VaR crashes |
+| **Day 13:** Chronos TSFM + Compact RSSM Baselines & 18 Golden Events | Done | `chronos_baseline.py` (disk-cached TSFM + fallback), `rssm_baseline.py` (`2010–2021` neural latent-state model), 18 Golden Events (`10` pre-2025 + `8` post-cutoff), 5-model shared `metrics.py --v2` harness |
 
 ---
 
@@ -101,11 +102,12 @@ energy_market_world_model/
 │   ├── cache/                  # Local SQLite LLM response cache (gitignored)
 │   ├── processed/              # weekly_panel.parquet (2010–2026, zero lookahead)
 │   ├── events/
-│   │   └── golden_events.yaml  # 8–10 curated events (pre-2025 + post-cutoff 2025–2026)
+│   │   └── golden_events.yaml  # 18 curated events (10 pre-2025 + 8 post-cutoff 2025–2026)
 │   └── dossiers/               # Time-stamped pre-event actor dossiers (*.yaml)
 ├── scripts/
 │   ├── download_eia.py         # EIA weekly petroleum API v2 / XLS downloader
 │   ├── download_cftc.py        # CFTC Disaggregated COT annual ZIP downloader
+│   ├── download_jodi.py        # JODI-Oil / audited realized Say-Do delta builder
 │   ├── build_panel.py          # Zero-lookahead panel builder & schema verifier
 │   └── run_v1.py               # End-to-end v1 experiment & figure generator
 ├── src/
@@ -114,9 +116,9 @@ energy_market_world_model/
 │   ├── engine/                 # market_engine.py + calibrate.py
 │   ├── agents/                 # champions.py + traders.py
 │   ├── simulation/             # rollout.py
-│   ├── baselines/              # arx_garch.py + direct_llm.py
+│   ├── baselines/              # arx_garch.py + direct_llm.py + chronos_baseline.py + rssm_baseline.py
 │   ├── exploration/            # ucb_search.py
-│   └── eval/                   # metrics.py + sanity_checks.py
+│   └── eval/                   # metrics.py + sanity_checks.py + uncertainty.py
 ├── tests/                      # pytest suite (schemas, data, llm, engine, leakage, mock rollout)
 └── reports/v1/                 # Generated figures & summary tables
 ```
@@ -129,9 +131,11 @@ energy_market_world_model/
 ```bash
 cd energy_market_world_model
 uv sync
+# Optional (recommended on RTX 5090 / CUDA): install PyTorch + Chronos TSFM baseline
+uv sync --extra tsfm
 ```
 
-### 2. Run the test suite (40 tests including zero-leakage audit, runs offline in ~4s)
+### 2. Run the test suite (62 tests including 18-event zero-leakage audit, runs offline)
 ```bash
 uv run pytest -v
 ```
@@ -186,9 +190,9 @@ uv run python -m src.simulation.rollout --model qwen2.5-7b --event-id 2023_09_ru
 uv run python -m src.eval.sanity_checks --backend mock --stem sanity_checks_mock
 uv run python -m src.eval.sanity_checks --model qwen2.5-7b --horizon 2 --stem sanity_checks_qwen
 
-# Compare EMWM, Direct LLM, and ARX/GARCH side-by-side on any Golden Event
-uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --backend mock
-uv run python -m src.eval.metrics --event-id 2023_09_ru_diesel_ban --model qwen2.5-7b
+# Compare all 5 v2 model families (EMWM v2, Direct LLM, ARX/GARCH, Chronos, RSSM)
+uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --backend mock --v2
+uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --model qwen2.5-7b-v2 --v2
 ```
 
 ---

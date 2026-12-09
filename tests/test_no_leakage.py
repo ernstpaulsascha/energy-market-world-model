@@ -48,18 +48,25 @@ BANNED_ANONYMIZED_TOKENS = (
     r"\blukoil\b",
     r"\btrump\b",
     r"\bbiden\b",
+    r"\bisrael\b",
+    r"\bisraeli\b",
+    r"\bhormuz\b",
+    r"\babqaiq\b",
+    r"\bkhurais\b",
+    r"\bjcpoa\b",
+    r"\b201[0-9]\b",
     r"\b202[0-9]\b",
 )
 
 
 def test_golden_events_cover_pre2025_and_post_cutoff_splits() -> None:
     events = load_golden_events()
-    assert len(events) >= 8, f"Expected 8-10 Golden Events, found {len(events)}."
+    assert len(events) >= 16, f"Expected 16-20 Golden Events (Day 13), found {len(events)}."
 
     dev_events = [e for e in events if e.split == "dev_pre2025"]
     test_events = [e for e in events if e.split == "test_post_cutoff"]
-    assert len(dev_events) >= 4, f"Expected >= 4 pre-2025 events, found {len(dev_events)}."
-    assert len(test_events) >= 4, f"Expected >= 4 post-cutoff 2025-2026 events, found {len(test_events)}."
+    assert len(dev_events) >= 10, f"Expected >= 10 pre-2025 events, found {len(dev_events)}."
+    assert len(test_events) >= 8, f"Expected >= 8 post-cutoff 2025-2026 events, found {len(test_events)}."
 
     # Verify split dates strictly respect the 2025-01-01 post-cutoff boundary
     for ev in dev_events:

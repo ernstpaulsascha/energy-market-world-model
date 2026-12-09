@@ -1,6 +1,36 @@
 actor_id: "saudi_arabia"
 display_name: "Saudi Arabia (Ministry of Energy / Saudi Aramco)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: 73.0
+    spare_capacity_mbd: 2.1
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Holding disciplined OPEC+ production cuts near 10.0 mb/d while monitoring potential US sanctions on Iranian crude exports."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: 82.0
+    spare_capacity_mbd: 2.3
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Producing ~9.8 mb/d with sizable Abqaiq processing concentration and strong commercial crude storage buffers ahead of Aramco IPO."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: 78.0
+    spare_capacity_mbd: 2.4
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Seeking deeper OPEC+ cuts to counter early COVID-19 Asian demand collapse; prepared to defend market share if partners refuse."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: 76.0
+    spare_capacity_mbd: 2.8
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Cautiously managing post-pandemic OPEC+ quota restoration amid UAE baseline dispute and recovering global oil demand."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: 77.0
+    spare_capacity_mbd: 2.2
+    export_dependency: "very_high"
+    sanction_exposure: "low"
+    notes: "Adhering to 400 kb/d monthly OPEC+ increments and resisting consumer-nation calls for faster output hikes."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: 79.2
     spare_capacity_mbd: 2.0
@@ -57,6 +87,10 @@ historical_statements:
   - as_of_date: "2025-12-01"
     summary: "Eight core OPEC+ producers agreed to pause scheduled monthly production increments throughout Q1 2026 due to seasonal demand softness."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "Historically high OPEC+ compliance (>100%), often over-complying to offset partner slippage while retaining rapid surge capability."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Maintains strict compliance when coalition holds, but can rapidly deploy spare capacity and OSP discounts during alliance breakdowns."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "Historically high quota compliance; acts as anchor discipline enforcer within OPEC+."
   - as_of_date: "2022-12-31"

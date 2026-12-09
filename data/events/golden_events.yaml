@@ -1,14 +1,109 @@
-# Curated Golden Events for v1 Evaluation (9 events total)
-#   - 4 Pre-2025 landmark events (dev_pre2025): Named + Anonymized pairs
-#   - 5 Strictly Post-Cutoff 2025-2026 events (test_post_cutoff): 100% beyond
+# Curated Golden Events for v2 Evaluation (18 events total; v1 9-event core preserved verbatim)
+#   - 10 Pre-2025 landmark events (dev_pre2025): Named + Anonymized pairs (2018-2023)
+#   - 8 Strictly Post-Cutoff 2025-2026 events (test_post_cutoff): 100% beyond
 #     Qwen2.5-7B and Llama-3.1-8B 2024 knowledge cutoffs; written strictly from
 #     announcement-day public facts.
 # Every entry strictly conforms to PolicyEvent in src/schemas.py.
 
 events:
   # -------------------------------------------------------------------------
-  # Pre-2025 Landmark Events (dev_pre2025)
+  # Pre-2025 Landmark Events (dev_pre2025, 10 events)
   # -------------------------------------------------------------------------
+  - event_id: "2018_05_us_iran_jcpoa_withdrawal"
+    announcement_date: "2018-05-08"
+    split: "dev_pre2025"
+    framing: "permanent"
+    initial_supply_shock_mbd: -1.0
+    duration_weeks: 8
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On May 8, 2018, the United States withdrew from the Joint Comprehensive
+      Plan of Action (JCPOA) nuclear accord and announced the reimposition of
+      sweeping secondary oil sanctions on Iranian crude exports following a
+      180-day wind-down window, threatening roughly 1.0 mb/d of seaborne supply.
+    anonymized_description: >
+      A major consuming power withdrew from a multilateral nuclear accord and
+      reimposed permanent secondary energy sanctions on a major Persian Gulf
+      crude exporter, putting roughly 1.0 mb/d of seaborne supply at risk
+      and prompting major importers to seek replacement barrels.
+
+  - event_id: "2019_09_abqaiq_khurais_attack"
+    announcement_date: "2019-09-14"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: -2.0
+    duration_weeks: 2
+    affected_actors: ["saudi_arabia", "us_producers_spr", "russia", "china_soes"]
+    named_description: >
+      On September 14, 2019, coordinated drone and missile strikes damaged
+      Saudi Aramco's Abqaiq processing facility and Khurais oil field, knocking
+      offline 5.7 mb/d of nameplate crude processing—roughly 2.0 mb/d of net
+      effective supply disruption after emergency storage drawdowns—with rapid
+      repairs pledged within weeks.
+    anonymized_description: >
+      Coordinated aerial strikes damaged the central crude-processing complex
+      of the world's largest swing oil exporter, abruptly taking over 5% of
+      global processing capacity offline and creating an estimated 2.0 mb/d
+      near-term net supply disruption while emergency repairs and storage
+      draws were mobilized.
+
+  - event_id: "2020_03_opec_price_war"
+    announcement_date: "2020-03-08"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: 2.5
+    duration_weeks: 4
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On March 8, 2020, following the collapse of OPEC+ emergency cut talks
+      in Vienna, Saudi Arabia slashed official selling prices by $6-$8/bbl and
+      signaled plans to surge crude output above 12 mb/d while Russia lifted
+      quota restraints, unleashing roughly 2.5 mb/d of incremental supply into
+      a weakening global demand environment.
+    anonymized_description: >
+      Following the abrupt breakdown of supply-restraint negotiations within a
+      major exporting alliance, the anchor swing producer slashed official
+      selling prices sharply and signaled a massive surge in exports alongside
+      its top partner, injecting roughly 2.5 mb/d of incremental crude supply
+      into a weakening market.
+
+  - event_id: "2021_07_opec_400kbd_unwind"
+    announcement_date: "2021-07-18"
+    split: "dev_pre2025"
+    framing: "permanent"
+    initial_supply_shock_mbd: 0.4
+    duration_weeks: 8
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On July 18, 2021, OPEC+ resolved its baseline dispute with the UAE and
+      agreed to add 400,000 b/d of crude supply every month starting August 2021
+      until the remaining 5.8 mb/d of pandemic cuts were fully phased out,
+      extending the overall pact through end-2022.
+    anonymized_description: >
+      A major oil-exporting alliance resolved an internal quota-baseline
+      dispute and enacted a multi-month structural supply restoration schedule
+      adding 0.40 mb/d per month to unwind remaining production curbs as global
+      fuel consumption recovered.
+
+  - event_id: "2021_11_us_spr_50mbbl_release"
+    announcement_date: "2021-11-23"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: 0.5
+    duration_weeks: 4
+    affected_actors: ["us_producers_spr", "saudi_arabia", "russia", "china_soes"]
+    named_description: >
+      On November 23, 2021, the United States announced a 50-million-barrel
+      Strategic Petroleum Reserve release—consisting of 32M bbl in exchanges
+      and 18M bbl in accelerated sales—in parallel with smaller releases by
+      India, Japan, South Korea, and the UK, adding roughly 0.5 mb/d of
+      temporary physical crude supply over the winter months.
+    anonymized_description: >
+      A major consuming power announced a 50-million-barrel temporary emergency
+      strategic reserve release alongside smaller parallel draws by major Asian
+      and Atlantic importers, adding roughly 0.50 mb/d of near-term crude
+      supply to counter elevated retail fuel prices.
+
   - event_id: "2022_03_us_spr_release"
     announcement_date: "2022-03-31"
     split: "dev_pre2025"
@@ -63,6 +158,24 @@ events:
       immediately displacing roughly 1.1 mb/d of traded distillate supply and forcing
       long-haul trade-flow rerouting across global shipping lanes.
 
+  - event_id: "2023_06_saudi_1mbd_voluntary_cut"
+    announcement_date: "2023-06-04"
+    split: "dev_pre2025"
+    framing: "temporary"
+    initial_supply_shock_mbd: -1.0
+    duration_weeks: 4
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On June 4, 2023, Saudi Arabia surprised markets at the OPEC+ ministerial
+      meeting by announcing a unilateral 1.0 mb/d voluntary crude production
+      cut starting in July—bringing Saudi output down to ~9.0 mb/d—initially
+      framed for one month with an explicit option to extend.
+    anonymized_description: >
+      The anchor swing producer of a major oil-exporting alliance surprised
+      markets with a unilateral 1.0 mb/d voluntary production cut initially
+      scheduled for one month with an option to extend, reducing its output
+      to multi-year lows to defend price floors.
+
   - event_id: "2023_09_ru_diesel_ban"
     announcement_date: "2023-09-21"
     split: "dev_pre2025"
@@ -83,7 +196,7 @@ events:
       seaborne middle-distillate supply into a tight global market.
 
   # -------------------------------------------------------------------------
-  # Strictly Post-Cutoff Events (test_post_cutoff, 2025-2026)
+  # Strictly Post-Cutoff Events (test_post_cutoff, 2025-2026, 8 events)
   # -------------------------------------------------------------------------
   - event_id: "2025_01_us_ru_shadow_sanctions"
     announcement_date: "2025-01-10"
@@ -122,6 +235,43 @@ events:
       hike while signaling tactical flexibility to pause or reverse further
       increases based on market balances.
 
+  - event_id: "2025_06_israel_iran_hormuz_risk"
+    announcement_date: "2025-06-13"
+    split: "test_post_cutoff"
+    framing: "temporary"
+    initial_supply_shock_mbd: -1.0
+    duration_weeks: 3
+    affected_actors: ["saudi_arabia", "us_producers_spr", "russia", "china_soes"]
+    named_description: >
+      On June 13, 2025, direct Israeli airstrikes on Iranian military and
+      energy-adjacent infrastructure triggered retaliatory threats over Strait
+      of Hormuz shipping lanes, sharply raising maritime war-risk insurance
+      and putting an estimated 1.0 mb/d of Gulf crude and refined-product
+      exports under acute near-term disruption risk.
+    anonymized_description: >
+      Direct military strikes between two rival Middle Eastern powers triggered
+      retaliatory threats against a critical maritime chokepoint, spiking
+      tanker war-risk premia and exposing an estimated 1.0 mb/d of seaborne
+      crude and refined-product transit flows to acute near-term disruption.
+
+  - event_id: "2025_08_opec_547kbd_final_unwind"
+    announcement_date: "2025-08-03"
+    split: "test_post_cutoff"
+    framing: "permanent"
+    initial_supply_shock_mbd: 0.55
+    duration_weeks: 8
+    affected_actors: ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On August 3, 2025, the eight core OPEC+ voluntary-cut producers agreed to
+      raise collective crude output by 547,000 b/d for September, completing the
+      full accelerated unwinding of their 2.2 mb/d voluntary production cuts a
+      full year ahead of the original schedule.
+    anonymized_description: >
+      Eight core producers in a major oil-exporting alliance enacted a
+      0.55 mb/d production increase completing the full unwinding of their
+      prior multi-year voluntary supply cuts a full year ahead of schedule,
+      signaling a durable structural shift toward defending market share.
+
   - event_id: "2025_10_us_rosneft_lukoil_sanctions"
     announcement_date: "2025-10-22"
     split: "test_post_cutoff"
@@ -158,6 +308,25 @@ events:
       first-quarter output freeze and announced a 0.21 mb/d monthly production
       increase, retaining monthly flexibility to pause or reverse further supply
       additions.
+
+  - event_id: "2026_06_eu_shadow_fleet_package"
+    announcement_date: "2026-06-15"
+    split: "test_post_cutoff"
+    framing: "permanent"
+    initial_supply_shock_mbd: -0.7
+    duration_weeks: 8
+    affected_actors: ["russia", "saudi_arabia", "us_producers_spr", "china_soes"]
+    named_description: >
+      On June 15, 2026, the European Union enacted an expanded maritime
+      sanctions package blacklisting additional shadow-fleet oil tankers and
+      tightening rules against third-country refined diesel imports derived
+      from sanctioned crude, constraining roughly 0.7 mb/d of seaborne
+      distillate and crude trade logistics.
+    anonymized_description: >
+      A major importing bloc enacted an expanded permanent maritime sanctions
+      package blacklisting additional shadow-fleet oil tankers and tightening
+      origin restrictions on third-country refined middle-distillate imports,
+      constraining roughly 0.70 mb/d of seaborne trade logistics.
 
   - event_id: "2026_09_us_sanctioning_ru_iran_act"
     announcement_date: "2026-09-18"

@@ -1,6 +1,36 @@
 actor_id: "russia"
 display_name: "Russia (Ministry of Energy / Rosneft / Transneft)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: 54.0
+    spare_capacity_mbd: 0.4
+    export_dependency: "very_high"
+    sanction_exposure: "medium"
+    notes: "Producing ~10.95 mb/d under OPEC+ cooperation with fiscal budget anchored near $40-$55/bbl Urals; keen to grow market share if supply tightens."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: 52.0
+    spare_capacity_mbd: 0.4
+    export_dependency: "very_high"
+    sanction_exposure: "medium"
+    notes: "Producing ~11.2 mb/d with limited spare capacity; reluctant to deepen cuts that subsidize US shale growth."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: 42.4
+    spare_capacity_mbd: 0.5
+    export_dependency: "very_high"
+    sanction_exposure: "medium"
+    notes: "National Wealth Fund reserves and low $42/bbl budget rule embolden resistance to deeper OPEC+ emergency cuts against US shale."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: 62.0
+    spare_capacity_mbd: 0.6
+    export_dependency: "very_high"
+    sanction_exposure: "medium"
+    notes: "Gradually restoring output under OPEC+ deal alongside Saudi Arabia to capture recovering global prices without triggering shale boom."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: 64.0
+    spare_capacity_mbd: 0.5
+    export_dependency: "very_high"
+    sanction_exposure: "medium"
+    notes: "Approaching near-term production capacity ceiling under monthly OPEC+ increments while supplying ~2.5 mb/d crude and diesel to Europe."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: 69.0
     spare_capacity_mbd: 0.5
@@ -55,6 +85,10 @@ historical_statements:
   - as_of_date: "2025-11-05"
     summary: "Energy Ministry stated Russian producers remain committed to global energy deliveries via alternative payment and shipping channels despite Western sanctions."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "Historically delivers partial-to-gradual OPEC+ compliance, favoring steady brownfield flow rates and fiscal volume stability."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Pragmatic coalition partner that resists deep abrupt cuts when fiscal buffers allow defending market share."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "Generally tracks OPEC+ direction publicly while prioritizing export volume and fiscal cash flow."
   - as_of_date: "2022-12-31"

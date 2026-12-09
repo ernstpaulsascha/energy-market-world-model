@@ -1,6 +1,36 @@
 actor_id: "eu_iea_bloc"
 display_name: "European Union & IEA Consuming Bloc (Strategic Reserves & Embargo Policy)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Net importer of middle distillates and Iranian/Middle Eastern crude; IEA member nations maintain >1.5B bbl emergency strategic reserves."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Structurally short diesel ahead of IMO 2020 marine fuel rules; IEA maintains readiness to deploy emergency stocks during acute Gulf disruptions."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "low"
+    notes: "European fuel demand softening into pandemic onset; no emergency stock release needed during oil supply gluts."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "low"
+    notes: "Post-pandemic European mobility recovering strongly while refinery rationalizations tighten structural regional diesel supply."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "low"
+    notes: "Major IEA consuming allies (Japan, South Korea, UK) coordinating with the United States on potential strategic reserve releases to cool fuel prices."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: null
     spare_capacity_mbd: 1.2
@@ -55,6 +85,10 @@ historical_statements:
   - as_of_date: "2025-07-18"
     summary: "EU tightened maritime compliance rules on third-country refined-product imports derived from sanctioned crude feedstocks."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "IEA emergency stock obligations and coordinated releases execute reliably, though member nations reserve SPR action for acute physical shortages."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Maintains strict 90-day strategic stock minimums; uses emergency draws selectively for physical supply shocks rather than routine price moves."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "IEA emergency stock drawdowns execute reliably over 2-6 month windows; EU member-state compliance with seaborne embargoes is high."
   - as_of_date: "2022-12-31"

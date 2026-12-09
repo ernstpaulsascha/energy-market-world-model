@@ -1,6 +1,36 @@
 actor_id: "china_soes"
 display_name: "China State Oil Majors & MOFCOM (Sinopec / PetroChina / CNOOC)"
 structural_snapshots:
+  - as_of_date: "2018-04-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Top global crude importer buying ~0.6 mb/d Iranian crude; state refiners actively manage clean-product export quotas and strategic stockpiling."
+  - as_of_date: "2019-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.4
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "New mega-refineries (Hengli, Rongsheng) ramping up; large commercial and strategic crude storage buffers insulate against Middle East supply shocks."
+  - as_of_date: "2020-02-28"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.6
+    export_dependency: "low"
+    sanction_exposure: "low"
+    notes: "Domestic refinery runs slashed by COVID-19 lockdowns, leaving large spare crude storage capacity for opportunistic buying on price plunges."
+  - as_of_date: "2021-06-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.6
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Tightening teapot crude import quotas and cutting refined-product export allocations to curb domestic emissions and fuel oversupply."
+  - as_of_date: "2021-11-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.6
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Holding substantial strategic crude reserves and conducting periodic state reserve auctions to moderate domestic energy inflation."
   - as_of_date: "2022-03-01"
     fiscal_breakeven_usd: null
     spare_capacity_mbd: 1.6
@@ -53,6 +83,10 @@ historical_statements:
   - as_of_date: "2025-09-10"
     summary: "State refiners signaled flexible export utilization to capture elevated Asian and European middle-distillate margins while screening sanctioned vessels."
 compliance_track_record:
+  - as_of_date: "2018-04-01"
+    announced_vs_actual: "State refiners follow MOFCOM product-export quotas closely while opportunistically adjusting strategic crude imports on price dips."
+  - as_of_date: "2020-02-28"
+    announced_vs_actual: "Aggressively builds strategic and commercial crude inventories when global prices crash while flexing product exports to balance runs."
   - as_of_date: "2022-03-01"
     announced_vs_actual: "State refiners closely follow MOFCOM export quota ceilings while opportunistically adjusting strategic crude stockpiling."
   - as_of_date: "2022-12-31"

@@ -27,13 +27,23 @@ import pandas as pd
 import yaml
 
 from src.baselines.arx_garch import run_arx_garch_baseline
+from src.baselines.chronos_baseline import (
+    DEFAULT_CHRONOS_CACHE,
+    DEFAULT_CHRONOS_MODEL,
+    ChronosBackend,
+    run_chronos_baseline,
+)
 from src.baselines.direct_llm import run_direct_llm_baseline
+from src.baselines.rssm_baseline import run_rssm_baseline
+from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
 from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import (
     DEFAULT_PANEL_PARQUET,
+    DEFAULT_TRADERS_V2_YAML,
     get_event_by_id,
+    load_initial_macro_context_from_panel,
     load_initial_state_from_panel,
     run_rollout,
 )
@@ -286,22 +296,40 @@ def compare_models_on_event(
     mode: RolloutMode = "named",
     horizon_weeks: int = 8,
     seed: int = 42,
+    include_v2_baselines: bool = False,
+    use_v2_emwm: bool = False,
+    chronos_model_id: str = DEFAULT_CHRONOS_MODEL,
+    chronos_backend: ChronosBackend = "auto",
+    chronos_cache_path: Path | str | None = DEFAULT_CHRONOS_CACHE,
+    chronos_cache_only: bool = False,
 ) -> tuple[dict[str, RolloutResult], list[EventMetrics]]:
-    """Run EMWM, Direct LLM, and ARX/GARCH through the exact same evaluation harness."""
+    """Run EMWM, Direct LLM, ARX/GARCH (and optionally Chronos + RSSM) in one shared harness."""
     panel = pd.read_parquet(panel_path)
     actual_states = load_ground_truth_states(event, panel=panel, horizon_weeks=horizon_weeks)
     init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
     realized_deltas = load_realized_champion_deltas(realized_deltas_path).get(event.event_id)
 
+    rollout_kwargs: dict[str, object] = {
+        "mode": mode,
+        "horizon_weeks": horizon_weeks,
+        "seed": seed,
+        "initial_stocks_kbbl": init_stocks,
+        "initial_cot_total_oi": init_oi,
+    }
+    if use_v2_emwm:
+        rollout_kwargs["engine_params"] = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
+        rollout_kwargs["traders_yaml"] = DEFAULT_TRADERS_V2_YAML
+        rollout_kwargs["init_positions_from_cot"] = True
+        rollout_kwargs["expand_v2_champions"] = True
+        rollout_kwargs["macro_context"] = load_initial_macro_context_from_panel(
+            event.announcement_date, panel_path=panel_path
+        )
+
     res_emwm = run_rollout(
         event,
         init_state,
         llm_client,
-        mode=mode,
-        horizon_weeks=horizon_weeks,
-        seed=seed,
-        initial_stocks_kbbl=init_stocks,
-        initial_cot_total_oi=init_oi,
+        **rollout_kwargs,  # type: ignore[arg-type]
     )
     res_direct = run_direct_llm_baseline(
         event,
@@ -319,11 +347,32 @@ def compare_models_on_event(
         seed=seed,
     )
 
-    results = {
+    results: dict[str, RolloutResult] = {
         "emwm": res_emwm,
         "direct_llm": res_direct,
         "arx_garch": res_arx,
     }
+
+    if include_v2_baselines:
+        results["chronos"] = run_chronos_baseline(
+            event,
+            panel=panel,
+            mode=mode,
+            horizon_weeks=horizon_weeks,
+            model_id=chronos_model_id,
+            backend=chronos_backend,
+            seed=seed,
+            cache_path=chronos_cache_path,
+            cache_only=chronos_cache_only,
+        )
+        results["rssm"] = run_rssm_baseline(
+            event,
+            panel=panel,
+            mode=mode,
+            horizon_weeks=horizon_weeks,
+            seed=seed,
+        )
+
     metrics = [
         evaluate_rollout(res, actual_states, realized_champion_deltas=realized_deltas)
         for res in results.values()
@@ -336,7 +385,9 @@ def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Evaluate EMWM, Direct LLM, and ARX/GARCH on an event.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate EMWM, Direct LLM, ARX/GARCH (and v2 Chronos + RSSM) on an event."
+    )
     parser.add_argument("--event-id", default="2023_09_ru_diesel_ban", help="Event ID from golden_events.yaml.")
     parser.add_argument("--mode", choices=("named", "anonymized"), default="named", help="Named or anonymized framing.")
     parser.add_argument("--model", default=None, help="Model alias from configs/models.yaml.")
@@ -344,6 +395,22 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=8, help="Evaluation horizon in weeks (default: 8).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
+    parser.add_argument(
+        "--v2",
+        action="store_true",
+        help="Use full v2 EMWM stack AND include all 5 model families (+ Chronos TSFM + Compact RSSM).",
+    )
+    parser.add_argument(
+        "--include-v2-baselines",
+        action="store_true",
+        help="Include Chronos TSFM and Compact RSSM baselines (5 model families total).",
+    )
+    parser.add_argument(
+        "--chronos-backend",
+        choices=("auto", "chronos", "statistical_fallback"),
+        default="auto",
+        help="Chronos execution backend (default: auto).",
+    )
     parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
     parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
     parser.add_argument("--out-json", type=Path, default=None, help="Optional path to save metrics JSON.")
@@ -367,6 +434,10 @@ def main() -> None:
             mode=args.mode,
             horizon_weeks=args.horizon,
             seed=args.seed,
+            include_v2_baselines=(args.v2 or args.include_v2_baselines),
+            use_v2_emwm=args.v2,
+            chronos_backend=args.chronos_backend,
+            chronos_cache_only=args.from_cache,
         )
         print("\n" + format_metrics_table(metrics) + "\n")
         print(f"LLM Stats: {client.stats}")
