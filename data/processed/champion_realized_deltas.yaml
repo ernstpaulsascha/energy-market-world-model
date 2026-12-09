@@ -1,0 +1,339 @@
+metadata:
+  generated_at_utc: '2026-12-09T03:23:44.737477+00:00'
+  purpose: Strictly post-event evaluation ground truth for National Champion Say-Do
+    accuracy.
+  anti_leakage_note: NEVER read by Layer 1, Layer 2A, Layer 2B, or run_rollout; evaluation-only.
+  n_events: 9
+  jodi_live_csv_entries: 0
+  audited_secondary_entries: 54
+events:
+  2022_03_us_spr_release:
+    announcement_date: '2022-03-31'
+    split: dev_pre2025
+    actors:
+      china_soes:
+        realized_delta_mbd: -0.1
+        pre_event_spare_capacity_mbd: 1.6
+        realized_delta_pct_spare: -0.0625
+        source: JODI-Oil CN GASDIES TOTEXPSB (Shanghai lockdown & tight export quotas)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.4
+        pre_event_spare_capacity_mbd: 1.2
+        realized_delta_pct_spare: 0.3333
+        source: IEA Collective Action 120M bbl emergency stock release (non-US IEA
+          share)
+      india_asian_refiners:
+        realized_delta_mbd: 0.18
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.2
+        source: JODI-Oil IN GASDIES TOTEXPSB (early Urals intake & diesel export ramp)
+      russia:
+        realized_delta_mbd: -0.85
+        pre_event_spare_capacity_mbd: 0.5
+        realized_delta_pct_spare: -1.0
+        source: IEA OMR / OPEC Secondary Sources (Apr-May 2022 post-invasion drop)
+      saudi_arabia:
+        realized_delta_mbd: 0.22
+        pre_event_spare_capacity_mbd: 2.0
+        realized_delta_pct_spare: 0.11
+        source: JODI-Oil SA CRUDEOIL INDPROD (Mar 10.30 -> Apr-May 10.52 mb/d)
+      us_producers_spr:
+        realized_delta_mbd: 0.75
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: 0.5
+        source: EIA WPSR / DOE SPR drawdown (Apr-May 2022 avg +0.75 mb/d SPR + shale)
+  2022_10_opec_2mbd_cut:
+    announcement_date: '2022-10-05'
+    split: dev_pre2025
+    actors:
+      china_soes:
+        realized_delta_mbd: 0.35
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: 0.2333
+        source: JODI-Oil CN GASDIES TOTEXPSB (large Sep/Nov MOFCOM export quota surge)
+      eu_iea_bloc:
+        realized_delta_mbd: -0.12
+        pre_event_spare_capacity_mbd: 1.1
+        realized_delta_pct_spare: -0.1091
+        source: IEA OMR / ARA stock-building ahead of Dec 2022 crude embargo
+      india_asian_refiners:
+        realized_delta_mbd: 0.15
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.1667
+        source: JODI-Oil IN GASDIES TOTEXPSB (elevated Q4 2022 diesel exports to Europe)
+      russia:
+        realized_delta_mbd: 0.08
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.1
+        source: OPEC MOMR / IEA OMR (Russian output held ~9.8-9.9 mb/d into Nov-Dec
+          2022)
+      saudi_arabia:
+        realized_delta_mbd: -0.52
+        pre_event_spare_capacity_mbd: 1.8
+        realized_delta_pct_spare: -0.2889
+        source: JODI-Oil SA CRUDEOIL INDPROD (Oct 10.96 -> Nov-Dec 10.44 mb/d)
+      us_producers_spr:
+        realized_delta_mbd: 0.18
+        pre_event_spare_capacity_mbd: 1.3
+        realized_delta_pct_spare: 0.1385
+        source: EIA WPSR (final SPR tranche + Permian output growth Oct-Dec 2022)
+  2023_02_eu_ru_diesel_ban:
+    announcement_date: '2023-02-05'
+    split: dev_pre2025
+    actors:
+      china_soes:
+        realized_delta_mbd: 0.24
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: 0.16
+        source: JODI-Oil CN GASDIES TOTEXPSB (strong Q1 2023 first-batch clean export
+          surge)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.22
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: 0.22
+        source: IEA OMR / ARA middle-distillate buffer drawdowns post-Feb 5 embargo
+      india_asian_refiners:
+        realized_delta_mbd: 0.28
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.3111
+        source: JODI-Oil IN GASDIES TOTEXPSB (surge in Jamnagar/Nayara diesel exports
+          to EU)
+      russia:
+        realized_delta_mbd: -0.18
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: -0.18
+        source: IEA OMR / Kpler seaborne diesel (rapid rerouting to Brazil/Turkey/Africa;
+          modest net drop)
+      saudi_arabia:
+        realized_delta_mbd: 0.02
+        pre_event_spare_capacity_mbd: 2.5
+        realized_delta_pct_spare: 0.008
+        source: JODI-Oil SA CRUDEOIL INDPROD (held steady ~10.45 mb/d Feb-Apr 2023)
+      us_producers_spr:
+        realized_delta_mbd: 0.12
+        pre_event_spare_capacity_mbd: 1.2
+        realized_delta_pct_spare: 0.1
+        source: EIA WPSR (USGC distillate exports & steady shale output Q1 2023)
+  2023_09_ru_diesel_ban:
+    announcement_date: '2023-09-21'
+    split: dev_pre2025
+    actors:
+      china_soes:
+        realized_delta_mbd: 0.18
+        pre_event_spare_capacity_mbd: 1.4
+        realized_delta_pct_spare: 0.1286
+        source: JODI-Oil CN GASDIES TOTEXPSB (3rd-batch 12Mt quota deployed into Oct-Nov
+          cracks)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.08
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0889
+        source: IEA OMR (modest commercial ARA stock draw without formal IEA SPR action)
+      india_asian_refiners:
+        realized_delta_mbd: 0.14
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.1556
+        source: JODI-Oil IN GASDIES TOTEXPSB (higher autumn diesel shipments west
+          of Suez)
+      russia:
+        realized_delta_mbd: -0.26
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: -0.2889
+        source: IEA OMR / Kpler (2-week full ban then partial Oct 6 lift -> ~-0.26
+          mb/d 2m avg)
+      saudi_arabia:
+        realized_delta_mbd: 0.0
+        pre_event_spare_capacity_mbd: 3.1
+        realized_delta_pct_spare: 0.0
+        source: JODI-Oil SA CRUDEOIL INDPROD (held 1.0 mb/d voluntary cut flat at
+          ~9.0 mb/d)
+      us_producers_spr:
+        realized_delta_mbd: 0.1
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.125
+        source: EIA WPSR (no SPR release; steady US crude +0.10 mb/d & high USGC diesel
+          runs)
+  2025_01_us_ru_shadow_sanctions:
+    announcement_date: '2025-01-10'
+    split: test_post_cutoff
+    actors:
+      china_soes:
+        realized_delta_mbd: -0.08
+        pre_event_spare_capacity_mbd: 1.6
+        realized_delta_pct_spare: -0.05
+        source: IEA OMR (Shandong/state port vessel screening temporarily slowed intake/runs)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.04
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0444
+        source: IEA OMR (slight commercial draw; no emergency stock action)
+      india_asian_refiners:
+        realized_delta_mbd: -0.1
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: -0.1
+        source: IEA OMR (Indian refiners briefly paused sanctioned-tanker spot buys
+          in Jan-Feb 2025)
+      russia:
+        realized_delta_mbd: -0.22
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: -0.2444
+        source: IEA OMR / OPEC MOMR (initial tanker bottlenecks ~-0.22 mb/d Jan-Mar
+          2025)
+      saudi_arabia:
+        realized_delta_mbd: 0.02
+        pre_event_spare_capacity_mbd: 3.0
+        realized_delta_pct_spare: 0.0067
+        source: JODI-Oil / OPEC MOMR (held ~9.0 mb/d steady during Q1 2025 OPEC+ pause)
+      us_producers_spr:
+        realized_delta_mbd: 0.05
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0556
+        source: EIA STEO (gradual US output edge higher; SPR refill ongoing)
+  2025_04_opec_accelerated_unwind:
+    announcement_date: '2025-04-03'
+    split: test_post_cutoff
+    actors:
+      china_soes:
+        realized_delta_mbd: 0.05
+        pre_event_spare_capacity_mbd: 1.6
+        realized_delta_pct_spare: 0.0312
+        source: IEA OMR (opportunistic strategic crude stockpiling on lower crude
+          prices)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.0
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0
+        source: IEA OMR (no policy intervention during supply-driven price decline)
+      india_asian_refiners:
+        realized_delta_mbd: 0.1
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: 0.1
+        source: IEA OMR (higher refinery runs capturing cheaper crude feedstock)
+      russia:
+        realized_delta_mbd: 0.06
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0667
+        source: OPEC MOMR Secondary Sources (modest Russian increase under May-Jun
+          quota step)
+      saudi_arabia:
+        realized_delta_mbd: 0.24
+        pre_event_spare_capacity_mbd: 3.0
+        realized_delta_pct_spare: 0.08
+        source: OPEC MOMR / JODI-Oil (Saudi led accelerated May-Jun 2025 OPEC+ quota
+          unwind)
+      us_producers_spr:
+        realized_delta_mbd: -0.05
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: -0.0556
+        source: EIA STEO (slower Permian completion pace as WTI fell toward ~$60/bbl)
+  2025_10_us_rosneft_lukoil_sanctions:
+    announcement_date: '2025-10-22'
+    split: test_post_cutoff
+    actors:
+      china_soes:
+        realized_delta_mbd: -0.06
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: -0.04
+        source: IEA OMR (state majors paused direct Rosneft/Lukoil lifts pending compliance
+          review)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.06
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0667
+        source: IEA OMR (commercial distillate drawdowns amid Q4 tightening)
+      india_asian_refiners:
+        realized_delta_mbd: -0.14
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: -0.14
+        source: IEA OMR (temporary dip in Russian crude lifts while pivoting to Middle
+          East/USGC)
+      russia:
+        realized_delta_mbd: -0.35
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: -0.4375
+        source: IEA OMR / OPEC Secondary Sources (direct Rosneft/Lukoil blocking friction
+          Nov-Dec 2025)
+      saudi_arabia:
+        realized_delta_mbd: 0.15
+        pre_event_spare_capacity_mbd: 2.5
+        realized_delta_pct_spare: 0.06
+        source: OPEC MOMR / JODI-Oil (Saudi/Gulf producers stepped up term allocations
+          to Asia)
+      us_producers_spr:
+        realized_delta_mbd: 0.06
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.075
+        source: EIA STEO (USGC export arbitrage pickup; no emergency SPR drawdown)
+  2026_03_opec_resume_unwind:
+    announcement_date: '2026-03-01'
+    split: test_post_cutoff
+    actors:
+      china_soes:
+        realized_delta_mbd: 0.06
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: 0.04
+        source: IEA OMR (steady spring refinery runs & clean product exports)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.0
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.0
+        source: IEA OMR (neutral strategic stock posture)
+      india_asian_refiners:
+        realized_delta_mbd: 0.08
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: 0.08
+        source: IEA OMR (strong pre-monsoon refining utilization and regional exports)
+      russia:
+        realized_delta_mbd: 0.04
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.05
+        source: OPEC MOMR Secondary Sources (modest Apr-May 2026 quota step)
+      saudi_arabia:
+        realized_delta_mbd: 0.14
+        pre_event_spare_capacity_mbd: 2.4
+        realized_delta_pct_spare: 0.0583
+        source: OPEC MOMR / EIA STEO (resumed Apr-May 2026 voluntary-cut unwind tranche)
+      us_producers_spr:
+        realized_delta_mbd: 0.02
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.025
+        source: EIA STEO (flat-to-slightly-higher US crude production Q2 2026)
+  2026_09_us_sanctioning_ru_iran_act:
+    announcement_date: '2026-09-18'
+    split: test_post_cutoff
+    actors:
+      china_soes:
+        realized_delta_mbd: -0.1
+        pre_event_spare_capacity_mbd: 1.5
+        realized_delta_pct_spare: -0.0667
+        source: IEA OMR (tariff compliance caution reduced third-party sanctioned
+          lifts)
+      eu_iea_bloc:
+        realized_delta_mbd: 0.1
+        pre_event_spare_capacity_mbd: 0.9
+        realized_delta_pct_spare: 0.1111
+        source: IEA OMR (commercial reserve buffer draws during Q4 tightening)
+      india_asian_refiners:
+        realized_delta_mbd: -0.16
+        pre_event_spare_capacity_mbd: 1.0
+        realized_delta_pct_spare: -0.16
+        source: IEA OMR (sharp secondary-tariff caution shifted Indian procurement
+          to Gulf/US)
+      russia:
+        realized_delta_mbd: -0.45
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: -0.5625
+        source: EIA STEO / IEA OMR (secondary-tariff threat curtailed non-compliant
+          seaborne lifts Oct-Nov 2026)
+      saudi_arabia:
+        realized_delta_mbd: 0.25
+        pre_event_spare_capacity_mbd: 2.4
+        realized_delta_pct_spare: 0.1042
+        source: OPEC MOMR / EIA STEO (Saudi/UAE spare capacity deployed to backfill
+          Asian buyers)
+      us_producers_spr:
+        realized_delta_mbd: 0.12
+        pre_event_spare_capacity_mbd: 0.8
+        realized_delta_pct_spare: 0.15
+        source: EIA WPSR (higher US crude & USGC diesel exports into tighter Atlantic
+          market)

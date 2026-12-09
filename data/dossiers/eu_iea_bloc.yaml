@@ -1,0 +1,63 @@
+actor_id: "eu_iea_bloc"
+display_name: "European Union & IEA Consuming Bloc (Strategic Reserves & Embargo Policy)"
+structural_snapshots:
+  - as_of_date: "2022-03-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.2
+    export_dependency: "low"
+    sanction_exposure: "high"
+    notes: "Net importer of ~1.0 mb/d Russian middle distillates; IEA member nations hold >1.5B bbl of emergency public stocks enabling coordinated SPR drawdowns."
+  - as_of_date: "2022-09-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.1
+    export_dependency: "low"
+    sanction_exposure: "high"
+    notes: "Pre-building ARA diesel inventories ahead of Feb 2023 Russian product embargo while diversifying imports toward US Gulf Coast, Middle East, and India."
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.0
+    export_dependency: "low"
+    sanction_exposure: "high"
+    notes: "EU embargo on Russian seaborne crude active since Dec 2022; ARA distillate stocks elevated ahead of Feb 5 refined-product ban, offering short-term buffer."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "European diesel supply rebalanced via USGC, Middle East, and Indian refiners, but low European refinery capacity leaves ARA cracks sensitive to autumn export bans."
+  - as_of_date: "2024-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Subdued European industrial diesel demand and steady Middle East/USGC imports keep ARA inventories balanced; IEA retains emergency stock-release optionality."
+  - as_of_date: "2025-10-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Tightening EU scrutiny of shadow-fleet tankers and refined products blended from sanctioned crude; strategic stock obligations maintained at 90 days of net imports."
+  - as_of_date: "2026-02-20"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "low"
+    sanction_exposure: "medium"
+    notes: "Structural refinery closures in Northwest Europe keep the bloc structurally short middle distillates and reliant on long-haul seaborne diesel imports."
+historical_statements:
+  - as_of_date: "2022-03-01"
+    summary: "IEA member countries agreed to release an initial 60M bbl of emergency oil reserves and pledged further coordinated action if disruptions intensify."
+  - as_of_date: "2022-06-03"
+    summary: "EU Council adopted the sixth sanctions package phasing out seaborne Russian crude by Dec 2022 and refined petroleum products by Feb 5, 2023."
+  - as_of_date: "2023-01-25"
+    summary: "European Commission and G7 finalized $100/bbl price cap on premium Russian refined products to preserve third-country diesel flows while curbing Kremlin revenue."
+  - as_of_date: "2024-12-16"
+    summary: "EU adopted its 15th sanctions package targeting additional shadow-fleet oil tankers transporting sanctioned crude and refined fuels."
+  - as_of_date: "2025-07-18"
+    summary: "EU tightened maritime compliance rules on third-country refined-product imports derived from sanctioned crude feedstocks."
+compliance_track_record:
+  - as_of_date: "2022-03-01"
+    announced_vs_actual: "IEA emergency stock drawdowns execute reliably over 2-6 month windows; EU member-state compliance with seaborne embargoes is high."
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "Direct Russian seaborne crude imports fell >90% on schedule, while European buyers rapidly expanded imports of Middle East, US, and Indian diesel."
+  - as_of_date: "2024-12-31"
+    announced_vs_actual: "Maintains strict direct embargo compliance while indirectly absorbing re-exported global middle distillates via commercial arbitrage."

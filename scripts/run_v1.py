@@ -61,10 +61,12 @@ from src.baselines.arx_garch import run_arx_garch_baseline
 from src.baselines.direct_llm import run_direct_llm_baseline
 from src.engine.market_engine import DEFAULT_ENGINE_YAML, EngineParams
 from src.eval.metrics import (
+    DEFAULT_REALIZED_DELTAS_YAML,
     STANCE_IMPLIED_DELTA,
     EventMetrics,
     evaluate_rollout,
     load_ground_truth_states,
+    load_realized_champion_deltas,
 )
 from src.eval.uncertainty import (
     UncertaintyDecomposition,
@@ -121,6 +123,8 @@ ACTOR_DISPLAY_NAMES: dict[str, str] = {
     "russia": "Russia",
     "us_producers_spr": "US Shale / SPR",
     "china_soes": "China SOEs",
+    "eu_iea_bloc": "EU / IEA Bloc",
+    "india_asian_refiners": "India / Asian Ref.",
 }
 
 PALETTE = {
@@ -210,6 +214,7 @@ def _summarize_metrics(metrics_list: list[EventMetrics]) -> dict[str, Any]:
             "cot_corr_managed_money": None,
             "cot_corr_mean": None,
             "say_do_gap": None,
+            "say_do_realized_error": None,
             "champion_confidence": None,
         }
 
@@ -232,19 +237,25 @@ def _summarize_metrics(metrics_list: list[EventMetrics]) -> dict[str, Any]:
         "cot_corr_managed_money": _mean_opt([m.cot_flow_corr_managed_money for m in metrics_list]),
         "cot_corr_mean": _mean_opt([m.cot_flow_corr_mean for m in metrics_list]),
         "say_do_gap": _mean_opt([m.say_do_gap_mean_abs for m in metrics_list]),
+        "say_do_realized_error": _mean_opt([m.say_do_realized_error for m in metrics_list]),
         "champion_confidence": _mean_opt([m.mean_champion_confidence for m in metrics_list]),
     }
 
 
 def _compute_champion_say_do_stats(
     rollouts_by_event: dict[str, list[RolloutResult]],
+    realized_deltas_by_event: dict[str, dict[str, float]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Aggregate National Champion Say-Do behavior across all events (per actor & per event-actor)."""
+    """Aggregate National Champion Say-Do behavior and realized physical error across all events."""
+    realized_map = realized_deltas_by_event or {}
     actor_records: dict[str, list[Any]] = {}
+    actor_realized_vals: dict[str, list[float]] = {}
+    actor_realized_errs: dict[str, list[float]] = {}
     event_actor_rows: list[dict[str, Any]] = []
 
     for eid, rlist in rollouts_by_event.items():
         per_actor_ev: dict[str, list[Any]] = {}
+        ev_real = realized_map.get(eid, {})
         for r in rlist:
             for week_acts in r.champion_actions.values():
                 for act in week_acts:
@@ -256,6 +267,12 @@ def _compute_champion_say_do_stats(
             says = [STANCE_IMPLIED_DELTA.get(a.public_stance, 0.0) for a in acts]
             dos = [a.actual_supply_delta_pct_spare for a in acts]
             gaps = [abs(s - d) for s, d in zip(says, dos)]
+            mean_do = float(np.mean(dos))
+            real_val = ev_real.get(actor)
+            real_err = abs(mean_do - float(real_val)) if real_val is not None else None
+            if real_val is not None:
+                actor_realized_vals.setdefault(actor, []).append(float(real_val))
+                actor_realized_errs.setdefault(actor, []).append(float(real_err))  # type: ignore[arg-type]
             event_actor_rows.append(
                 {
                     "event_id": eid,
@@ -263,7 +280,9 @@ def _compute_champion_say_do_stats(
                     "n_actions": len(acts),
                     "top_stance": stances.most_common(1)[0][0],
                     "mean_say": round(float(np.mean(says)), 3),
-                    "mean_do": round(float(np.mean(dos)), 3),
+                    "mean_do": round(mean_do, 3),
+                    "realized_delta": round(float(real_val), 3) if real_val is not None else None,
+                    "realized_error": round(float(real_err), 3) if real_err is not None else None,
                     "mean_abs_gap": round(float(np.mean(gaps)), 3),
                     "top_redirect": redirects.most_common(1)[0][0],
                     "mean_confidence": round(float(np.mean([a.confidence for a in acts])), 3),
@@ -271,7 +290,14 @@ def _compute_champion_say_do_stats(
             )
 
     actor_summary: list[dict[str, Any]] = []
-    ordered_actors = ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+    ordered_actors = [
+        "saudi_arabia",
+        "russia",
+        "us_producers_spr",
+        "china_soes",
+        "eu_iea_bloc",
+        "india_asian_refiners",
+    ]
     extras = [a for a in sorted(actor_records.keys()) if a not in ordered_actors]
     for actor in ordered_actors + extras:
         acts = actor_records.get(actor, [])
@@ -282,6 +308,8 @@ def _compute_champion_say_do_stats(
         says = [STANCE_IMPLIED_DELTA.get(a.public_stance, 0.0) for a in acts]
         dos = [a.actual_supply_delta_pct_spare for a in acts]
         gaps = [abs(s - d) for s, d in zip(says, dos)]
+        r_vals = actor_realized_vals.get(actor, [])
+        r_errs = actor_realized_errs.get(actor, [])
         n = len(acts)
         actor_summary.append(
             {
@@ -291,6 +319,8 @@ def _compute_champion_say_do_stats(
                 "top_stance": stances.most_common(1)[0][0],
                 "mean_say": round(float(np.mean(says)), 3),
                 "mean_do": round(float(np.mean(dos)), 3),
+                "mean_realized": round(float(np.mean(r_vals)), 3) if r_vals else None,
+                "mean_realized_error": round(float(np.mean(r_errs)), 3) if r_errs else None,
                 "mean_abs_gap": round(float(np.mean(gaps)), 3),
                 "redirect_low_pct": round(100.0 * redirects.get("low", 0) / n, 1),
                 "redirect_medium_pct": round(100.0 * redirects.get("medium", 0) / n, 1),
@@ -507,6 +537,7 @@ def run_v1_suite(
             logger.info("Finished model '%s': %s", alias, client.stats)
 
     # 3. Evaluate metrics & cross-model uncertainty decompositions
+    realized_deltas_by_event = load_realized_champion_deltas(DEFAULT_REALIZED_DELTAS_YAML)
     metrics_by_variant: dict[str, dict[str, EventMetrics]] = {}
     decompositions: dict[str, UncertaintyDecomposition] = {}
     ensemble_rollouts: dict[str, RolloutResult] = {}
@@ -525,19 +556,24 @@ def run_v1_suite(
     for ev in events:
         eid = ev.event_id
         actual = actual_by_event[eid]
+        ev_realized = realized_deltas_by_event.get(eid)
 
         # Per-model EMWM & Direct LLM (average across seeds per model if K>1)
         for alias in models:
             m_runs = emwm_named[eid][alias]
             m_rep = m_runs[0] if len(m_runs) == 1 else _build_ensemble_rollout(eid, m_runs, label=f"emwm:{alias}")
-            metrics_by_variant[f"emwm:{alias}"][eid] = evaluate_rollout(m_rep, actual)
+            metrics_by_variant[f"emwm:{alias}"][eid] = evaluate_rollout(
+                m_rep, actual, realized_champion_deltas=ev_realized
+            )
             metrics_by_variant[f"direct:{alias}"][eid] = evaluate_rollout(direct_named[eid][alias], actual)
 
         # Full cross-model + multi-seed ensemble & Law-of-Total-Variance decomposition
         all_runs = [r for rs in emwm_named[eid].values() for r in rs]
         ens = _build_ensemble_rollout(eid, all_runs, label="emwm_ensemble")
         ensemble_rollouts[eid] = ens
-        metrics_by_variant["emwm_ensemble"][eid] = evaluate_rollout(ens, actual)
+        metrics_by_variant["emwm_ensemble"][eid] = evaluate_rollout(
+            ens, actual, realized_champion_deltas=ev_realized
+        )
         decompositions[eid] = decompose_rollout_uncertainty(emwm_named[eid], actual_states=actual)
 
         # ARX/GARCH
@@ -545,13 +581,19 @@ def run_v1_suite(
 
         # Memorization audit (dev_pre2025)
         if eid in emwm_anon:
-            metrics_by_variant["emwm_anon"][eid] = evaluate_rollout(emwm_anon[eid][0], actual)
+            metrics_by_variant["emwm_anon"][eid] = evaluate_rollout(
+                emwm_anon[eid][0], actual, realized_champion_deltas=ev_realized
+            )
             metrics_by_variant["direct_anon"][eid] = evaluate_rollout(direct_anon[eid], actual)
 
         # Ablations
         if not skip_ablations:
-            metrics_by_variant["ablation_no_dossiers"][eid] = evaluate_rollout(ablation_no_dossiers[eid], actual)
-            metrics_by_variant["ablation_no_constraints"][eid] = evaluate_rollout(ablation_no_constraints[eid], actual)
+            metrics_by_variant["ablation_no_dossiers"][eid] = evaluate_rollout(
+                ablation_no_dossiers[eid], actual, realized_champion_deltas=ev_realized
+            )
+            metrics_by_variant["ablation_no_constraints"][eid] = evaluate_rollout(
+                ablation_no_constraints[eid], actual, realized_champion_deltas=ev_realized
+            )
 
     # 4. Calibration & UCB report
     uncertainty_cal = compute_uncertainty_calibration(list(decompositions.values()))
@@ -578,7 +620,9 @@ def run_v1_suite(
 
     # 5. National Champion Say-Do summary across all named primary+secondary rollouts
     champ_rollouts = {ev.event_id: emwm_named[ev.event_id][primary_model] for ev in events}
-    actor_say_do, event_actor_say_do = _compute_champion_say_do_stats(champ_rollouts)
+    actor_say_do, event_actor_say_do = _compute_champion_say_do_stats(
+        champ_rollouts, realized_deltas_by_event=realized_deltas_by_event
+    )
 
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -798,27 +842,40 @@ def generate_fig2_cot_and_say_do(bundle: dict[str, Any], out_path: Path) -> Path
     ax01.grid(alpha=0.25)
     ax01.legend(fontsize=7.5, ncol=2)
 
-    # --- Panel C (Bottom-Left): National Champion Say vs. Do ---
+    # --- Panel C (Bottom-Left): National Champion Say vs. Do vs. Realized JODI/IEA ---
     ax10 = axes[1, 0]
     actor_stats: list[dict[str, Any]] = bundle["actor_say_do"]
     if actor_stats:
         a_labels = [a["display_name"] for a in actor_stats]
         say_vals = [a["mean_say"] for a in actor_stats]
         do_vals = [a["mean_do"] for a in actor_stats]
-        gap_vals = [a["mean_abs_gap"] for a in actor_stats]
+        has_real = any(a.get("mean_realized") is not None for a in actor_stats)
         xa = np.arange(len(a_labels))
-        ax10.bar(xa - 0.2, say_vals, width=0.36, color="#64748B", label='Implied "Say" (Public Stance)')
-        ax10.bar(xa + 0.2, do_vals, width=0.36, color="#1D4ED8", label='Actual "Do" (% Spare Capacity)')
+        if has_real:
+            real_vals = [a.get("mean_realized") or 0.0 for a in actor_stats]
+            err_vals = [a.get("mean_realized_error") for a in actor_stats]
+            bw = 0.26
+            ax10.bar(xa - bw, say_vals, width=bw, color="#64748B", label='Implied "Say"')
+            ax10.bar(xa, do_vals, width=bw, color="#1D4ED8", label='Sim "Do" (% Spare)')
+            ax10.bar(xa + bw, real_vals, width=bw, color="#059669", label="Realized (JODI/IEA)")
+            for i, err in enumerate(err_vals):
+                top_y = max(say_vals[i], do_vals[i], real_vals[i], 0.0) + 0.05
+                tag_txt = f"MAE={err:.2f}" if err is not None else f"|Gap|={actor_stats[i]['mean_abs_gap']:.2f}"
+                ax10.text(xa[i], top_y, tag_txt, ha="center", va="bottom", fontsize=8, fontweight="bold", color="#B91C1C")
+        else:
+            gap_vals = [a["mean_abs_gap"] for a in actor_stats]
+            ax10.bar(xa - 0.2, say_vals, width=0.36, color="#64748B", label='Implied "Say" (Public Stance)')
+            ax10.bar(xa + 0.2, do_vals, width=0.36, color="#1D4ED8", label='Actual "Do" (% Spare Capacity)')
+            for i, g in enumerate(gap_vals):
+                top_y = max(say_vals[i], do_vals[i], 0.0) + 0.06
+                ax10.text(xa[i], top_y, f"|Gap|={g:.2f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#B91C1C")
         ax10.axhline(0.0, color="#374151", linewidth=0.9)
-        for i, g in enumerate(gap_vals):
-            top_y = max(say_vals[i], do_vals[i], 0.0) + 0.06
-            ax10.text(xa[i], top_y, f"|Gap|={g:.2f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#B91C1C")
         ax10.set_xticks(xa)
-        ax10.set_xticklabels(a_labels, fontsize=9)
-        ax10.set_ylim(-0.65, 0.75)
-        ax10.legend(fontsize=8.5, loc="lower right")
+        ax10.set_xticklabels(a_labels, fontsize=8.5)
+        ax10.set_ylim(-0.65, 0.78)
+        ax10.legend(fontsize=8, loc="lower right")
     ax10.set_ylabel("Normalized Supply Signal / Delta", fontsize=9.5)
-    ax10.set_title("C. National Champion Say–Do Gap Across Events", fontsize=10.5, fontweight="bold")
+    ax10.set_title("C. National Champion Say–Do vs. Realized Supply", fontsize=10.5, fontweight="bold")
     ax10.grid(axis="y", alpha=0.25)
 
     # --- Panel D (Bottom-Right): Export Redirect Intent Mix & Confidence ---
@@ -1042,8 +1099,8 @@ def generate_tables(
         "",
         "## 1A. Main Model Benchmark (All Events vs. Strictly Post-Cutoff 2025–2026)",
         "",
-        "| Model / Variant | Split | N | WTI RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Flow Corr | Say–Do Gap |",
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Model / Variant | Split | N | WTI RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Flow Corr | Say–Do Gap | Say–Do Realized Err |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
 
     csv_rows: list[dict[str, Any]] = []
@@ -1061,7 +1118,8 @@ def generate_tables(
                 f"{_fmt_usd(s['wti_rmse'])} | {_fmt_usd(s['crack_rmse'])} | "
                 f"{_fmt_pct(s['wti_1w_dir_acc'])} | {_fmt_pct(s['wti_8w_dir_acc'])} | "
                 f"{_fmt_signed(s['cot_corr_mean'])} | "
-                f"{_fmt_float(s['say_do_gap'])} |"
+                f"{_fmt_float(s['say_do_gap'])} | "
+                f"{_fmt_float(s['say_do_realized_error'])} |"
             )
             csv_rows.append({"section": "1A_benchmark", "variant": var_key, "split": split_label, **s})
 
@@ -1109,8 +1167,8 @@ def generate_tables(
                 "",
                 f"## 1C. Grounding & Constraint Ablation Comparison (`{primary}`)",
                 "",
-                "| Variant | Split | WTI RMSE | Δ WTI vs. Full | Crack RMSE | Δ Crack vs. Full | COT Flow Corr | Say–Do Gap |",
-                "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+                "| Variant | Split | WTI RMSE | Δ WTI vs. Full | Crack RMSE | Δ Crack vs. Full | COT Flow Corr | Say–Do Gap | Say–Do Realized Err |",
+                "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
             ]
         )
         for split_label, id_filter in (("All 9 Events", None), ("Post-Cutoff 2025–26", post_ids)):
@@ -1128,7 +1186,7 @@ def generate_tables(
                 md.append(
                     f"| {v_lbl} | {split_label} | {_fmt_usd(sv['wti_rmse'])} | {dwti:+.2f} | "
                     f"{_fmt_usd(sv['crack_rmse'])} | {dcrk:+.2f} | {_fmt_signed(sv['cot_corr_mean'])} | "
-                    f"{_fmt_float(sv['say_do_gap'])} |"
+                    f"{_fmt_float(sv['say_do_gap'])} | {_fmt_float(sv['say_do_realized_error'])} |"
                 )
 
     # --- Section 1D: Per-Event Breakdown ---
@@ -1174,13 +1232,14 @@ def generate_tables(
         "",
         "## Aggregate Say–Do Behavior by National Champion",
         "",
-        "| National Champion | Actions | Dominant Public Stance | Mean Implied \"Say\" | Mean Actual \"Do\" (% Spare) | Mean |Say–Do Gap| | High Redirect % | Mean Confidence |",
-        "| :--- | ---: | :---: | ---: | ---: | ---: | ---: | ---: |",
+        "| National Champion | Actions | Dominant Public Stance | Mean Implied \"Say\" | Mean Sim \"Do\" (% Spare) | Realized (JODI/IEA) | Realized MAE | Mean |Say–Do Gap| | High Redirect % | Mean Confidence |",
+        "| :--- | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in bundle["actor_say_do"]:
         sd_lines.append(
             f"| **{row['display_name']}** (`{row['actor']}`) | {row['n_actions']} | `{row['top_stance']}` | "
-            f"{row['mean_say']:+.3f} | {row['mean_do']:+.3f} | **{row['mean_abs_gap']:.3f}** | "
+            f"{row['mean_say']:+.3f} | {row['mean_do']:+.3f} | {_fmt_signed(row.get('mean_realized'))} | "
+            f"**{_fmt_float(row.get('mean_realized_error'))}** | {row['mean_abs_gap']:.3f} | "
             f"{row['redirect_high_pct']:.1f}% | {row['mean_confidence']:.3f} |"
         )
 
@@ -1189,14 +1248,15 @@ def generate_tables(
             "",
             "## Per-Event National Champion Responses",
             "",
-            "| Event ID | Actor | Dominant Stance | Mean Say | Mean Do | Mean |Gap| | Redirect Intent | Confidence |",
-            "| :--- | :--- | :---: | ---: | ---: | ---: | :---: | ---: |",
+            "| Event ID | Actor | Dominant Stance | Mean Say | Mean Do | Realized (JODI/IEA) | Realized |Err| | Mean |Gap| | Redirect Intent | Confidence |",
+            "| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: |",
         ]
     )
     for row in bundle["event_actor_say_do"]:
         sd_lines.append(
             f"| `{row['event_id']}` | `{row['actor']}` | `{row['top_stance']}` | "
-            f"{row['mean_say']:+.3f} | {row['mean_do']:+.3f} | {row['mean_abs_gap']:.3f} | "
+            f"{row['mean_say']:+.3f} | {row['mean_do']:+.3f} | {_fmt_signed(row.get('realized_delta'))} | "
+            f"{_fmt_float(row.get('realized_error'))} | {row['mean_abs_gap']:.3f} | "
             f"`{row['top_redirect']}` | {row['mean_confidence']:.3f} |"
         )
 

@@ -1,18 +1,25 @@
 """Unit tests for ARX/GARCH baseline, Direct LLM baseline, and shared evaluation harness."""
 
+from datetime import date
 import math
 from pathlib import Path
 
+import pandas as pd
+
+from scripts.download_jodi import compute_jodi_event_delta_mbd
+from src.agents.champions import DEFAULT_DOSSIERS_DIR, ChampionAgentPopulation, load_champion_dossiers
 from src.baselines.arx_garch import run_arx_garch_baseline
 from src.baselines.direct_llm import run_direct_llm_baseline
 from src.eval.metrics import (
+    DEFAULT_REALIZED_DELTAS_YAML,
     compare_models_on_event,
     evaluate_rollout,
     format_metrics_table,
     load_ground_truth_states,
+    load_realized_champion_deltas,
 )
 from src.llm.client import LLMClient
-from src.simulation.rollout import get_event_by_id
+from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
 
 
 def test_arx_garch_baseline_pre_event_only_and_valid_schema() -> None:
@@ -66,12 +73,64 @@ def test_shared_eval_harness_compares_all_three_models(tmp_path: Path) -> None:
     assert m_by_key["arx_garch"].say_do_gap_mean_abs is None
     emwm_metrics = next(m for m in metrics if not m.model_name.startswith(("direct_llm:", "arx_garch")))
     assert emwm_metrics.say_do_gap_mean_abs is not None
+    assert emwm_metrics.say_do_realized_error is not None and math.isfinite(emwm_metrics.say_do_realized_error)
     assert emwm_metrics.cot_flow_corr_mean is not None
 
     table = format_metrics_table(metrics)
     assert "| Model |" in table
+    assert "Say-Do Realized Err" in table
     assert "arx_garch" in table
     assert "direct_llm:" in table
+
+
+def test_v2_six_actor_roster_anonymization_and_jodi_realized_error(tmp_path: Path) -> None:
+    """Verify expanded 6-actor Layer 2A roster runs cleanly, anonymizes new actors, and scores JODI realized error."""
+    event = get_event_by_id("2023_02_eu_ru_diesel_ban")
+    init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date)
+    actual = load_ground_truth_states(event, horizon_weeks=4)
+    realized = load_realized_champion_deltas(DEFAULT_REALIZED_DELTAS_YAML)[event.event_id]
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "six_actors.sqlite") as client:
+        res = run_rollout(
+            event,
+            init_state,
+            client,
+            mode="named",
+            horizon_weeks=4,
+            seed=42,
+            initial_stocks_kbbl=init_stocks,
+            initial_cot_total_oi=init_oi,
+            expand_v2_champions=True,
+        )
+        actors_t0 = [a.actor for a in res.champion_actions[0]]
+        assert len(actors_t0) == 6
+        assert "eu_iea_bloc" in actors_t0
+        assert "india_asian_refiners" in actors_t0
+
+        m = evaluate_rollout(res, actual, realized_champion_deltas=realized)
+        assert m.say_do_realized_error is not None
+        assert 0.0 <= m.say_do_realized_error <= 2.0
+
+        # Verify anonymization of the 2 new actors
+        dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=event.announcement_date)
+        pop = ChampionAgentPopulation(client, dossiers, prompt_style="v2")
+        for aid, forbidden in (("eu_iea_bloc", "European Union"), ("india_asian_refiners", "Reliance")):
+            s_p, u_p = pop._build_prompts(aid, event, init_state, week_idx=0, mode="anonymized", initial_wti=init_state.wti_price)
+            assert forbidden not in (s_p + u_p)
+
+    # Verify JODI monthly CSV delta calculation (2m post minus 2m pre, KBD -> mb/d)
+    jodi_df = pd.DataFrame(
+        [
+            {"REF_AREA": "SA", "TIME_PERIOD": "2022-08", "ENERGY_PRODUCT": "CRUDEOIL", "FLOW_BREAKDOWN": "INDPROD", "UNIT_MEASURE": "KBD", "OBS_VALUE": 11000},
+            {"REF_AREA": "SA", "TIME_PERIOD": "2022-09", "ENERGY_PRODUCT": "CRUDEOIL", "FLOW_BREAKDOWN": "INDPROD", "UNIT_MEASURE": "KBD", "OBS_VALUE": 11000},
+            {"REF_AREA": "SA", "TIME_PERIOD": "2022-11", "ENERGY_PRODUCT": "CRUDEOIL", "FLOW_BREAKDOWN": "INDPROD", "UNIT_MEASURE": "KBD", "OBS_VALUE": 10500},
+            {"REF_AREA": "SA", "TIME_PERIOD": "2022-12", "ENERGY_PRODUCT": "CRUDEOIL", "FLOW_BREAKDOWN": "INDPROD", "UNIT_MEASURE": "KBD", "OBS_VALUE": 10500},
+        ]
+    )
+    delta_mbd = compute_jodi_event_delta_mbd(
+        jodi_df, iso2_codes=("SA",), product="CRUDEOIL", flow="INDPROD", announcement_date=date(2022, 10, 5)
+    )
+    assert delta_mbd is not None and math.isclose(delta_mbd, -0.5, abs_tol=1e-6)
 
 
 def test_perfect_forecast_gets_zero_rmse() -> None:

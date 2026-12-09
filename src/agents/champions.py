@@ -30,11 +30,18 @@ REDIRECT_MITIGATION_WEIGHTS: dict[str, float] = {
     "high": 0.45,
 }
 
+V2_EXTRA_CHAMPION_ACTORS: tuple[str, ...] = (
+    "eu_iea_bloc",
+    "india_asian_refiners",
+)
+
 ANONYMIZED_ACTOR_LABELS: dict[str, str] = {
     "saudi_arabia": "Swing Exporter A",
     "russia": "Sanctioned Exporter B",
     "us_producers_spr": "Private Producer & Strategic Reserve Bloc C",
     "china_soes": "Major Importer & State Refining Bloc D",
+    "eu_iea_bloc": "Consuming & Strategic Reserve Bloc E",
+    "india_asian_refiners": "Swing Refining & Arbitrage Hub F",
 }
 
 

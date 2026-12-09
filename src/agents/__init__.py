@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 _CHAMP_EXPORTS = {
+    "ANONYMIZED_ACTOR_LABELS",
     "DEFAULT_DOSSIERS_DIR",
+    "V2_EXTRA_CHAMPION_ACTORS",
     "ChampionAgentPopulation",
     "compute_export_redirect_mitigation",
     "latest_spare_capacity_mbd",

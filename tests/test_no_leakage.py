@@ -11,11 +11,18 @@ Verifies for EVERY event in data/events/golden_events.yaml:
 """
 
 from datetime import date
+import math
+from pathlib import Path
 import re
 
 import pandas as pd
 
-from src.agents.champions import DEFAULT_DOSSIERS_DIR, load_champion_dossiers
+from src.agents.champions import (
+    DEFAULT_DOSSIERS_DIR,
+    V2_EXTRA_CHAMPION_ACTORS,
+    load_champion_dossiers,
+)
+from src.eval.metrics import DEFAULT_REALIZED_DELTAS_YAML, load_realized_champion_deltas
 from src.simulation.rollout import DEFAULT_PANEL_PARQUET, load_golden_events
 
 POST_CUTOFF_DATE = date(2025, 1, 1)
@@ -69,8 +76,11 @@ def test_zero_future_dated_dossier_facts_for_every_event() -> None:
     events = load_golden_events()
     for ev in events:
         dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=ev.announcement_date)
-        for actor_id in ev.affected_actors:
-            assert actor_id in dossiers, f"Missing dossier for affected actor '{actor_id}' on {ev.event_id}."
+        required_actors = list(ev.affected_actors) + [
+            a for a in V2_EXTRA_CHAMPION_ACTORS if a not in ev.affected_actors
+        ]
+        for actor_id in required_actors:
+            assert actor_id in dossiers, f"Missing dossier for actor '{actor_id}' on {ev.event_id}."
             d = dossiers[actor_id]
             assert len(d.structural_snapshots) >= 1, (
                 f"Actor '{actor_id}' has 0 pre-event structural snapshots before {ev.announcement_date} ({ev.event_id})."
@@ -87,6 +97,29 @@ def test_zero_future_dated_dossier_facts_for_every_event() -> None:
                 assert rec.as_of_date < ev.announcement_date, (
                     f"Leakage: {actor_id} compliance record {rec.as_of_date} >= {ev.announcement_date} ({ev.event_id})."
                 )
+
+
+def test_realized_champion_deltas_integrity_and_zero_agent_leakage() -> None:
+    """Verify champion_realized_deltas.yaml covers all events/actors and is NEVER read by agents or rollout."""
+    assert DEFAULT_REALIZED_DELTAS_YAML.exists(), f"Missing {DEFAULT_REALIZED_DELTAS_YAML}"
+    deltas = load_realized_champion_deltas(DEFAULT_REALIZED_DELTAS_YAML)
+    events = load_golden_events()
+
+    for ev in events:
+        assert ev.event_id in deltas, f"Missing realized champion deltas for {ev.event_id}."
+        ev_map = deltas[ev.event_id]
+        expected_actors = set(ev.affected_actors) | set(V2_EXTRA_CHAMPION_ACTORS)
+        for actor_id in expected_actors:
+            assert actor_id in ev_map, f"Missing realized delta for {ev.event_id}/{actor_id}."
+            val = float(ev_map[actor_id])
+            assert math.isfinite(val) and -1.0 <= val <= 1.0
+
+    # Mechanical anti-leakage guard: simulation & agent code must never reference post-event realized deltas
+    src_root = Path(__file__).resolve().parents[1] / "src"
+    for rel in ("agents/champions.py", "agents/traders.py", "simulation/rollout.py", "engine/market_engine.py"):
+        code = (src_root / rel).read_text(encoding="utf-8")
+        assert "champion_realized_deltas" not in code, f"Leakage: {rel} references post-event realized deltas!"
+        assert "load_realized_champion_deltas" not in code, f"Leakage: {rel} imports realized deltas loader!"
 
 
 def test_anonymized_descriptions_contain_no_leaked_entities_or_years() -> None:

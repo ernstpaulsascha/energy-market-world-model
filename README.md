@@ -81,7 +81,8 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | **Day 6–7:** `llama3.1:8b` Epistemic Uncertainty, Layer 3 UCB Search, `run_v1.py` Figures | Done | Frozen v1 checkpoint in `reports/v1/` & `data/cache/llm_cache.sqlite` |
 | **Day 8:** Within-Week Concurrency, Thread-Safe WAL Cache, v2 & RTX 5090 Profiles | Done | `ThreadPoolExecutor` in Layer 2A/2B, `max_tokens=160` v2 profile (`llm_cache_v2.sqlite`), RTX 5090 presets |
 | **Day 9:** Layer 1 v2: 52-Week Seasonality, Elastic Exports & Working-Curve Crack ECM | Done | `75.5%` 1w WTI dir acc, `0.254` 1w crack corr (vs `0.026` v1), `<0.02σ` zero-shock drift across Q1–Q4 |
-| **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry & Macro Cues | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, symmetric unwind/SPR prompts, 4w/12w macro cues |
+| **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry & Macro Cues | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, `4/4 PASS` live `qwen2.5-7b-v2` sanity checks (`0` repairs) |
+| **Day 11:** Layer 2A v2: JODI-Oil Say–Do Ground Truth & 6-Actor Champion Roster | Done | `download_jodi.py`, `champion_realized_deltas.yaml` (9 events × 6 actors), `eu_iea_bloc` & `india_asian_refiners` dossiers |
 
 ---
 

@@ -1,0 +1,63 @@
+actor_id: "india_asian_refiners"
+display_name: "India & Asian Export Refiners (Reliance / Nayara / IOC / Regional Hub)"
+structural_snapshots:
+  - as_of_date: "2022-03-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "medium"
+    sanction_exposure: "medium"
+    notes: "World's third-largest oil importer with ~5.0 mb/d complex export-oriented refining capacity (Jamnagar, Vadinar); highly price-sensitive crude procurement."
+  - as_of_date: "2022-09-30"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "high"
+    sanction_exposure: "medium"
+    notes: "Rapidly expanded discounted Russian Urals crude imports to ~1.0 mb/d while exporting clean diesel cargoes into high-margin European and Asian markets."
+  - as_of_date: "2022-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "high"
+    sanction_exposure: "medium"
+    notes: "Private export refineries running >100% nameplate to maximize diesel yield and capture wide transatlantic arbitrage as Europe cuts direct Russian imports."
+  - as_of_date: "2023-08-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 0.9
+    export_dependency: "high"
+    sanction_exposure: "medium"
+    notes: "Importing ~1.6-1.9 mb/d Russian crude at discount; exports ~0.6 mb/d middle distillates, flexing shipments toward Europe whenever NYH/ARA diesel cracks surge."
+  - as_of_date: "2024-12-31"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.0
+    export_dependency: "high"
+    sanction_exposure: "high"
+    notes: "Refining runs at record highs with strong domestic demand growth; refiners balance discounted sanctioned-crude margins against US/EU maritime insurer compliance."
+  - as_of_date: "2025-10-01"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.0
+    export_dependency: "high"
+    sanction_exposure: "high"
+    notes: "Tighter US OFAC tanker sanctions force Indian state and private refiners to verify non-sanctioned vessels and maintain backup Middle East/West African crude slates."
+  - as_of_date: "2026-02-20"
+    fiscal_breakeven_usd: null
+    spare_capacity_mbd: 1.0
+    export_dependency: "high"
+    sanction_exposure: "high"
+    notes: "Flexible dual-sourcing between Persian Gulf, USGC, and compliant non-sanctioned barrels; remains key swing diesel exporter into the Atlantic Basin."
+historical_statements:
+  - as_of_date: "2022-05-20"
+    summary: "Indian oil ministry reaffirmed sovereign right to purchase discounted crude from any non-UN-sanctioned supplier to protect domestic energy security."
+  - as_of_date: "2023-01-15"
+    summary: "Indian export refiners signaled readiness to increase clean diesel shipments to Europe following the Feb 2023 EU refined-product embargo."
+  - as_of_date: "2023-09-05"
+    summary: "Asian refining hubs reported tight middle-distillate balances ahead of autumn turnaround season and elevated Singapore gasoil cracks."
+  - as_of_date: "2025-01-05"
+    summary: "Indian state refiners reiterated strict compliance with US Treasury tanker designations while seeking spot Middle East cargoes if logistics tighten."
+  - as_of_date: "2025-09-25"
+    summary: "Indian private and state refiners maintained diversified crude import slates while expanding clean-product export flexibility."
+compliance_track_record:
+  - as_of_date: "2022-03-01"
+    announced_vs_actual: "Highly commercial arbitrage behavior: rapidly shifts crude slate and diesel export destinations in response to feedstock discounts and regional crack spreads."
+  - as_of_date: "2022-12-31"
+    announced_vs_actual: "Absorbed >1.2 mb/d of displaced Russian seaborne crude and became a top marginal supplier of refined diesel into Europe."
+  - as_of_date: "2024-12-31"
+    announced_vs_actual: "Quickly pauses cargoes linked to newly designated OFAC tankers/entities while rerouting via compliant vessels and Middle East substitutes within 4-8 weeks."

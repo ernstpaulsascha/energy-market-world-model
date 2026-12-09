@@ -23,13 +23,14 @@ from dataclasses import asdict
 from datetime import date
 import math
 from pathlib import Path
-from typing import Any, Literal, Mapping
+from typing import Any, Literal, Mapping, Sequence
 
 import pandas as pd
 import yaml
 
 from src.agents.champions import (
     DEFAULT_DOSSIERS_DIR,
+    V2_EXTRA_CHAMPION_ACTORS,
     ChampionAgentPopulation,
     compute_export_redirect_mitigation,
     load_champion_dossiers,
@@ -157,6 +158,8 @@ def run_rollout(
     initial_trader_positions: dict[str, float] | None = None,
     init_positions_from_cot: bool = False,
     macro_context: Mapping[str, float | None] | None = None,
+    champion_actors: Sequence[str] | None = None,
+    expand_v2_champions: bool = False,
     shock_decay: float | None = None,
     champion_supply_scale: float | None = None,
     max_workers: int | None = None,
@@ -195,6 +198,14 @@ def run_rollout(
         llm_client, dossiers, use_dossiers=use_dossiers, max_workers=max_workers
     )
     traders = TraderPopulation(llm_client, personas, memory_window=4, max_workers=max_workers)
+
+    resolved_actors: list[str] | None = None
+    if champion_actors is not None:
+        resolved_actors = list(champion_actors)
+    elif expand_v2_champions:
+        resolved_actors = list(event.affected_actors) + [
+            a for a in V2_EXTRA_CHAMPION_ACTORS if a not in event.affected_actors and a in dossiers
+        ]
 
     weekly_states: list[MarketState] = [initial_state]
     champion_actions_by_week: dict[int, list[ChampionAction]] = {}
@@ -237,6 +248,7 @@ def run_rollout(
                     mode=mode,
                     seed=seed,
                     initial_wti=initial_wti,
+                    actors=resolved_actors,
                 )
                 champion_actions_by_week[week_idx] = week_champ_actions
                 active_champion_delta_mbd = champ_delta_mbd * eff_champ_scale
@@ -411,6 +423,7 @@ def main() -> None:
             initial_cot_total_oi=init_oi,
             init_positions_from_cot=bool(args.v2 or args.init_cot_positions),
             macro_context=macro_ctx,
+            expand_v2_champions=bool(args.v2),
             max_workers=args.max_workers,
             log_path=args.log_jsonl,
         )

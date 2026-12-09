@@ -24,6 +24,7 @@ from typing import Mapping
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from src.baselines.arx_garch import run_arx_garch_baseline
 from src.baselines.direct_llm import run_direct_llm_baseline
@@ -39,6 +40,9 @@ from src.simulation.rollout import (
 
 logger = logging.getLogger(__name__)
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_REALIZED_DELTAS_YAML = PROJECT_ROOT / "data" / "processed" / "champion_realized_deltas.yaml"
+
 STANCE_IMPLIED_DELTA: dict[str, float] = {
     "retaliate": -0.50,
     "cut": -0.35,
@@ -46,6 +50,32 @@ STANCE_IMPLIED_DELTA: dict[str, float] = {
     "expand": 0.35,
     "release_spr": 0.45,
 }
+
+
+def load_realized_champion_deltas(
+    path: Path | str = DEFAULT_REALIZED_DELTAS_YAML,
+) -> dict[str, dict[str, float]]:
+    """Load post-event JODI/OPEC/IEA realized physical deltas (% spare) keyed by event_id -> actor_id.
+
+    Evaluation-only ground truth; returns an empty dict if the file does not exist.
+    """
+    yaml_path = Path(path)
+    if not yaml_path.exists():
+        return {}
+    raw = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
+    events_map = raw.get("events", raw)
+    out: dict[str, dict[str, float]] = {}
+    for eid, ev_entry in events_map.items():
+        actors_map = ev_entry.get("actors", ev_entry) if isinstance(ev_entry, Mapping) else {}
+        parsed_actors: dict[str, float] = {}
+        for actor_id, spec in actors_map.items():
+            if isinstance(spec, Mapping) and "realized_delta_pct_spare" in spec:
+                parsed_actors[str(actor_id)] = float(spec["realized_delta_pct_spare"])
+            elif isinstance(spec, (int, float)):
+                parsed_actors[str(actor_id)] = float(spec)
+        if parsed_actors:
+            out[str(eid)] = parsed_actors
+    return out
 
 
 @dataclass
@@ -231,17 +261,18 @@ def evaluate_rollout(
 def format_metrics_table(metrics_list: list[EventMetrics]) -> str:
     """Format a list of EventMetrics as a clean GitHub-flavored Markdown comparison table."""
     lines = [
-        "| Model | Event | Mode | WTI RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Flow Corr | Say-Do Gap |",
-        "| :--- | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: |",
+        "| Model | Event | Mode | WTI RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Flow Corr | Say-Do Gap | Say-Do Realized Err |",
+        "| :--- | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: |",
     ]
     for m in metrics_list:
         cot_s = f"{m.cot_flow_corr_mean:+.3f}" if m.cot_flow_corr_mean is not None else "n/a"
         sd_s = f"{m.say_do_gap_mean_abs:.3f}" if m.say_do_gap_mean_abs is not None else "n/a"
+        sdr_s = f"{m.say_do_realized_error:.3f}" if m.say_do_realized_error is not None else "n/a"
         lines.append(
             f"| `{m.model_name}` | `{m.event_id}` | {m.mode} | "
             f"${m.wti_rmse_usd:.2f} | ${m.crack_rmse_usd:.2f} | "
             f"{m.wti_weekly_dir_acc * 100:.1f}% | {'Yes' if m.wti_cum_dir_match else 'No'} | "
-            f"{cot_s} | {sd_s} |"
+            f"{cot_s} | {sd_s} | {sdr_s} |"
         )
     return "\n".join(lines)
 
@@ -251,6 +282,7 @@ def compare_models_on_event(
     llm_client: LLMClient,
     *,
     panel_path: Path | str = DEFAULT_PANEL_PARQUET,
+    realized_deltas_path: Path | str = DEFAULT_REALIZED_DELTAS_YAML,
     mode: RolloutMode = "named",
     horizon_weeks: int = 8,
     seed: int = 42,
@@ -259,6 +291,7 @@ def compare_models_on_event(
     panel = pd.read_parquet(panel_path)
     actual_states = load_ground_truth_states(event, panel=panel, horizon_weeks=horizon_weeks)
     init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
+    realized_deltas = load_realized_champion_deltas(realized_deltas_path).get(event.event_id)
 
     res_emwm = run_rollout(
         event,
@@ -291,7 +324,10 @@ def compare_models_on_event(
         "direct_llm": res_direct,
         "arx_garch": res_arx,
     }
-    metrics = [evaluate_rollout(res, actual_states) for res in results.values()]
+    metrics = [
+        evaluate_rollout(res, actual_states, realized_champion_deltas=realized_deltas)
+        for res in results.values()
+    ]
     return results, metrics
 
 
