@@ -130,7 +130,7 @@ Everything needed to run the full v2 benchmark (including `data/processed/weekly
 ### Step 2: Install & Start Ollama Configured for the RTX 5090
 
 1. Install [Ollama](https://ollama.com/download) if not already installed.
-2. **Stop any existing background Ollama process** so our 6-slot parallel settings take effect:
+2. **Stop any existing background Ollama process** so our 4-slot parallel settings take effect:
    - **Linux:** `sudo systemctl stop ollama 2>/dev/null || pkill ollama || true`
    - **Windows:** Quit the Ollama icon in the system tray (bottom-right taskbar).
 3. Start Ollama in **Terminal 1** with **4 parallel request slots**, **4096 context length**, and quantized KV cache (leaves plenty of VRAM for 7B–9B at 4× parallel AND guarantees `qwen2.5:32b` stays **100% in 32 GB VRAM** with zero CPU offloading):
@@ -206,7 +206,7 @@ Verify all 4 checks in the printed summary:
 1. `Total elapsed` is **`<10s`** (typically `~2–5s`).
 2. Every model in `LLM Cache Stats` has **`api_calls: 0`** and **`cache_misses: 0`**.
 3. `Chronos Backend` in `reports/v2/v2_report_v2.md` is **`chronos:amazon/chronos-bolt-base`**.
-4. `uv run pytest -v` still passes **67/67**.
+4. `uv run pytest -v` still passes **68/68**.
 
 ### Step 7: What to Commit & Push to the Repo (and How to Hand Off the SQLite Cache)
 
@@ -303,7 +303,7 @@ energy_market_world_model/
 │   ├── baselines/                  # arx_garch.py + direct_llm.py + chronos_baseline.py + rssm_baseline.py
 │   ├── exploration/                # ucb_search.py (24-grid v1 & 40-grid two-sided v2)
 │   └── eval/                       # metrics.py + sanity_checks.py + uncertainty.py
-├── tests/                          # 64 pytest tests (schemas, data, llm, engine, leakage, v1/v2 e2e)
+├── tests/                          # 68 pytest tests (schemas, data, llm, engine, leakage, v1/v2 e2e)
 └── reports/
     ├── v1/                         # Frozen v1 figures, tables & v1_summary_v1.json
     └── v2/                         # v2 paper figures, tables, reports & last_run_manifest.json
@@ -338,7 +338,7 @@ uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --b
 uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --model qwen2.5-7b-v2 --v2
 
 # Local Apple M4 16GB Ollama server (3 parallel slots)
-OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=2048 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
 uv run python scripts/run_v2.py --preset local
 ```
 
