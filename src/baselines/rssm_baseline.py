@@ -1,12 +1,16 @@
-"""Day 13: Compact Action-Conditioned Neural Latent-State (RSSM) Baseline.
+"""Day 13: Compact Action-Conditioned Neural Latent-State (ESN-MLP / Deterministic RSSM) Baseline.
 
-Implements a lightweight Recurrent State-Space Model (recurrent latent state h_t
-+ 2-layer tanh MLP action-conditioned transition network) trained STRICTLY on
-2010-2021 weekly market transitions (`week_date <= 2021-12-31`, zero 2022-2026
-leakage).
+Implements a lightweight deterministic recurrent latent-state transition model
+(PCA-initialized orthogonal recurrent encoder h_t + regularized 2-layer tanh MLP
+action-conditioned transition network) trained STRICTLY on 2010-2021 weekly market
+transitions (`week_date <= 2021-12-31`, zero 2022-2026 leakage).
 
-Purpose: Tests Simile/EMWM's explicit physical conservation + grounded LLM agents
-against a black-box learned neural world model trained on the exact same 2010-2021
+Physical unit alignment: global supply shocks (mb/d) are mapped into US distillate
+flow units (`global_to_us_distillate_share = 0.25`) to match the 2010-2021 US
+distillate inventory-flow action proxy without out-of-distribution extrapolation.
+
+Purpose: Tests EMWM's explicit physical conservation + grounded LLM agents against
+a black-box learned neural latent-state model trained on the exact same 2010-2021
 window, returning the identical frozen `RolloutResult` contract.
 
 Usage:
@@ -37,6 +41,7 @@ TRAIN_END_DATE = "2021-12-31"
 WEEKS_PER_YEAR = 52.0
 LATENT_DIM = 6
 LATENT_DECAY = 0.65
+GLOBAL_TO_US_DISTILLATE_SHARE = 0.25
 
 _MODEL_CACHE: dict[tuple[str, int, int, float], CompactRSSM] = {}
 
@@ -69,7 +74,9 @@ class CompactRSSM:
         x_norm = (x_raw - self.x_mean) / self.x_std
         x_norm = np.clip(x_norm, -5.0, 5.0)
         h_curr = self.encode_step(x_norm, h_prev)
-        act_norm = float(np.clip(action_mbd / self.action_scale, -4.0, 4.0))
+        # Convert global mb/d shock to US distillate flow units matching 2010-2021 training proxy
+        us_action_mbd = float(action_mbd) * GLOBAL_TO_US_DISTILLATE_SHARE
+        act_norm = float(np.clip(us_action_mbd / self.action_scale, -2.5, 2.5))
         feat = np.concatenate([x_norm, h_curr, np.array([act_norm], dtype=float)]).reshape(1, -1)
         y_norm = self.transition_mlp.predict(feat)[0]
         y_raw = y_norm * self.y_std + self.y_mean
@@ -150,22 +157,25 @@ def fit_compact_rssm(
     x_std = X_obs.std(axis=0)
     x_std[x_std < 1e-6] = 1.0
 
-    # Observable physical supply-shock proxy during 2010-2021 training:
-    # Weekly distillate inventory anomaly flow converted to mb/d (~delta_inv_z * 14.9M bbl / 7d / 1M)
+    # Observable US distillate supply-flow proxy during 2010-2021 training (in US mb/d):
+    # Weekly distillate inventory anomaly flow (~delta_inv_z * 14.9M bbl / 7d / 1M).
+    # Use lagged (contemporaneous-to-t, NOT t+1 target!) flow proxy during training so
+    # the MLP does not overfit an identity mapping onto next_d_inv_z.
     delta_inv_z_series = train["distillate_inv_z"].diff().fillna(0.0).to_numpy(dtype=float)
     action_proxy_mbd = delta_inv_z_series * (14_888.0 / 7_000.0)
-    action_scale = max(0.5, float(np.std(action_proxy_mbd)))
+    action_scale = max(0.35, float(np.std(action_proxy_mbd)))
 
-    # Fixed orthogonal random-feature recurrent projection (Echo-State / Reservoir style encoder)
-    rng = np.random.default_rng(int(seed))
-    w_enc = rng.normal(0.0, 1.0 / math.sqrt(X_obs.shape[1]), size=(LATENT_DIM, X_obs.shape[1]))
+    # Data-driven orthogonal PCA recurrent encoder fitted strictly on 2010-2021 X_obs
+    # (far better conditioned than pure random Gaussian reservoir weights).
+    X_norm_all = np.clip((X_obs - x_mean) / x_std, -5.0, 5.0)
+    _, _, vt = np.linalg.svd(X_norm_all, full_matrices=False)
+    w_enc = vt[:LATENT_DIM, :].copy()
 
     # Roll recurrent latent state h_t across 2010-2021 strictly causally
     H_all = np.zeros((len(train), LATENT_DIM), dtype=float)
     h_curr = np.zeros(LATENT_DIM, dtype=float)
     for t in range(len(train)):
-        x_norm = np.clip((X_obs[t] - x_mean) / x_std, -5.0, 5.0)
-        h_curr = LATENT_DECAY * h_curr + (1.0 - LATENT_DECAY) * np.tanh(w_enc @ x_norm)
+        h_curr = LATENT_DECAY * h_curr + (1.0 - LATENT_DECAY) * np.tanh(w_enc @ X_norm_all[t])
         H_all[t] = h_curr
 
     # Next-step targets: [wti_log_ret_{t+1}, crack_log_ret_{t+1}, d_inv_z_{t+1}, d_util_{t+1}, d_mm_norm_{t+1}]
@@ -180,20 +190,19 @@ def fit_compact_rssm(
     next_d_mm = pd.Series(mm_norm_all).diff().shift(-1).to_numpy(dtype=float)
 
     Y_raw = np.column_stack([next_wti_ret, next_crk_lr, next_d_inv_z, next_d_util, next_d_mm])
-    next_act_proxy = pd.Series(action_proxy_mbd).shift(-1).to_numpy(dtype=float)
 
     valid = (
         np.all(np.isfinite(X_obs), axis=1)
         & np.all(np.isfinite(Y_raw), axis=1)
-        & np.isfinite(next_act_proxy)
+        & np.isfinite(action_proxy_mbd)
         & (np.abs(next_wti_ret) <= 0.25)
         & (np.abs(next_crk_lr) <= 0.45)
     )
     valid[-1] = False
 
-    X_norm_valid = np.clip((X_obs[valid] - x_mean) / x_std, -5.0, 5.0)
+    X_norm_valid = X_norm_all[valid]
     H_valid = H_all[valid]
-    A_valid = np.clip(next_act_proxy[valid] / action_scale, -4.0, 4.0).reshape(-1, 1)
+    A_valid = np.clip(action_proxy_mbd[valid] / action_scale, -2.5, 2.5).reshape(-1, 1)
     X_feat = np.hstack([X_norm_valid, H_valid, A_valid])
 
     Y_valid = Y_raw[valid]
@@ -206,7 +215,7 @@ def fit_compact_rssm(
         hidden_layer_sizes=(32, 16),
         activation="tanh",
         solver="lbfgs",
-        alpha=2.0,
+        alpha=8.0,
         max_iter=400,
         random_state=int(seed),
     )

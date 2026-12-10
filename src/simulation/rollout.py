@@ -33,6 +33,7 @@ from src.agents.champions import (
     V2_EXTRA_CHAMPION_ACTORS,
     ChampionAgentPopulation,
     compute_export_redirect_mitigation,
+    compute_incremental_champion_supply_delta_mbd,
     load_champion_dossiers,
     should_trigger_champions,
 )
@@ -231,6 +232,9 @@ def run_rollout(
         out_log.parent.mkdir(parents=True, exist_ok=True)
         log_file = out_log.open("w", encoding="utf-8")
 
+    use_v2_coupling = bool(expand_v2_champions or llm_client.config.prompt_style == "v2")
+    primary_actor = event.affected_actors[0] if event.affected_actors else None
+
     try:
         for week_idx in range(horizon_weeks):
             # 1. Layer 2A: National Champions (triggered at t=0, t=4, or >10% WTI move)
@@ -251,10 +255,22 @@ def run_rollout(
                     actors=resolved_actors,
                 )
                 champion_actions_by_week[week_idx] = week_champ_actions
-                active_champion_delta_mbd = champ_delta_mbd * eff_champ_scale
+                if use_v2_coupling:
+                    eff_delta_mbd = compute_incremental_champion_supply_delta_mbd(
+                        week_champ_actions,
+                        dossiers,
+                        initial_supply_shock_mbd=event.initial_supply_shock_mbd,
+                        primary_actor=primary_actor,
+                    )
+                    redirect_agg: Literal["max", "weighted"] = "weighted"
+                else:
+                    eff_delta_mbd = champ_delta_mbd
+                    redirect_agg = "max"
+                active_champion_delta_mbd = eff_delta_mbd * eff_champ_scale
                 active_redirect_mitigation = compute_export_redirect_mitigation(
                     week_champ_actions,
                     max_mitigation=params.export_redirect_max_mitigation,
+                    aggregation=redirect_agg,
                 )
                 last_champion_signals = week_champ_actions
                 last_trigger_wti = current_state.wti_price

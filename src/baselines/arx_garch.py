@@ -44,16 +44,23 @@ def run_arx_garch_baseline(
     mode: RolloutMode = "named",
     horizon_weeks: int = 8,
     seed: int = 42,
+    train_end: str | None = None,
     ridge_alpha: float = 0.15,
     shock_wti_beta: float = 0.015,
     shock_crack_beta: float = 1.25,
     shock_decay: float = 0.45,
 ) -> RolloutResult:
-    """Fit a pre-event ARX + GARCH(1,1) model strictly on history < announcement_date and forecast H weeks."""
+    """Fit a pre-event ARX + GARCH(1,1) model strictly on history <= announcement_date and forecast H weeks.
+
+    When `train_end` is specified (e.g., '2021-12-31'), ARX/GARCH parameters are fitted strictly
+    on `week_date <= min(train_end, announcement_date)` for an apples-to-apples frozen-window
+    comparison against Layer 1 and the 2010-2021 Neural Latent-State baseline, while still
+    initializing state/lags from the latest pre-event row `<= announcement_date`.
+    """
     df = panel.copy() if panel is not None else pd.read_parquet(panel_path)
     df = df.sort_values("week_date").reset_index(drop=True)
 
-    # Strict anti-leakage filter: training and initial state use ONLY data available <= announcement_date
+    # Strict anti-leakage filter: initial state uses ONLY data available <= announcement_date
     hist = df[df["week_date"] <= pd.Timestamp(event.announcement_date)].copy().reset_index(drop=True)
     if len(hist) < 52:
         raise ValueError(f"Insufficient pre-event history ({len(hist)} rows) before {event.announcement_date}.")
@@ -65,8 +72,16 @@ def run_arx_garch_baseline(
     hist["f_swap"] = hist["delta_cot_swap_dealer_net"] / hist["cot_total_oi"]
     hist["f_mm"] = hist["delta_cot_managed_money_net"] / hist["cot_total_oi"]
 
-    ref_crack = float(hist["crack_spread"].median())
-    ref_util = float(hist["refinery_util"].mean())
+    if train_end is not None:
+        eff_fit_end = min(pd.Timestamp(train_end), pd.Timestamp(event.announcement_date))
+        train_slice = hist[hist["week_date"] <= eff_fit_end].copy()
+        if len(train_slice) < 52:
+            train_slice = hist.copy()
+    else:
+        train_slice = hist.copy()
+
+    ref_crack = float(train_slice["crack_spread"].median())
+    ref_util = float(train_slice["refinery_util"].mean())
     ref_oi = float(hist["cot_total_oi"].iloc[-1])
 
     hist["lag1_ret"] = hist["wti_log_return"].shift(1)
@@ -99,7 +114,14 @@ def run_arx_garch_baseline(
         "lag1_f_swap",
         "lag1_f_mm",
     ]
-    fit_df = hist.dropna(subset=req).copy()
+    if train_end is not None:
+        eff_fit_end = min(pd.Timestamp(train_end), pd.Timestamp(event.announcement_date))
+        fit_source = hist[hist["week_date"] <= eff_fit_end]
+        if len(fit_source.dropna(subset=req)) < 52:
+            fit_source = hist
+    else:
+        fit_source = hist
+    fit_df = fit_source.dropna(subset=req).copy()
     # Exclude extreme April 2020 crash outliers so linear ARX remains numerically well-conditioned
     fit_df = fit_df[(fit_df["wti_log_return"].abs() < 0.25) & (fit_df["crack_change"].abs() < 15.0)]
 
@@ -236,7 +258,7 @@ def run_arx_garch_baseline(
     return RolloutResult(
         event_id=event.event_id,
         mode=mode,
-        model_name="arx_garch",
+        model_name="arx_garch" if train_end is None else f"arx_garch_frozen_{train_end[:4]}",
         seed=seed,
         weekly_states=states,
         champion_actions={},

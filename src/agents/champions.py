@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+import math
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -33,6 +34,18 @@ REDIRECT_MITIGATION_WEIGHTS: dict[str, float] = {
 V2_EXTRA_CHAMPION_ACTORS: tuple[str, ...] = (
     "eu_iea_bloc",
     "india_asian_refiners",
+)
+
+# Actors capable of physical crude/product export rerouting or swing refining arbitrage
+# (excludes consuming-only import/SPR blocs such as eu_iea_bloc).
+REROUTING_CAPABLE_ACTORS: frozenset[str] = frozenset(
+    {
+        "saudi_arabia",
+        "russia",
+        "us_producers_spr",
+        "china_soes",
+        "india_asian_refiners",
+    }
 )
 
 ANONYMIZED_ACTOR_LABELS: dict[str, str] = {
@@ -105,17 +118,67 @@ def compute_export_redirect_mitigation(
     actions: Iterable[ChampionAction],
     *,
     max_mitigation: float = 0.50,
+    aggregation: Literal["max", "weighted"] = "max",
 ) -> float:
     """Compute fraction of a negative supply/embargo shock offset by trade-flow rerouting.
 
-    Uses the highest active redirect intent among affected actors (e.g., shadow-fleet
-    rerouting by a sanctioned exporter or Chinese/US product-flow arbitrage), capped at
-    `max_mitigation` so physical disruptions are never fully erased.
+    Modes:
+      - `max` (v1 frozen default): highest active redirect intent across actions, capped at
+        `max_mitigation`.
+      - `weighted` (v2 anti-saturation): confidence-weighted mean across rerouting-capable
+        exporting/refining actors (excluding consuming-only blocs like `eu_iea_bloc`), so a
+        single actor outputting 'high' among 6 champions does not saturate the 45% cap.
     """
-    weights = [REDIRECT_MITIGATION_WEIGHTS.get(a.export_redirect_intent, 0.0) for a in actions]
-    if not weights:
+    action_list = list(actions)
+    if not action_list:
         return 0.0
+
+    if aggregation == "weighted":
+        eligible = [a for a in action_list if a.actor in REROUTING_CAPABLE_ACTORS]
+        pool = eligible if eligible else action_list
+        num = sum(
+            REDIRECT_MITIGATION_WEIGHTS.get(a.export_redirect_intent, 0.0) * max(0.1, float(a.confidence))
+            for a in pool
+        )
+        den = sum(max(0.1, float(a.confidence)) for a in pool)
+        raw = num / den if den > 0.0 else 0.0
+        return min(float(max_mitigation), raw)
+
+    weights = [REDIRECT_MITIGATION_WEIGHTS.get(a.export_redirect_intent, 0.0) for a in action_list]
     return min(float(max_mitigation), max(weights))
+
+
+def compute_incremental_champion_supply_delta_mbd(
+    actions: Iterable[ChampionAction],
+    dossiers: dict[str, ChampionDossier],
+    *,
+    initial_supply_shock_mbd: float,
+    primary_actor: str | None = None,
+) -> float:
+    """Sum champion physical supply deltas (mb/d) without double-counting the initiating PolicyEvent shock.
+
+    Each champion reports its full physical delta (`actual_supply_delta_pct_spare`, directly
+    comparable to JODI/IEA realized deltas). Because `PolicyEvent.initial_supply_shock_mbd`
+    already injects the baseline policy shock into Layer 1, any same-sign portion of the
+    primary affected actor's (`event.affected_actors[0]`) physical change up to
+    `abs(initial_supply_shock_mbd)` is deducted before adding to Layer 1's net shock.
+    Opposite-sign mitigation, extra escalation beyond the baseline shock, and all other
+    actors' responses pass through in full.
+    """
+    total_mbd = 0.0
+    for action in actions:
+        spare_mbd = latest_spare_capacity_mbd(dossiers.get(action.actor))
+        delta_mbd = action.actual_supply_delta_pct_spare * spare_mbd
+        if (
+            primary_actor is not None
+            and action.actor == primary_actor
+            and initial_supply_shock_mbd != 0.0
+            and delta_mbd * initial_supply_shock_mbd > 0.0
+        ):
+            overlap = math.copysign(min(abs(delta_mbd), abs(initial_supply_shock_mbd)), delta_mbd)
+            delta_mbd -= overlap
+        total_mbd += delta_mbd
+    return total_mbd
 
 
 def _display_actor(actor_id: str, mode: RolloutMode) -> str:

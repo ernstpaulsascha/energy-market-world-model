@@ -1,5 +1,5 @@
 metadata:
-  fitted_at_utc: '2026-12-09T02:47:06.298911+00:00'
+  fitted_at_utc: '2026-12-10T07:11:02.520727+00:00'
   train_end: '2021-12-31'
   smoothing: 5-week circular symmetric kernel [0.1, 0.2, 0.4, 0.2, 0.1]
   note: Fitted strictly on 2010-2021; 2022-2026 untouched.

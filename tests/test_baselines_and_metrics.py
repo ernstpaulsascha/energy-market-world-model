@@ -268,3 +268,34 @@ def test_shared_eval_harness_compares_all_five_v2_model_families(tmp_path: Path)
     assert "direct_llm:" in table
     assert "chronos" in table
     assert "rssm_neural" in table
+
+
+def test_arx_frozen_2021_and_chronos_quantiles_cache(tmp_path: Path) -> None:
+    """Verify frozen-2021 ARX zero-leakage and Chronos [p10, p50, p90] quantile caching."""
+    from src.baselines.chronos_baseline import load_chronos_cached_quantiles
+
+    panel = pd.read_parquet(DEFAULT_PANEL_PARQUET)
+    ev = get_event_by_id("2025_06_israel_iran_hormuz_risk")
+
+    # Frozen-2021 ARX must ignore post-2021 parameter shifts while still initializing at t0
+    pert = panel.copy()
+    mask_2022_2024 = (pert["week_date"] > pd.Timestamp("2021-12-31")) & (
+        pert["week_date"] < pd.Timestamp("2025-05-01")
+    )
+    pert.loc[mask_2022_2024, "crack_spread"] = 95.0
+    r_clean = run_arx_garch_baseline(ev, panel=panel, train_end="2021-12-31", horizon_weeks=8)
+    r_pert = run_arx_garch_baseline(ev, panel=pert, train_end="2021-12-31", horizon_weeks=8)
+    assert r_clean.model_name == "arx_garch_frozen_2021"
+    assert r_clean.weekly_states == r_pert.weekly_states
+
+    # Chronos fallback caches [p10, p50, p90] intervals cleanly
+    c_cache = tmp_path / "chronos_q.json"
+    res_c = run_chronos_baseline(
+        ev, panel=panel, backend="statistical_fallback", horizon_weeks=8, cache_path=c_cache
+    )
+    q = load_chronos_cached_quantiles(
+        ev.event_id, t0_date=res_c.weekly_states[0].week_date, horizon_weeks=8, cache_path=c_cache
+    )
+    assert q is not None
+    assert len(q["wti_p10"]) == 8 and len(q["wti_p90"]) == 8
+    assert all(lo <= md <= hi for lo, md, hi in zip(q["wti_p10"], q["wti_p50"], q["wti_p90"]))

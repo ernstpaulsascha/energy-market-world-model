@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-09T08:20:57.586505+00:00",
+  "updated_at_utc": "2026-12-10T07:14:12.429786+00:00",
   "models": [
     "mock",
     "mock-alt",
@@ -22,7 +22,7 @@
   "skip_ablations": false,
   "skip_ucb": false,
   "ucb_json": null,
-  "chronos_model_id": "amazon/chronos-bolt-small",
+  "chronos_model_id": "amazon/chronos-bolt-base",
   "chronos_backend": "statistical_fallback",
   "chronos_cache_path": "data/cache/chronos_cache_mock.json",
   "cache_path": "data/cache/llm_cache_v2_mock.sqlite",

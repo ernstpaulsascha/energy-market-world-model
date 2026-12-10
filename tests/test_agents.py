@@ -467,3 +467,95 @@ def test_v2_lucas_critique_sanity_checks_pass_mock(tmp_path: Path) -> None:
         client.config = client.config.model_copy(update={"prompt_style": "v2"})
         report = run_all_sanity_checks(client, engine_params=params_v2, horizon_weeks=4, seed=1)
         assert report.all_passed, f"Sanity checks failed: {[(c.name, c.passed, c.summary) for c in report.checks]}"
+
+
+def test_v2_redirect_anti_saturation_and_no_primary_double_counting(tmp_path: Path) -> None:
+    """Verify v2 weighted redirect mitigation (no single-actor saturation) and primary-actor shock deduplication."""
+    from src.agents.champions import compute_incremental_champion_supply_delta_mbd
+
+    # 1. Weighted redirect mitigation across 6 actors: one 'high' + four 'low' + consuming eu_iea_bloc('high')
+    #    must NOT saturate at 0.45 (unlike v1 'max' aggregation).
+    acts = [
+        ChampionAction(actor="russia", reflection="Reroute.", public_stance="retaliate", actual_supply_delta_pct_spare=-0.30, export_redirect_intent="high", confidence=0.8),
+        ChampionAction(actor="saudi_arabia", reflection="Hold.", public_stance="hold_quota", actual_supply_delta_pct_spare=0.0, export_redirect_intent="low", confidence=0.8),
+        ChampionAction(actor="us_producers_spr", reflection="Hold.", public_stance="hold_quota", actual_supply_delta_pct_spare=0.10, export_redirect_intent="low", confidence=0.8),
+        ChampionAction(actor="china_soes", reflection="Hold.", public_stance="hold_quota", actual_supply_delta_pct_spare=0.10, export_redirect_intent="low", confidence=0.8),
+        ChampionAction(actor="india_asian_refiners", reflection="Hold.", public_stance="hold_quota", actual_supply_delta_pct_spare=0.10, export_redirect_intent="low", confidence=0.8),
+        ChampionAction(actor="eu_iea_bloc", reflection="Consuming bloc.", public_stance="hold_quota", actual_supply_delta_pct_spare=0.0, export_redirect_intent="high", confidence=0.9),
+    ]
+    w_mit = compute_export_redirect_mitigation(acts, max_mitigation=0.45, aggregation="weighted")
+    max_mit = compute_export_redirect_mitigation(acts, max_mitigation=0.45, aggregation="max")
+    assert max_mit == 0.45
+    assert 0.15 < w_mit < 0.25  # (0.45 + 4 * 0.10) / 5 = 0.17, ignoring consuming-only eu_iea_bloc
+
+    # 2. Primary-actor shock deduplication: Saudi cuts -0.90 mb/d on a -1.0 mb/d Saudi cut -> 0 incremental;
+    #    Russia's +0.10 mb/d passes through untouched.
+    dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=date(2023, 6, 4))
+    saudi_cut = ChampionAction(
+        actor="saudi_arabia", reflection="Voluntary cut.", public_stance="cut",
+        actual_supply_delta_pct_spare=-0.36, export_redirect_intent="low", confidence=0.9,
+    )
+    us_add = ChampionAction(
+        actor="us_producers_spr", reflection="Shale edge higher.", public_stance="expand",
+        actual_supply_delta_pct_spare=0.10, export_redirect_intent="low", confidence=0.8,
+    )
+    inc = compute_incremental_champion_supply_delta_mbd(
+        [saudi_cut, us_add],
+        dossiers,
+        initial_supply_shock_mbd=-1.0,
+        primary_actor="saudi_arabia",
+    )
+    # Saudi's -0.36 * 2.5 = -0.90 mb/d overlaps 100% with -1.0 mb/d baseline -> 0.0; only US (+0.10 * 1.2 = +0.12) remains
+    assert abs(inc - 0.12) < 1e-6
+
+
+def test_v2_trader_anonymization_zscores_and_storage_implied_curve(tmp_path: Path) -> None:
+    """Verify v2 anonymized prompts hide raw COT counts, use storage-implied curve post-2024, and roll 4w return."""
+    from src.agents.traders import estimate_storage_implied_term_structure
+
+    ev_post = get_event_by_id("2025_04_opec_accelerated_unwind")
+    personas = {p.persona_id: p for p in load_trader_personas(DEFAULT_TRADERS_V2_YAML)}
+    # Simulate post-April-2024 missing EIA futures term structure (None)
+    macro_ctx = {"wti_4w_return": 0.06, "wti_12w_return": 0.10, "crack_4w_change": 2.0, "wti_term_structure_1_4m": None}
+    st0 = _state(date(2025, 4, 4), wti=70.0, crack=22.0, inv_z=-1.2)
+
+    with LLMClient.from_config(backend="mock", cache_path=tmp_path / "anon_v2.sqlite") as client:
+        pop = TraderPopulation(client, list(personas.values()), prompt_style="v2")
+        _, usr_macro = pop._build_prompts(
+            personas["mm_macro_1"],
+            event=ev_post,
+            state=st0,
+            week_idx=0,
+            mode="anonymized",
+            initial_wti=70.0,
+            current_position=0.30,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+            macro_context=macro_ctx,
+        )
+        # Raw contract counts like "210,000" must NOT appear in anonymized v2 prompts; z-scores appear instead
+        assert "210,000" not in usr_macro
+        assert "Positioning Z-Scores:" in usr_macro
+        # Storage-implied curve proxy must appear with numeric percentage (not missing)
+        assert "storage-implied)" in usr_macro
+        est = estimate_storage_implied_term_structure(distillate_inv_z=-1.2, wti_4w_return=0.06, wti_12w_return=0.10)
+        assert est > 0.0  # tight stocks + positive momentum -> backwardation
+
+        # After 4 simulated weeks, rolling 4w_WTI_trend must reflect state_history[0] -> current (not pre-event)
+        for wk_wti in (70.0, 68.0, 66.0, 65.0):
+            pop.state_history.append(_state(date(2025, 4, 11), wti=wk_wti, crack=22.0, inv_z=-1.0))
+        st4 = _state(date(2025, 5, 2), wti=63.0, crack=20.0, inv_z=-0.8)
+        _, usr_wk4 = pop._build_prompts(
+            personas["mm_macro_1"],
+            event=ev_post,
+            state=st4,
+            week_idx=4,
+            mode="named",
+            initial_wti=70.0,
+            current_position=-0.20,
+            was_var_clipped=False,
+            recent_champion_signals=[],
+            macro_context=macro_ctx,
+        )
+        # (63 / 70 - 1) = -10.0%
+        assert "4w_WTI_trend=-10.0%" in usr_wk4

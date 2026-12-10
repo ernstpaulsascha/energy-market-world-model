@@ -49,6 +49,29 @@ class COTPositionStats:
 # Exact 2010-2021 CFTC combined (WTI + ULSD) net-position normalization stats (zero post-2021 leakage)
 DEFAULT_COT_POSITION_STATS_2010_2021 = COTPositionStats()
 
+# Strictly 2010-2021 (|ts| < 0.25 outlier-filtered) Working-curve convenience-yield regression
+# predicting (C1 - C4) / C4 from (1, distillate_inv_z, wti_4w_return, wti_12w_return).
+# Validated OOS on 2022-2024: r = 0.581, 76.7% backwardation/contango sign accuracy.
+# Used post-April-2024 where EIA officially discontinued NYMEX RCLC1/RCLC4 tracking.
+TERM_STRUCTURE_PROXY_COEFS_2010_2021: tuple[float, float, float, float] = (
+    -0.01187,  # intercept
+    -0.01406,  # distillate_inv_z (tight stocks -> backwardation)
+    +0.00469,  # wti_4w_return
+    +0.01367,  # wti_12w_return
+)
+
+
+def estimate_storage_implied_term_structure(
+    *,
+    distillate_inv_z: float,
+    wti_4w_return: float,
+    wti_12w_return: float,
+) -> float:
+    """Estimate WTI 1m-4m futures slope (C1-C4)/C4 from 2010-2021 Working-curve storage model."""
+    b0, b_z, b_4w, b_12w = TERM_STRUCTURE_PROXY_COEFS_2010_2021
+    est = b0 + b_z * float(distillate_inv_z) + b_4w * float(wti_4w_return) + b_12w * float(wti_12w_return)
+    return max(-0.15, min(0.15, est))
+
 
 def compute_cot_position_stats(panel: Any, *, train_end: str = "2021-12-31") -> COTPositionStats:
     """Fit CFTC COT net-position mean/std strictly on panel rows <= train_end (2010-2021)."""
@@ -236,6 +259,7 @@ class TraderPopulation:
         ret_1w_pct: float | None,
         ret_win_pct: float | None,
         crack_1w_chg: float | None,
+        crack_1w_chg_usd: float | None,
         inv_z_1w_chg: float | None,
         current_position: float,
         was_var_clipped: bool,
@@ -246,7 +270,8 @@ class TraderPopulation:
         pid = persona.persona_id
         r1 = 0.0 if ret_1w_pct is None else ret_1w_pct
         rw = 0.0 if ret_win_pct is None else ret_win_pct
-        c1 = 0.0 if crack_1w_chg is None else crack_1w_chg
+        c1_disp = 0.0 if crack_1w_chg is None else crack_1w_chg
+        c1_usd = 0.0 if crack_1w_chg_usd is None else crack_1w_chg_usd
         dz = 0.0 if inv_z_1w_chg is None else inv_z_1w_chg
         mm_net = state.cot_net_by_group.managed_money
         cum_pnl_pct = self.cum_pnl[pid] * 100.0
@@ -256,15 +281,17 @@ class TraderPopulation:
         # v2 delta-conditioned & shock-symmetric desk cues
         if self.prompt_style == "v2":
             mc = macro_context or {}
+            stats = DEFAULT_COT_POSITION_STATS_2010_2021
+            z_mm = (mm_net - stats.managed_money_mean) / stats.managed_money_std
             wti_4w_pct = (
                 float(mc["wti_4w_return"]) * 100.0
                 if (mc.get("wti_4w_return") is not None and math.isfinite(float(mc["wti_4w_return"])))
                 else rw
             )
-            crack_4w_val = (
+            crack_4w_usd = (
                 float(mc["crack_4w_change"])
                 if (mc.get("crack_4w_change") is not None and math.isfinite(float(mc["crack_4w_change"])))
-                else c1
+                else c1_usd
             )
 
             if pid == "hedger_producer_1":
@@ -286,44 +313,63 @@ class TraderPopulation:
                 return "Desk signal: Crude stable -> HOLD (0.0) so existing hedges roll off naturally."
 
             if pid == "hedger_refiner_1":
-                if c1 <= -1.5 or (week_idx == 0 and is_positive_shock):
+                # Compare strictly in USD/bbl so named & anonymized modes share identical thresholds
+                if c1_usd <= -1.5 or (week_idx == 0 and is_positive_shock):
                     return (
-                        f"Desk signal: Diesel crack compressing ({c1:+.2f} 1w) / supply addition "
+                        f"Desk signal: Diesel crack compressing ({c1_disp:+.2f} 1w) / supply addition "
                         "-> FAVOR LIFTING SHORT CRACK HEDGES (positive delta)."
                     )
-                if current_position <= -0.80 and c1 < 3.0:
+                if current_position <= -0.80 and c1_usd < 3.0:
                     return (
                         f"Desk signal: Refiner hedge book already near limit ({current_position:+.2f}) "
                         "-> HOLD (0.0) and let maturing hedges roll off."
                     )
-                if c1 >= 1.5 or (week_idx == 0 and not is_positive_shock and crack_4w_val >= 4.0):
+                if c1_usd >= 1.5 or (week_idx == 0 and not is_positive_shock and crack_4w_usd >= 4.0):
                     return (
-                        f"Desk signal: Diesel crack widening ({c1:+.2f} 1w) "
+                        f"Desk signal: Diesel crack widening ({c1_disp:+.2f} 1w) "
                         "-> FAVOR LOCKING IN MARGIN BY SELLING HEDGES (negative delta)."
                     )
                 return "Desk signal: Diesel crack stable -> HOLD (0.0) so existing hedges roll off naturally."
 
             if pid == "swap_dealer_1":
-                if r1 > 1.0 or mm_net > 260_000.0:
+                # Regime-invariant 2010-2021 COT z-score thresholds (anonymized-safe)
+                mm_label = f"{mm_net:,.0f} net, z={z_mm:+.2f}σ" if mode == "named" else f"z={z_mm:+.2f}σ"
+                if r1 > 1.0 or z_mm > 0.50:
                     return (
-                        f"Desk signal: Managed Money crowded long ({mm_net:,.0f} net) / price up {r1:+.1f}% "
+                        f"Desk signal: Managed Money crowded long ({mm_label}) / price up {r1:+.1f}% "
                         "-> INTERMEDIATE AS CONTRARIAN SELLER (negative delta)."
                     )
-                if r1 < -1.0 or mm_net < 140_000.0:
-                    return "Desk signal: Speculative selling / de-risking -> ABSORB FLOW AS BUYER (positive delta)."
+                if r1 < -1.0 or z_mm < -0.75:
+                    return (
+                        f"Desk signal: Speculative selling / washed-out longs ({mm_label}) "
+                        "-> ABSORB FLOW AS BUYER (positive delta)."
+                    )
                 return "Desk signal: Balanced OTC flow -> stay near neutral (0.0)."
 
             if pid == "mm_trend_cta_1":
                 if was_var_clipped or state.realized_vol >= 0.50:
                     return f"Desk signal: Volatility spike (Vol={state.realized_vol:.2f}) / VaR stop -> DELEVERAGE TOWARD 0.0."
-                if r1 > 1.0 or rw > 2.5 or (week_idx == 0 and event.initial_supply_shock_mbd < 0):
-                    return f"Desk signal: Positive trend impulse (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL BUY (positive delta)."
-                if r1 < -1.0 or rw < -2.5 or (week_idx == 0 and is_positive_shock):
-                    return f"Desk signal: Negative trend impulse / supply expansion (1w={r1:+.1f}%, win={rw:+.1f}%) -> MECHANICAL SELL (negative delta)."
+                eff_trend = wti_4w_pct if week_idx == 0 else rw
+                if r1 > 1.0 or rw > 2.5 or (week_idx == 0 and event.initial_supply_shock_mbd < 0) or (
+                    week_idx == 0 and event.initial_supply_shock_mbd == 0.0 and wti_4w_pct > 2.5
+                ):
+                    return (
+                        f"Desk signal: Positive trend impulse (1w={r1:+.1f}%, 4w={eff_trend:+.1f}%) "
+                        "-> MECHANICAL BUY (positive delta)."
+                    )
+                if r1 < -1.0 or rw < -2.5 or (week_idx == 0 and is_positive_shock) or (
+                    week_idx == 0 and event.initial_supply_shock_mbd == 0.0 and wti_4w_pct < -2.5
+                ):
+                    return (
+                        f"Desk signal: Negative trend impulse / supply expansion (1w={r1:+.1f}%, 4w={eff_trend:+.1f}%) "
+                        "-> MECHANICAL SELL (negative delta)."
+                    )
                 return "Desk signal: Flat trend -> hold current position (0.0)."
 
             if pid == "mm_fundamental_1":
-                if is_positive_shock and week_idx <= 3:
+                if is_positive_shock and (
+                    week_idx == 0 or (week_idx <= 3 and state.distillate_inv_z > -1.25 and rw > -8.0)
+                ):
                     return (
                         f"Desk signal: Bearish supply expansion ({event.initial_supply_shock_mbd:+.2f} mb/d, "
                         f"InvZ={state.distillate_inv_z:+.2f}) -> BEARISH FADE / SHORT (negative delta)."
@@ -429,10 +475,11 @@ class TraderPopulation:
         persona: TraderPersonaConfig,
         *,
         state: MarketState,
+        week_idx: int,
         initial_wti: float,
         macro_context: Mapping[str, float | None] | None,
     ) -> str:
-        """Format zero-lookahead 4w/12w WTI trend & futures curve slope for Macro & Fundamental desks (v2)."""
+        """Format zero-lookahead rolling 4w/12w WTI trend & futures curve slope for Macro & Fundamental desks (v2)."""
         if self.prompt_style != "v2" or persona.persona_id not in ("mm_macro_1", "mm_fundamental_1"):
             return ""
         mc = macro_context or {}
@@ -442,17 +489,24 @@ class TraderPopulation:
         raw_12w = mc.get("wti_12w_return")
         raw_curve = mc.get("wti_term_structure_1_4m")
 
-        # Blend pre-event trend with live simulated cumulative return cleanly
-        if raw_4w is not None and math.isfinite(float(raw_4w)):
-            wti_4w_eff = ((1.0 + float(raw_4w)) * (1.0 + sim_cum_ret) - 1.0) * 100.0
-            t4_str = f"{wti_4w_eff:+.1f}%"
+        # True rolling 4-week return: once 4 simulated weeks exist in state_history, use exact 4w window;
+        # during t=0..3, linearly phase out the pre-event 4w component as simulated weeks replace it.
+        if len(self.state_history) >= 4:
+            wti_4w_frac = (state.wti_price / max(self.state_history[0].wti_price, 1e-6)) - 1.0
+        elif raw_4w is not None and math.isfinite(float(raw_4w)):
+            pre_w4 = max(0.0, (4.0 - float(len(self.state_history))) / 4.0)
+            wti_4w_frac = (1.0 + float(raw_4w) * pre_w4) * (1.0 + sim_cum_ret) - 1.0
         else:
-            t4_str = f"{sim_cum_ret * 100.0:+.1f}%"
+            wti_4w_frac = sim_cum_ret
+        t4_str = f"{wti_4w_frac * 100.0:+.1f}%"
 
+        # Smoothly rolled 12-week return phasing out pre-event component across weeks t=0..H
         if raw_12w is not None and math.isfinite(float(raw_12w)):
-            wti_12w_eff = ((1.0 + float(raw_12w)) * (1.0 + sim_cum_ret) - 1.0) * 100.0
-            t12_str = f"{wti_12w_eff:+.1f}%"
+            pre_w12 = max(0.0, (12.0 - float(week_idx)) / 12.0)
+            wti_12w_frac = (1.0 + float(raw_12w) * pre_w12) * (1.0 + sim_cum_ret) - 1.0
+            t12_str = f"{wti_12w_frac * 100.0:+.1f}%"
         else:
+            wti_12w_frac = wti_4w_frac
             t12_str = "n/a"
 
         if raw_curve is not None and math.isfinite(float(raw_curve)):
@@ -460,12 +514,16 @@ class TraderPopulation:
             regime = "backwardation" if slope_pct > 0.5 else ("contango" if slope_pct < -0.5 else "flat")
             curve_str = f"{regime} ({slope_pct:+.1f}%)"
         else:
-            # Qualitative proxy strictly from current InvZ (anonymized-safe)
-            curve_str = (
-                "tight/backwardation proxy"
-                if state.distillate_inv_z < -0.5
-                else ("ample/contango proxy" if state.distillate_inv_z > 0.5 else "balanced curve")
+            # Post-April-2024 (after EIA discontinued RCLC1/RCLC4): strictly 2010-2021 fitted
+            # Working-curve convenience-yield proxy (zero lookahead, anonymized-safe).
+            est_slope = estimate_storage_implied_term_structure(
+                distillate_inv_z=state.distillate_inv_z,
+                wti_4w_return=wti_4w_frac,
+                wti_12w_return=wti_12w_frac,
             )
+            slope_pct = est_slope * 100.0
+            regime = "backwardation" if slope_pct > 0.5 else ("contango" if slope_pct < -0.5 else "flat")
+            curve_str = f"{regime} ({slope_pct:+.1f}%, storage-implied)"
 
         return f"- Macro & Curve Context: 4w_WTI_trend={t4_str}, 12w_WTI_trend={t12_str}, curve={curve_str}\n"
 
@@ -508,11 +566,13 @@ class TraderPopulation:
         ret_1w_pct: float | None = None
         ret_win_pct: float | None = None
         crack_1w_chg: float | None = None
+        crack_1w_chg_usd: float | None = None
         inv_z_1w_chg: float | None = None
         if self.state_history:
             prev = self.state_history[-1]
             ret_1w_pct = (state.wti_price / prev.wti_price - 1.0) * 100.0
-            crack_1w_chg = (state.crack_spread - prev.crack_spread) * scale
+            crack_1w_chg_usd = state.crack_spread - prev.crack_spread
+            crack_1w_chg = crack_1w_chg_usd * scale
             inv_z_1w_chg = state.distillate_inv_z - prev.distillate_inv_z
             oldest = self.state_history[0]
             ret_win_pct = (state.wti_price / oldest.wti_price - 1.0) * 100.0
@@ -534,6 +594,7 @@ class TraderPopulation:
             ret_1w_pct=ret_1w_pct,
             ret_win_pct=ret_win_pct,
             crack_1w_chg=crack_1w_chg,
+            crack_1w_chg_usd=crack_1w_chg_usd,
             inv_z_1w_chg=inv_z_1w_chg,
             current_position=current_position,
             was_var_clipped=was_var_clipped,
@@ -543,6 +604,7 @@ class TraderPopulation:
         macro_line = self._format_macro_context_line(
             persona,
             state=state,
+            week_idx=week_idx,
             initial_wti=initial_wti,
             macro_context=macro_context,
         )
@@ -602,6 +664,22 @@ class TraderPopulation:
                 f"CrackIdx={state.crack_spread * scale:.1f}"
             )
 
+        if mode == "anonymized" and self.prompt_style == "v2":
+            stats = DEFAULT_COT_POSITION_STATS_2010_2021
+            z_prod = (state.cot_net_by_group.producer - stats.producer_mean) / stats.producer_std
+            z_swap = (state.cot_net_by_group.swap_dealer - stats.swap_dealer_mean) / stats.swap_dealer_std
+            z_mm = (state.cot_net_by_group.managed_money - stats.managed_money_mean) / stats.managed_money_std
+            cot_line = (
+                f"- Positioning Z-Scores: Producer={z_prod:+.2f}σ, "
+                f"Swap={z_swap:+.2f}σ, ManagedMoney={z_mm:+.2f}σ"
+            )
+        else:
+            cot_line = (
+                f"- CFTC COT Net: Producer={state.cot_net_by_group.producer:,.0f}, "
+                f"Swap={state.cot_net_by_group.swap_dealer:,.0f}, "
+                f"ManagedMoney={state.cot_net_by_group.managed_money:,.0f}"
+            )
+
         user_prompt = (
             f"{header}\n"
             f"Your Book: current_position={current_position:+.2f} (headroom: +{long_headroom:.2f} / -{short_headroom:.2f}) | "
@@ -613,9 +691,7 @@ class TraderPopulation:
             f"{price_line}\n"
             f"- Distillate Inv Z={state.distillate_inv_z:+.2f} sigma, Refinery Util={state.refinery_util:.1f}%, "
             f"Vol={state.realized_vol:.2f}\n"
-            f"- CFTC COT Net: Producer={state.cot_net_by_group.producer:,.0f}, "
-            f"Swap={state.cot_net_by_group.swap_dealer:,.0f}, "
-            f"ManagedMoney={state.cot_net_by_group.managed_money:,.0f}\n"
+            f"{cot_line}\n"
             f"- {cues_line}\n"
             f"{macro_line}"
             f"- {archetype_cue}\n\n"

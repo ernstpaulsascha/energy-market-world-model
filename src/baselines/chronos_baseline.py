@@ -39,7 +39,7 @@ from src.simulation.rollout import DEFAULT_PANEL_PARQUET, get_event_by_id
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CHRONOS_MODEL = "amazon/chronos-bolt-small"
+DEFAULT_CHRONOS_MODEL = "amazon/chronos-bolt-base"
 DEFAULT_CHRONOS_CACHE = PROJECT_ROOT / "data" / "cache" / "chronos_cache.json"
 WEEKS_PER_YEAR = 52.0
 
@@ -114,17 +114,18 @@ def _forecast_univariate_chronos(
     horizon_weeks: int,
     model_id: str,
     device: str = "auto",
-) -> list[float]:
-    """Generate zero-shot median forecast for one univariate series using pretrained Chronos."""
+) -> tuple[list[float], list[float], list[float]]:
+    """Generate zero-shot (p10, median p50, p90) forecasts for one univariate series using Chronos."""
     import torch
 
     context = torch.tensor(np.asarray(history, dtype=np.float32))
+    q_levels = [0.1, 0.5, 0.9]
     try:
         pipeline = _load_chronos_pipeline(model_id, device=device)
         quantiles, _mean = pipeline.predict_quantiles(
             context=context,
             prediction_length=horizon_weeks,
-            quantile_levels=[0.5],
+            quantile_levels=q_levels,
         )
     except RuntimeError as exc:
         if device == "auto":
@@ -136,13 +137,67 @@ def _forecast_univariate_chronos(
             quantiles, _mean = pipeline.predict_quantiles(
                 context=context,
                 prediction_length=horizon_weeks,
-                quantile_levels=[0.5],
+                quantile_levels=q_levels,
             )
         else:
             raise
-    # quantiles shape: (1, prediction_length, 1) or (prediction_length, 1)
-    med = np.asarray(quantiles.detach().cpu().float().numpy()).reshape(-1)[:horizon_weeks]
-    return [float(v) for v in med]
+    # quantiles shape: (1, prediction_length, 3) or (prediction_length, 3)
+    arr = np.asarray(quantiles.detach().cpu().float().numpy())
+    if arr.ndim == 3:
+        arr = arr[0]
+    arr = arr[:horizon_weeks]
+    p10 = [float(v) for v in arr[:, 0]]
+    p50 = [float(v) for v in arr[:, 1]]
+    p90 = [float(v) for v in arr[:, 2]]
+    return p10, p50, p90
+
+
+def _forecast_univariate_damped_fallback_quantiles(
+    history: np.ndarray,
+    *,
+    horizon_weeks: int,
+    alpha: float = 0.35,
+    beta: float = 0.12,
+    phi: float = 0.80,
+) -> tuple[list[float], list[float], list[float]]:
+    """Strictly causal Holt damped-trend fallback returning (p10, p50, p90) using historical step vol."""
+    p50 = _forecast_univariate_damped_fallback(
+        history, horizon_weeks=horizon_weeks, alpha=alpha, beta=beta, phi=phi
+    )
+    vals = np.asarray(history, dtype=float)
+    step_std = float(np.std(np.diff(vals))) if len(vals) >= 3 else 0.0
+    z80 = 1.2815515655446004
+    p10 = [float(m - z80 * step_std * math.sqrt(h)) for h, m in enumerate(p50, start=1)]
+    p90 = [float(m + z80 * step_std * math.sqrt(h)) for h, m in enumerate(p50, start=1)]
+    return p10, p50, p90
+
+
+def load_chronos_cached_quantiles(
+    event_id: str,
+    *,
+    t0_date: Any,
+    horizon_weeks: int = 8,
+    context_len: int = 104,
+    model_id: str = DEFAULT_CHRONOS_MODEL,
+    cache_path: Path | str | None = DEFAULT_CHRONOS_CACHE,
+) -> dict[str, list[float]] | None:
+    """Load cached (p10, p50, p90) quantiles for an event if present in chronos_cache.json."""
+    cpath = Path(cache_path) if cache_path is not None else None
+    cache = _load_disk_cache(cpath)
+    for prefix in (f"chronos:{model_id}", "chronos_fallback:local_damped"):
+        key = f"{prefix}|{event_id}|{t0_date}|H{horizon_weeks}|C{context_len}"
+        if key in cache:
+            entry = cache[key]
+            if "wti_p10" in entry and "wti_p90" in entry:
+                return {
+                    "wti_p10": [float(v) for v in entry["wti_p10"]],
+                    "wti_p50": [float(v) for v in entry["wti_preds"]],
+                    "wti_p90": [float(v) for v in entry["wti_p90"]],
+                    "crack_p10": [float(v) for v in entry.get("crack_p10", entry["crack_preds"])],
+                    "crack_p50": [float(v) for v in entry["crack_preds"]],
+                    "crack_p90": [float(v) for v in entry.get("crack_p90", entry["crack_preds"])],
+                }
+    return None
 
 
 def _forecast_univariate_damped_fallback(
@@ -262,20 +317,38 @@ def run_chronos_baseline(
                     "chronos-forecasting and torch are required for backend='chronos'. "
                     "Install via: uv sync --extra tsfm"
                 )
-            wti_preds = _forecast_univariate_chronos(
+            wti_p10, wti_preds, wti_p90 = _forecast_univariate_chronos(
                 wti_hist, horizon_weeks=horizon_weeks, model_id=model_id, device=device
             )
-            crk_preds = _forecast_univariate_chronos(
+            crk_p10, crk_preds, crk_p90 = _forecast_univariate_chronos(
                 crk_hist, horizon_weeks=horizon_weeks, model_id=model_id, device=device
             )
             resolved_model_name = f"chronos:{model_id}"
-            cache[real_cache_key] = {"wti_preds": wti_preds, "crack_preds": crk_preds}
+            cache[real_cache_key] = {
+                "wti_preds": wti_preds,
+                "wti_p10": wti_p10,
+                "wti_p90": wti_p90,
+                "crack_preds": crk_preds,
+                "crack_p10": crk_p10,
+                "crack_p90": crk_p90,
+            }
             _save_disk_cache(cpath, cache)
         else:
-            wti_preds = _forecast_univariate_damped_fallback(wti_hist, horizon_weeks=horizon_weeks)
-            crk_preds = _forecast_univariate_damped_fallback(crk_hist, horizon_weeks=horizon_weeks)
+            wti_p10, wti_preds, wti_p90 = _forecast_univariate_damped_fallback_quantiles(
+                wti_hist, horizon_weeks=horizon_weeks
+            )
+            crk_p10, crk_preds, crk_p90 = _forecast_univariate_damped_fallback_quantiles(
+                crk_hist, horizon_weeks=horizon_weeks
+            )
             resolved_model_name = "chronos_fallback:local_damped"
-            cache[fallback_cache_key] = {"wti_preds": wti_preds, "crack_preds": crk_preds}
+            cache[fallback_cache_key] = {
+                "wti_preds": wti_preds,
+                "wti_p10": wti_p10,
+                "wti_p90": wti_p90,
+                "crack_preds": crk_preds,
+                "crack_p10": crk_p10,
+                "crack_p90": crk_p90,
+            }
             _save_disk_cache(cpath, cache)
 
     init_state = MarketState(

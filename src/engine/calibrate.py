@@ -27,10 +27,15 @@ from sklearn.linear_model import Ridge
 from src.agents.champions import (
     DEFAULT_DOSSIERS_DIR,
     compute_export_redirect_mitigation,
+    compute_incremental_champion_supply_delta_mbd,
     latest_spare_capacity_mbd,
     load_champion_dossiers,
 )
-from src.agents.traders import load_trader_personas
+from src.agents.traders import (
+    DEFAULT_TRADERS_V2_YAML,
+    infer_initial_trader_positions,
+    load_trader_personas,
+)
 from src.engine.market_engine import (
     DEFAULT_ENGINE_V2_YAML,
     DEFAULT_ENGINE_YAML,
@@ -441,6 +446,8 @@ def calibrate_engine_v2_params(
         beta_shock_crack=1.25,
         lambda_mm_crack=round(lambda_mm_crack, 4),
         # v2 flags & structural parameters
+        # Rescale champion_supply_scale from 0.30 (4 v1 actors) -> 0.22 (6 v2 actors, ~+36% total spare capacity)
+        champion_supply_scale=0.22,
         use_seasonality=True,
         use_log_crack_ecm=True,
         export_crack_elasticity=round(export_crk_elast, 4),
@@ -593,17 +600,31 @@ def _replay_trace_rmse(
     horizon = len(trace_records)
     actual_window = indexed.iloc[start_idx : start_idx + horizon + 1].reset_index(drop=True)
 
-    personas = load_trader_personas()
+    use_v2_coupling = bool(params.use_seasonality or params.use_log_crack_ecm)
+    personas = (
+        load_trader_personas(DEFAULT_TRADERS_V2_YAML)
+        if (use_v2_coupling and DEFAULT_TRADERS_V2_YAML.exists())
+        else load_trader_personas()
+    )
     dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=event.announcement_date)
-    engine = ExplicitMarketEngine(params=params, enforce_constraints=True, trader_personas=personas)
 
     state = _row_to_state(actual_window.iloc[0])
+    init_positions = (
+        infer_initial_trader_positions(state, personas=personas) if use_v2_coupling else None
+    )
+    engine = ExplicitMarketEngine(
+        params=params,
+        enforce_constraints=True,
+        trader_personas=personas,
+        initial_positions=init_positions,
+    )
     stocks = float(actual_window.iloc[0]["distillate_stocks"])
     oi = float(actual_window.iloc[0]["cot_total_oi"])
 
     active_champ_delta_mbd = 0.0
     active_redirect = 0.0
     last_trigger_week: int | None = None
+    primary_actor = event.affected_actors[0] if event.affected_actors else None
 
     wti_sq_errs: list[float] = []
     crack_sq_errs: list[float] = []
@@ -613,13 +634,25 @@ def _replay_trace_rmse(
         trader_actions = [TraderAction.model_validate(t) for t in rec.get("trader_actions", [])]
 
         if champ_actions:
-            raw_champ_mbd = sum(
-                c.actual_supply_delta_pct_spare * latest_spare_capacity_mbd(dossiers.get(c.actor))
-                for c in champ_actions
-            )
+            if use_v2_coupling:
+                raw_champ_mbd = compute_incremental_champion_supply_delta_mbd(
+                    champ_actions,
+                    dossiers,
+                    initial_supply_shock_mbd=event.initial_supply_shock_mbd,
+                    primary_actor=primary_actor,
+                )
+                redirect_agg = "weighted"
+            else:
+                raw_champ_mbd = sum(
+                    c.actual_supply_delta_pct_spare * latest_spare_capacity_mbd(dossiers.get(c.actor))
+                    for c in champ_actions
+                )
+                redirect_agg = "max"
             active_champ_delta_mbd = raw_champ_mbd * params.champion_supply_scale
             active_redirect = compute_export_redirect_mitigation(
-                champ_actions, max_mitigation=params.export_redirect_max_mitigation
+                champ_actions,
+                max_mitigation=params.export_redirect_max_mitigation,
+                aggregation=redirect_agg,  # type: ignore[arg-type]
             )
             last_trigger_week = week_idx
 
@@ -668,6 +701,16 @@ def tune_layer1_layer2_adapters(
     if not dev_only:
         raise ValueError("No pre-2025 dev event JSONL traces found for adapter tuning.")
 
+    has_neg = any(ev.initial_supply_shock_mbd < 0.0 for ev in dev_only)
+    has_pos = any(ev.initial_supply_shock_mbd > 0.0 for ev in dev_only)
+    if not (has_neg and has_pos):
+        logger.warning(
+            "Dev traces for adapter tuning are not shock-sign balanced (has_neg=%s, has_pos=%s); "
+            "provide both negative cuts and positive unwinds/SPR releases to avoid directional bias.",
+            has_neg,
+            has_pos,
+        )
+
     traces: dict[str, list[dict]] = {
         ev.event_id: [
             json.loads(line)
@@ -677,11 +720,13 @@ def tune_layer1_layer2_adapters(
         for ev in dev_only
     }
 
-    # Baseline score before adapter tuning (with Day 2 defaults)
+    use_log_crack = bool(base_params.use_log_crack_ecm)
+    # Baseline score before adapter tuning
     pre_day4_params = base_params.model_copy(
         update={
             "beta_shock_wti": 0.040,
             "beta_shock_crack": 3.50,
+            "beta_shock_crack_log": 0.12,
             "shock_decay": 0.55,
             "champion_supply_scale": 0.40,
             "export_redirect_max_mitigation": 0.0,
@@ -692,13 +737,22 @@ def tune_layer1_layer2_adapters(
     before_crack_rmse = float(np.mean([s[1] for s in before_scores]))
 
     # Compact, economically bounded grid (preserves positive shock elasticities for monotonicity)
-    grid = itertools.product(
-        (0.015, 0.020, 0.025),    # beta_shock_wti
-        (1.25, 1.75, 2.25),       # beta_shock_crack
-        (0.35, 0.45, 0.55),       # shock_decay
-        (0.20, 0.30, 0.40),       # champion_supply_scale
-        (0.45,),                  # export_redirect_max_mitigation
-    )
+    if use_log_crack:
+        grid = itertools.product(
+            (0.014, 0.018, 0.024),    # beta_shock_wti
+            (0.04, 0.06, 0.09),       # beta_shock_crack_log (v2 log-crack ECM)
+            (0.35, 0.45, 0.55),       # shock_decay
+            (0.15, 0.22, 0.30),       # champion_supply_scale (scaled for 6 v2 actors)
+            (0.45,),                  # export_redirect_max_mitigation
+        )
+    else:
+        grid = itertools.product(
+            (0.015, 0.020, 0.025),    # beta_shock_wti
+            (1.25, 1.75, 2.25),       # beta_shock_crack (v1 linear crack)
+            (0.35, 0.45, 0.55),       # shock_decay
+            (0.20, 0.30, 0.40),       # champion_supply_scale (v1 4 actors)
+            (0.45,),                  # export_redirect_max_mitigation
+        )
 
     best_loss = float("inf")
     best_params = base_params
@@ -706,15 +760,17 @@ def tune_layer1_layer2_adapters(
     best_crack_rmse = before_crack_rmse
 
     for b_wti, b_crk, decay, c_scale, redir_cap in grid:
-        cand = base_params.model_copy(
-            update={
-                "beta_shock_wti": b_wti,
-                "beta_shock_crack": b_crk,
-                "shock_decay": decay,
-                "champion_supply_scale": c_scale,
-                "export_redirect_max_mitigation": redir_cap,
-            }
-        )
+        update_dict: dict[str, float] = {
+            "beta_shock_wti": b_wti,
+            "shock_decay": decay,
+            "champion_supply_scale": c_scale,
+            "export_redirect_max_mitigation": redir_cap,
+        }
+        if use_log_crack:
+            update_dict["beta_shock_crack_log"] = b_crk
+        else:
+            update_dict["beta_shock_crack"] = b_crk
+        cand = base_params.model_copy(update=update_dict)
         scores = [_replay_trace_rmse(panel_pre_test, ev, traces[ev.event_id], cand) for ev in dev_only]
         mean_wti = float(np.mean([s[0] for s in scores]))
         mean_crk = float(np.mean([s[1] for s in scores]))
@@ -726,8 +782,9 @@ def tune_layer1_layer2_adapters(
             best_wti_rmse = mean_wti
             best_crack_rmse = mean_crk
 
-    summary: dict[str, float | int | list[str]] = {
+    summary: dict[str, float | int | bool | list[str]] = {
         "dev_events_used": [ev.event_id for ev in dev_only],
+        "shock_sign_balanced": bool(has_neg and has_pos),
         "before_dev_wti_rmse": round(before_wti_rmse, 3),
         "before_dev_crack_rmse": round(before_crack_rmse, 3),
         "after_dev_wti_rmse": round(best_wti_rmse, 3),
@@ -755,6 +812,12 @@ def main() -> None:
         "--tune-dev-adapters",
         action="store_true",
         help="Also tune Layer 1 <-> Layer 2 scaling adapters strictly on pre-2025 dev event traces.",
+    )
+    parser.add_argument(
+        "--dev-traces",
+        nargs="+",
+        default=None,
+        help="Optional list of event_id=path/to/trace.jsonl pairs for balanced pre-2025 dev adapter tuning.",
     )
     args = parser.parse_args()
 
@@ -785,10 +848,16 @@ def main() -> None:
         from src.simulation.rollout import load_golden_events
 
         dev_events = load_golden_events()
-        trace_paths = {
-            "2023_02_eu_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_feb2023_qwen.jsonl",
-            "2023_09_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_sep2023_qwen.jsonl",
-        }
+        if args.dev_traces:
+            trace_paths: dict[str, Path] = {}
+            for spec in args.dev_traces:
+                eid, raw_p = spec.split("=", 1)
+                trace_paths[eid.strip()] = Path(raw_p.strip())
+        else:
+            trace_paths = {
+                "2023_02_eu_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_feb2023_qwen.jsonl",
+                "2023_09_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_sep2023_qwen.jsonl",
+            }
         params, adapter_tuning_summary = tune_layer1_layer2_adapters(
             panel_pre_test, params, dev_events, trace_paths
         )

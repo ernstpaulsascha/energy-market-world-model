@@ -75,10 +75,15 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
         "emwm:mock-third",
         "direct_ensemble",
         "arx_garch",
+        "arx_garch_frozen_2021",
         "chronos",
         "rssm",
         "emwm_anon",
+        "emwm_anon_ensemble",
+        "emwm_seed0:mock",
+        "emwm_seed0_ensemble",
         "direct_anon",
+        "direct_anon_ensemble",
         "ablation_no_dossiers",
         "ablation_no_constraints",
         "ablation_no_seasonality",
@@ -86,6 +91,13 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
         "scale_direct:mock-alt",
     ):
         assert required_var in mv, f"Missing variant in v2 summary: {required_var}"
+
+    # Exact multi-seed parity: scale_model ('mock-alt') must match 'emwm:mock-alt' on every metric
+    s_scale = {k: v for k, v in mv["scale_emwm:mock-alt"]["2025_10_us_rosneft_lukoil_sanctions"].items() if k != "model_name"}
+    s_core = {k: v for k, v in mv["emwm:mock-alt"]["2025_10_us_rosneft_lukoil_sanctions"].items() if k != "model_name"}
+    assert s_scale == s_core
+    # Direct LLM uncertainty calibration populated alongside EMWM v2
+    assert first_summary.get("direct_uncertainty_calibration") is not None
 
     # Two-sided 40-scenario UCB summary present with both-sides tracking
     assert first_summary["ucb_summary"] is not None
@@ -138,6 +150,7 @@ def test_rtx_5090_preset_definitions_match_models_yaml() -> None:
     assert len(p5090["models"]) == 3
     assert p5090["scale_model"] == "qwen2.5-32b-5090"
     assert p5090["seeds"] == [0, 1, 2]
+    assert p5090["ucb_seeds"] == [0, 1]
     assert p5090["tag"] == "v2"
 
     for alias in list(p5090["models"]) + [p5090["scale_model"]]:

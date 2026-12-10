@@ -183,7 +183,7 @@ PRESET_DEFAULTS: dict[str, dict[str, Any]] = {
         "models": ["qwen2.5-7b-5090", "llama3.1-8b-5090", "gemma2-9b-5090"],
         "scale_model": "qwen2.5-32b-5090",
         "seeds": [0, 1, 2],
-        "ucb_seeds": [0],
+        "ucb_seeds": [0, 1],
         "ucb_horizon": 4,
         "ucb_budget": 16,
         "tag": "v2",
@@ -533,15 +533,16 @@ def run_v2_suite(
 
     # Storage for all rollouts across all 5 model families + ablations + scale check
     emwm_named: dict[str, dict[str, list[RolloutResult]]] = {ev.event_id: {} for ev in events}
-    emwm_anon: dict[str, list[RolloutResult]] = {}
-    direct_named: dict[str, dict[str, RolloutResult]] = {ev.event_id: {} for ev in events}
-    direct_anon: dict[str, RolloutResult] = {}
+    emwm_anon: dict[str, dict[str, RolloutResult]] = {ev.event_id: {} for ev in dev_events}
+    direct_named: dict[str, dict[str, list[RolloutResult]]] = {ev.event_id: {} for ev in events}
+    direct_anon: dict[str, dict[str, RolloutResult]] = {ev.event_id: {} for ev in dev_events}
     ablation_no_dossiers: dict[str, RolloutResult] = {}
     ablation_no_constraints: dict[str, RolloutResult] = {}
     ablation_no_seasonality: dict[str, RolloutResult] = {}
-    scale_emwm: dict[str, RolloutResult] = {}
-    scale_direct: dict[str, RolloutResult] = {}
+    scale_emwm: dict[str, list[RolloutResult]] = {}
+    scale_direct: dict[str, list[RolloutResult]] = {}
     arx_results: dict[str, RolloutResult] = {}
+    arx_frozen_results: dict[str, RolloutResult] = {}
     chronos_results: dict[str, RolloutResult] = {}
     rssm_results: dict[str, RolloutResult] = {}
 
@@ -573,6 +574,14 @@ def run_v2_suite(
             mode="named",
             horizon_weeks=horizon_weeks,
             seed=primary_seed,
+        )
+        arx_frozen_results[ev.event_id] = run_arx_garch_baseline(
+            ev,
+            panel=panel,
+            mode="named",
+            horizon_weeks=horizon_weeks,
+            seed=primary_seed,
+            train_end="2021-12-31",
         )
         rssm_results[ev.event_id] = run_rssm_baseline(
             ev,
@@ -651,43 +660,49 @@ def run_v2_suite(
                     (time.monotonic() - t_model_start) / 60.0,
                 )
 
-            # 2b. Direct End-to-End LLM baseline (Named) across ALL events
+            # 2b. Direct End-to-End LLM baseline (Named) across ALL events x ALL seeds (exact seed parity)
             for ev in events:
-                direct_named[ev.event_id][alias] = run_direct_llm_baseline(
-                    ev,
-                    client,
-                    panel=panel,
-                    mode="named",
-                    horizon_weeks=horizon_weeks,
-                    seed=primary_seed,
-                )
+                direct_named[ev.event_id][alias] = [
+                    run_direct_llm_baseline(
+                        ev,
+                        client,
+                        panel=panel,
+                        mode="named",
+                        horizon_weeks=horizon_weeks,
+                        seed=int(seed),
+                    )
+                    for seed in seeds
+                ]
 
-            # 2c. Primary-model-only audits & all 3 v2 ablations
-            if is_primary:
-                logger.info("[%s] Running pre-2025 Named vs. Anonymized memorization audit (%d events)...", alias, len(dev_events))
+            # 2c. Named vs. Anonymized memorization audit across ALL core model families (exact seed parity)
+            if dev_events:
+                logger.info(
+                    "[%s] Running pre-2025 Named vs. Anonymized memorization audit (%d events, seed=%d)...",
+                    alias,
+                    len(dev_events),
+                    primary_seed,
+                )
                 for ev in dev_events:
                     init_state, init_stocks, init_oi = init_by_event[ev.event_id]
-                    emwm_anon[ev.event_id] = [
-                        run_rollout(
-                            ev,
-                            init_state,
-                            client,
-                            mode="anonymized",
-                            horizon_weeks=horizon_weeks,
-                            seed=primary_seed,
-                            engine_params=engine_params_v2,
-                            traders_yaml=traders_v2_path,
-                            use_dossiers=True,
-                            enforce_constraints=True,
-                            use_seasonality=True,
-                            initial_stocks_kbbl=init_stocks,
-                            initial_cot_total_oi=init_oi,
-                            init_positions_from_cot=True,
-                            macro_context=macro_by_event[ev.event_id],
-                            expand_v2_champions=True,
-                        )
-                    ]
-                    direct_anon[ev.event_id] = run_direct_llm_baseline(
+                    emwm_anon[ev.event_id][alias] = run_rollout(
+                        ev,
+                        init_state,
+                        client,
+                        mode="anonymized",
+                        horizon_weeks=horizon_weeks,
+                        seed=primary_seed,
+                        engine_params=engine_params_v2,
+                        traders_yaml=traders_v2_path,
+                        use_dossiers=True,
+                        enforce_constraints=True,
+                        use_seasonality=True,
+                        initial_stocks_kbbl=init_stocks,
+                        initial_cot_total_oi=init_oi,
+                        init_positions_from_cot=True,
+                        macro_context=macro_by_event[ev.event_id],
+                        expand_v2_champions=True,
+                    )
+                    direct_anon[ev.event_id][alias] = run_direct_llm_baseline(
                         ev,
                         client,
                         panel=panel,
@@ -696,63 +711,64 @@ def run_v2_suite(
                         seed=primary_seed,
                     )
 
-                if not skip_ablations:
-                    logger.info(
-                        "[%s] Running 3 ablations (--no-dossiers, --no-constraints, --no-seasonality) across %d events...",
-                        alias,
-                        len(events),
+            # 2d. Primary-model-only v2 ablations (compared apples-to-apples against primary_seed!)
+            if is_primary and not skip_ablations:
+                logger.info(
+                    "[%s] Running 3 ablations (--no-dossiers, --no-constraints, --no-seasonality) across %d events...",
+                    alias,
+                    len(events),
+                )
+                for ev_idx, ev in enumerate(events, start=1):
+                    init_state, init_stocks, init_oi = init_by_event[ev.event_id]
+                    common_kwargs: dict[str, Any] = {
+                        "mode": "named",
+                        "horizon_weeks": horizon_weeks,
+                        "seed": primary_seed,
+                        "engine_params": engine_params_v2,
+                        "traders_yaml": traders_v2_path,
+                        "initial_stocks_kbbl": init_stocks,
+                        "initial_cot_total_oi": init_oi,
+                        "init_positions_from_cot": True,
+                        "macro_context": macro_by_event[ev.event_id],
+                        "expand_v2_champions": True,
+                    }
+                    ablation_no_dossiers[ev.event_id] = run_rollout(
+                        ev,
+                        init_state,
+                        client,
+                        use_dossiers=False,
+                        enforce_constraints=True,
+                        use_seasonality=True,
+                        **common_kwargs,
                     )
-                    for ev_idx, ev in enumerate(events, start=1):
-                        init_state, init_stocks, init_oi = init_by_event[ev.event_id]
-                        common_kwargs: dict[str, Any] = {
-                            "mode": "named",
-                            "horizon_weeks": horizon_weeks,
-                            "seed": primary_seed,
-                            "engine_params": engine_params_v2,
-                            "traders_yaml": traders_v2_path,
-                            "initial_stocks_kbbl": init_stocks,
-                            "initial_cot_total_oi": init_oi,
-                            "init_positions_from_cot": True,
-                            "macro_context": macro_by_event[ev.event_id],
-                            "expand_v2_champions": True,
-                        }
-                        ablation_no_dossiers[ev.event_id] = run_rollout(
-                            ev,
-                            init_state,
-                            client,
-                            use_dossiers=False,
-                            enforce_constraints=True,
-                            use_seasonality=True,
-                            **common_kwargs,
+                    ablation_no_constraints[ev.event_id] = run_rollout(
+                        ev,
+                        init_state,
+                        client,
+                        use_dossiers=True,
+                        enforce_constraints=False,
+                        use_seasonality=True,
+                        **common_kwargs,
+                    )
+                    ablation_no_seasonality[ev.event_id] = run_rollout(
+                        ev,
+                        init_state,
+                        client,
+                        use_dossiers=True,
+                        enforce_constraints=True,
+                        use_seasonality=False,
+                        **common_kwargs,
+                    )
+                    if ev_idx % 6 == 0 or ev_idx == len(events):
+                        logger.info(
+                            "[%s | Ablations %2d/%d] calls=%d hits=%d | elapsed=%.1fm",
+                            alias,
+                            ev_idx,
+                            len(events),
+                            client.stats.api_calls,
+                            client.stats.cache_hits,
+                            (time.monotonic() - t_model_start) / 60.0,
                         )
-                        ablation_no_constraints[ev.event_id] = run_rollout(
-                            ev,
-                            init_state,
-                            client,
-                            use_dossiers=True,
-                            enforce_constraints=False,
-                            use_seasonality=True,
-                            **common_kwargs,
-                        )
-                        ablation_no_seasonality[ev.event_id] = run_rollout(
-                            ev,
-                            init_state,
-                            client,
-                            use_dossiers=True,
-                            enforce_constraints=True,
-                            use_seasonality=False,
-                            **common_kwargs,
-                        )
-                        if ev_idx % 6 == 0 or ev_idx == len(events):
-                            logger.info(
-                                "[%s | Ablations %2d/%d] calls=%d hits=%d | elapsed=%.1fm",
-                                alias,
-                                ev_idx,
-                                len(events),
-                                client.stats.api_calls,
-                                client.stats.cache_hits,
-                                (time.monotonic() - t_model_start) / 60.0,
-                            )
 
             # 2d. Two-Sided 40-Scenario Layer 3 UCB Grid (same model still hot in VRAM!)
             if run_ucb_live:
@@ -789,22 +805,22 @@ def run_v2_suite(
             )
 
     # -----------------------------------------------------------------------
-    # Step 3: Optional Large-Model Scale Test (32B / 70B on Post-Cutoff 2025-26)
+    # Step 3: Optional Large-Model Scale Test (32B / 70B on Post-Cutoff 2025-26, exact seed parity)
     # -----------------------------------------------------------------------
     if scale_model:
         if scale_model in models:
             for ev in scale_events:
-                m_runs = emwm_named[ev.event_id][scale_model]
-                scale_emwm[ev.event_id] = m_runs[0]
-                scale_direct[ev.event_id] = direct_named[ev.event_id][scale_model]
+                scale_emwm[ev.event_id] = list(emwm_named[ev.event_id][scale_model])
+                scale_direct[ev.event_id] = list(direct_named[ev.event_id][scale_model])
         else:
             t_scale_start = time.monotonic()
             logger.info(
-                "=== Model batch %d/%d (Scale Spot-Check): %s across %d post-cutoff events ===",
+                "=== Model batch %d/%d (Scale Spot-Check): %s across %d post-cutoff events x %d seeds ===",
                 total_model_batches,
                 total_model_batches,
                 scale_model,
                 len(scale_events),
+                len(seeds),
             )
             with LLMClient.from_config(
                 model_alias=scale_model,
@@ -815,32 +831,38 @@ def run_v2_suite(
             ) as s_client:
                 for ev_idx, ev in enumerate(scale_events, start=1):
                     init_state, init_stocks, init_oi = init_by_event[ev.event_id]
-                    scale_emwm[ev.event_id] = run_rollout(
-                        ev,
-                        init_state,
-                        s_client,
-                        mode="named",
-                        horizon_weeks=horizon_weeks,
-                        seed=primary_seed,
-                        engine_params=engine_params_v2,
-                        traders_yaml=traders_v2_path,
-                        use_dossiers=True,
-                        enforce_constraints=True,
-                        use_seasonality=True,
-                        initial_stocks_kbbl=init_stocks,
-                        initial_cot_total_oi=init_oi,
-                        init_positions_from_cot=True,
-                        macro_context=macro_by_event[ev.event_id],
-                        expand_v2_champions=True,
-                    )
-                    scale_direct[ev.event_id] = run_direct_llm_baseline(
-                        ev,
-                        s_client,
-                        panel=panel,
-                        mode="named",
-                        horizon_weeks=horizon_weeks,
-                        seed=primary_seed,
-                    )
+                    scale_emwm[ev.event_id] = [
+                        run_rollout(
+                            ev,
+                            init_state,
+                            s_client,
+                            mode="named",
+                            horizon_weeks=horizon_weeks,
+                            seed=int(seed),
+                            engine_params=engine_params_v2,
+                            traders_yaml=traders_v2_path,
+                            use_dossiers=True,
+                            enforce_constraints=True,
+                            use_seasonality=True,
+                            initial_stocks_kbbl=init_stocks,
+                            initial_cot_total_oi=init_oi,
+                            init_positions_from_cot=True,
+                            macro_context=macro_by_event[ev.event_id],
+                            expand_v2_champions=True,
+                        )
+                        for seed in seeds
+                    ]
+                    scale_direct[ev.event_id] = [
+                        run_direct_llm_baseline(
+                            ev,
+                            s_client,
+                            panel=panel,
+                            mode="named",
+                            horizon_weeks=horizon_weeks,
+                            seed=int(seed),
+                        )
+                        for seed in seeds
+                    ]
                     logger.info(
                         "[Scale %s | %2d/%d] %-35s | calls=%d hits=%d | elapsed=%.1fm",
                         scale_model,
@@ -865,19 +887,29 @@ def run_v2_suite(
     realized_deltas_by_event = load_realized_champion_deltas(DEFAULT_REALIZED_DELTAS_YAML)
     metrics_by_variant: dict[str, dict[str, EventMetrics]] = {}
     decompositions: dict[str, UncertaintyDecomposition] = {}
+    direct_decompositions: dict[str, UncertaintyDecomposition] = {}
     ensemble_rollouts: dict[str, RolloutResult] = {}
     direct_ensemble_rollouts: dict[str, RolloutResult] = {}
 
     for alias in models:
         metrics_by_variant[f"emwm:{alias}"] = {}
+        metrics_by_variant[f"emwm_seed0:{alias}"] = {}
         metrics_by_variant[f"direct:{alias}"] = {}
+        metrics_by_variant[f"direct_seed0:{alias}"] = {}
+        metrics_by_variant[f"emwm_anon:{alias}"] = {}
+        metrics_by_variant[f"direct_anon:{alias}"] = {}
     metrics_by_variant["emwm_ensemble"] = {}
+    metrics_by_variant["emwm_seed0_ensemble"] = {}
     metrics_by_variant["direct_ensemble"] = {}
+    metrics_by_variant["direct_seed0_ensemble"] = {}
     metrics_by_variant["arx_garch"] = {}
+    metrics_by_variant["arx_garch_frozen_2021"] = {}
     metrics_by_variant["chronos"] = {}
     metrics_by_variant["rssm"] = {}
     metrics_by_variant["emwm_anon"] = {}
     metrics_by_variant["direct_anon"] = {}
+    metrics_by_variant["emwm_anon_ensemble"] = {}
+    metrics_by_variant["direct_anon_ensemble"] = {}
     if not skip_ablations:
         metrics_by_variant["ablation_no_dossiers"] = {}
         metrics_by_variant["ablation_no_constraints"] = {}
@@ -891,14 +923,21 @@ def run_v2_suite(
         actual = actual_by_event[eid]
         ev_realized = realized_deltas_by_event.get(eid)
 
-        # Per-model EMWM & Direct LLM
+        # Per-model EMWM & Direct LLM (both full multi-seed average and single primary_seed for parity)
         for alias in models:
             m_runs = emwm_named[eid][alias]
             m_rep = m_runs[0] if len(m_runs) == 1 else _build_ensemble_rollout(eid, m_runs, label=f"emwm:{alias}")
             metrics_by_variant[f"emwm:{alias}"][eid] = evaluate_rollout(
                 m_rep, actual, realized_champion_deltas=ev_realized
             )
-            metrics_by_variant[f"direct:{alias}"][eid] = evaluate_rollout(direct_named[eid][alias], actual)
+            metrics_by_variant[f"emwm_seed0:{alias}"][eid] = evaluate_rollout(
+                m_runs[0], actual, realized_champion_deltas=ev_realized
+            )
+
+            d_runs = direct_named[eid][alias]
+            d_rep = d_runs[0] if len(d_runs) == 1 else _build_ensemble_rollout(eid, d_runs, label=f"direct:{alias}")
+            metrics_by_variant[f"direct:{alias}"][eid] = evaluate_rollout(d_rep, actual)
+            metrics_by_variant[f"direct_seed0:{alias}"][eid] = evaluate_rollout(d_runs[0], actual)
 
         # Full cross-model + multi-seed EMWM v2 ensemble & Law-of-Total-Variance decomposition
         all_runs = [r for rs in emwm_named[eid].values() for r in rs]
@@ -907,27 +946,53 @@ def run_v2_suite(
         metrics_by_variant["emwm_ensemble"][eid] = evaluate_rollout(
             ens, actual, realized_champion_deltas=ev_realized
         )
+        seed0_runs = [emwm_named[eid][alias][0] for alias in models]
+        ens_seed0 = seed0_runs[0] if len(seed0_runs) == 1 else _build_ensemble_rollout(eid, seed0_runs, label="emwm_seed0_ensemble")
+        metrics_by_variant["emwm_seed0_ensemble"][eid] = evaluate_rollout(
+            ens_seed0, actual, realized_champion_deltas=ev_realized
+        )
         decompositions[eid] = decompose_rollout_uncertainty(emwm_named[eid], actual_states=actual)
 
-        # Direct LLM cross-model ensemble
-        dir_runs = [direct_named[eid][alias] for alias in models]
-        dir_ens = dir_runs[0] if len(dir_runs) == 1 else _build_ensemble_rollout(eid, dir_runs, label="direct_ensemble")
+        # Direct LLM cross-model + multi-seed ensemble & uncertainty decomposition
+        dir_all_runs = [r for rs in direct_named[eid].values() for r in rs]
+        dir_ens = dir_all_runs[0] if len(dir_all_runs) == 1 else _build_ensemble_rollout(eid, dir_all_runs, label="direct_ensemble")
         direct_ensemble_rollouts[eid] = dir_ens
         metrics_by_variant["direct_ensemble"][eid] = evaluate_rollout(dir_ens, actual)
+        dir_seed0_runs = [direct_named[eid][alias][0] for alias in models]
+        dir_seed0_ens = dir_seed0_runs[0] if len(dir_seed0_runs) == 1 else _build_ensemble_rollout(eid, dir_seed0_runs, label="direct_seed0_ensemble")
+        metrics_by_variant["direct_seed0_ensemble"][eid] = evaluate_rollout(dir_seed0_ens, actual)
+        direct_decompositions[eid] = decompose_rollout_uncertainty(direct_named[eid], actual_states=actual)
 
         # Non-LLM baselines
         metrics_by_variant["arx_garch"][eid] = evaluate_rollout(arx_results[eid], actual)
+        metrics_by_variant["arx_garch_frozen_2021"][eid] = evaluate_rollout(arx_frozen_results[eid], actual)
         metrics_by_variant["chronos"][eid] = evaluate_rollout(chronos_results[eid], actual)
         metrics_by_variant["rssm"][eid] = evaluate_rollout(rssm_results[eid], actual)
 
-        # Memorization audit (pre-2025 dev)
-        if eid in emwm_anon:
-            metrics_by_variant["emwm_anon"][eid] = evaluate_rollout(
-                emwm_anon[eid][0], actual, realized_champion_deltas=ev_realized
-            )
-            metrics_by_variant["direct_anon"][eid] = evaluate_rollout(direct_anon[eid], actual)
+        # Memorization audit across ALL core model families (pre-2025 dev, exact primary_seed parity)
+        if eid in emwm_anon and emwm_anon[eid]:
+            for alias in models:
+                if alias in emwm_anon[eid]:
+                    metrics_by_variant[f"emwm_anon:{alias}"][eid] = evaluate_rollout(
+                        emwm_anon[eid][alias], actual, realized_champion_deltas=ev_realized
+                    )
+                if alias in direct_anon[eid]:
+                    metrics_by_variant[f"direct_anon:{alias}"][eid] = evaluate_rollout(
+                        direct_anon[eid][alias], actual
+                    )
+            metrics_by_variant["emwm_anon"][eid] = metrics_by_variant[f"emwm_anon:{primary_model}"][eid]
+            metrics_by_variant["direct_anon"][eid] = metrics_by_variant[f"direct_anon:{primary_model}"][eid]
 
-        # All 3 v2 ablations
+            anon_emwm_runs = [emwm_anon[eid][a] for a in models if a in emwm_anon[eid]]
+            anon_emwm_ens = anon_emwm_runs[0] if len(anon_emwm_runs) == 1 else _build_ensemble_rollout(eid, anon_emwm_runs, label="emwm_anon_ensemble")
+            metrics_by_variant["emwm_anon_ensemble"][eid] = evaluate_rollout(
+                anon_emwm_ens, actual, realized_champion_deltas=ev_realized
+            )
+            anon_dir_runs = [direct_anon[eid][a] for a in models if a in direct_anon[eid]]
+            anon_dir_ens = anon_dir_runs[0] if len(anon_dir_runs) == 1 else _build_ensemble_rollout(eid, anon_dir_runs, label="direct_anon_ensemble")
+            metrics_by_variant["direct_anon_ensemble"][eid] = evaluate_rollout(anon_dir_ens, actual)
+
+        # All 3 v2 ablations (primary_model, primary_seed)
         if not skip_ablations:
             metrics_by_variant["ablation_no_dossiers"][eid] = evaluate_rollout(
                 ablation_no_dossiers[eid], actual, realized_champion_deltas=ev_realized
@@ -939,19 +1004,32 @@ def run_v2_suite(
                 ablation_no_seasonality[eid], actual, realized_champion_deltas=ev_realized
             )
 
-        # Scale spot-check (32B / 70B)
+        # Scale spot-check (32B / 70B across ALL seeds -> exact multi-seed parity with 7B-9B!)
         if scale_model and eid in scale_emwm:
+            s_emwm_runs = scale_emwm[eid]
+            s_emwm_rep = (
+                s_emwm_runs[0]
+                if len(s_emwm_runs) == 1
+                else _build_ensemble_rollout(eid, s_emwm_runs, label=f"scale_emwm:{scale_model}")
+            )
+            s_dir_runs = scale_direct[eid]
+            s_dir_rep = (
+                s_dir_runs[0]
+                if len(s_dir_runs) == 1
+                else _build_ensemble_rollout(eid, s_dir_runs, label=f"scale_direct:{scale_model}")
+            )
             metrics_by_variant[f"scale_emwm:{scale_model}"][eid] = evaluate_rollout(
-                scale_emwm[eid], actual, realized_champion_deltas=ev_realized
+                s_emwm_rep, actual, realized_champion_deltas=ev_realized
             )
             metrics_by_variant[f"scale_direct:{scale_model}"][eid] = evaluate_rollout(
-                scale_direct[eid], actual
+                s_dir_rep, actual
             )
 
     # -----------------------------------------------------------------------
     # Step 5: Epistemic Calibration, Two-Sided UCB Report & Quantitative Say-Do
     # -----------------------------------------------------------------------
     uncertainty_cal = compute_uncertainty_calibration(list(decompositions.values()))
+    direct_uncertainty_cal = compute_uncertainty_calibration(list(direct_decompositions.values()))
 
     ucb_report: UCBExplorationReport | None = None
     ucb_dict: dict[str, Any] | None = None
@@ -1031,6 +1109,7 @@ def run_v2_suite(
         "direct_named": direct_named,
         "direct_ensemble_rollouts": direct_ensemble_rollouts,
         "arx_results": arx_results,
+        "arx_frozen_results": arx_frozen_results,
         "chronos_results": chronos_results,
         "rssm_results": rssm_results,
         "ablation_no_dossiers": ablation_no_dossiers,
@@ -1040,7 +1119,9 @@ def run_v2_suite(
         "scale_direct": scale_direct,
         "metrics_by_variant": metrics_by_variant,
         "decompositions": decompositions,
+        "direct_decompositions": direct_decompositions,
         "uncertainty_calibration": uncertainty_cal,
+        "direct_uncertainty_calibration": direct_uncertainty_cal,
         "actor_say_do": actor_say_do,
         "primary_seed_actor_say_do": primary_seed_actor_say_do,
         "no_dossiers_actor_say_do": no_dossiers_actor_say_do,
@@ -1138,7 +1219,7 @@ def generate_fig1_trajectories_v2(bundle: dict[str, Any], out_path: Path) -> Pat
         )
         ax_w.plot(
             weeks, rss_wti, color=PALETTE["rssm"], linewidth=1.5, linestyle=(0, (3, 1, 1, 1)),
-            label="Compact RSSM" if col == 0 else None, zorder=3
+            label="Neural Latent (ESN-MLP)" if col == 0 else None, zorder=3
         )
         ax_w.plot(
             weeks, dir_wti, color=PALETTE["direct"], linewidth=1.5, linestyle="--",
@@ -1233,7 +1314,7 @@ def generate_fig2_cot_and_say_do_v2(bundle: dict[str, Any], out_path: Path) -> P
     w = 0.26
     b1 = ax00.bar(x - w, sim_vals, width=w, color=PALETTE["emwm"], label="Full EMWM v2 (Layer 2B)")
     b2 = ax00.bar(x, arx_vals, width=w, color=PALETTE["arx"], alpha=0.85, label="ARX/GARCH")
-    b3 = ax00.bar(x + w, rssm_vals, width=w, color=PALETTE["rssm"], alpha=0.80, label="Compact RSSM")
+    b3 = ax00.bar(x + w, rssm_vals, width=w, color=PALETTE["rssm"], alpha=0.80, label="Neural Latent (ESN-MLP)")
     ax00.axhline(0.0, color="#374151", linewidth=0.9)
     ax00.set_xticks(x)
     ax00.set_xticklabels(groups, fontsize=9)
@@ -1660,13 +1741,14 @@ def generate_tables_v2(
     table1a_specs.append(("direct_ensemble", "Direct LLM (Ensemble)"))
     for alias in models:
         table1a_specs.append((f"direct:{alias}", f"Direct LLM (`{alias}`)"))
-    table1a_specs.append(("arx_garch", "Classical ARX/GARCH"))
+    table1a_specs.append(("arx_garch", "Classical ARX/GARCH (Expanding)"))
+    table1a_specs.append(("arx_garch_frozen_2021", "Classical ARX/GARCH (Frozen 2010–2021)"))
     table1a_specs.append(("chronos", f"Chronos TSFM (`{chronos_resolved}`)"))
-    table1a_specs.append(("rssm", "Compact RSSM (Neural 2010–2021)"))
+    table1a_specs.append(("rssm", "Neural Latent State (ESN-MLP 2010–2021)"))
     if not bundle["config"]["skip_ablations"]:
-        table1a_specs.append(("ablation_no_dossiers", f"Ablation: `--no-dossiers` (`{primary}`)"))
-        table1a_specs.append(("ablation_no_constraints", f"Ablation: `--no-constraints` (`{primary}`)"))
-        table1a_specs.append(("ablation_no_seasonality", f"Ablation: `--no-seasonality` (`{primary}`)"))
+        table1a_specs.append(("ablation_no_dossiers", f"Ablation: `--no-dossiers` (`{primary}`, seed={bundle['config']['seeds'][0]})"))
+        table1a_specs.append(("ablation_no_constraints", f"Ablation: `--no-constraints` (`{primary}`, seed={bundle['config']['seeds'][0]})"))
+        table1a_specs.append(("ablation_no_seasonality", f"Ablation: `--no-seasonality` (`{primary}`, seed={bundle['config']['seeds'][0]})"))
 
     md: list[str] = [
         f"# Table 1 (v2): 5-Family Benchmark, Memorization Audit, Ablations & v1→v2 Progression (`{tag}`)",
@@ -1701,20 +1783,27 @@ def generate_tables_v2(
             )
             csv_rows.append({"section": "1A_benchmark", "variant": var_key, "split": split_label, **s})
 
-    # --- Section 1B: Named vs. Anonymized Memorization Audit (Pre-2025 Events) ---
+    # --- Section 1B: Named vs. Anonymized Memorization Audit (All Core Families, Exact Seed Parity) ---
+    primary_seed = bundle["config"]["seeds"][0]
     md.extend(
         [
             "",
-            f"## 1B. Named vs. Anonymized Memorization Audit (Pre-2025 Events, `{primary}`)",
+            f"## 1B. Named vs. Anonymized Memorization Audit (Pre-2025 Events, All Models, `seed={primary_seed}` Parity)",
             "",
-            "| Architecture | Named WTI RMSE | Anon WTI RMSE | Δ WTI (Anon − Named) | Named Crack RMSE | Anon Crack RMSE | Δ Crack | Named 8w Dir | Anon 8w Dir |",
+            "| Architecture / Model | Named WTI RMSE | Anon WTI RMSE | Δ WTI (Anon − Named) | Named Crack RMSE | Anon Crack RMSE | Δ Crack | Named 8w Dir | Anon 8w Dir |",
             "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
-    for arch_lbl, named_k, anon_k in (
-        ("**Full EMWM v2**", f"emwm:{primary}", "emwm_anon"),
-        ("Direct LLM Baseline", f"direct:{primary}", "direct_anon"),
-    ):
+    mem_specs: list[tuple[str, str, str]] = [
+        ("**Full EMWM v2 (Ensemble)**", "emwm_seed0_ensemble", "emwm_anon_ensemble"),
+    ]
+    for alias in models:
+        mem_specs.append((f"Full EMWM v2 (`{alias}`)", f"emwm_seed0:{alias}", f"emwm_anon:{alias}"))
+    mem_specs.append(("Direct LLM Baseline (Ensemble)", "direct_seed0_ensemble", "direct_anon_ensemble"))
+    for alias in models:
+        mem_specs.append((f"Direct LLM (`{alias}`)", f"direct_seed0:{alias}", f"direct_anon:{alias}"))
+
+    for arch_lbl, named_k, anon_k in mem_specs:
         sn = _subset_summary(named_k, dev_ids)
         sa = _subset_summary(anon_k, dev_ids)
         if sn["n_events"] > 0 and sa["n_events"] > 0:
@@ -1738,12 +1827,13 @@ def generate_tables_v2(
                 }
             )
 
-    # --- Section 1C: v2 Ablation Progression (--no-dossiers, --no-constraints, --no-seasonality) ---
+    # --- Section 1C: v2 Ablation Progression (Exact Single-Seed Parity on primary_model) ---
     if not bundle["config"]["skip_ablations"]:
+        full_seed0_key = f"emwm_seed0:{primary}"
         md.extend(
             [
                 "",
-                f"## 1C. v2 Grounding, Constraint & Seasonality Ablation Progression (`{primary}`)",
+                f"## 1C. v2 Grounding, Constraint & Seasonality Ablation Progression (`{primary}`, `seed={primary_seed}` Parity)",
                 "",
                 "| Variant | Split | WTI RMSE | Δ WTI vs. Full | Crack RMSE | Δ Crack vs. Full | COT Mean Corr | Say–Do Realized Err |",
                 "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -1753,11 +1843,11 @@ def generate_tables_v2(
             (f"All {len(all_ids)} Events", None),
             (f"Post-Cutoff 2025–26 (N={len(post_ids)})", post_ids),
         ):
-            base = _subset_summary(f"emwm:{primary}", id_filter)
+            base = _subset_summary(full_seed0_key, id_filter)
             if base["n_events"] == 0:
                 continue
             for v_key, v_lbl in (
-                (f"emwm:{primary}", "**Full EMWM v2 (Grounded + Constrained + Seasonal)**"),
+                (full_seed0_key, f"**Full EMWM v2 (Grounded + Constrained + Seasonal, seed={primary_seed})**"),
                 ("ablation_no_dossiers", "Ablation: `--no-dossiers`"),
                 ("ablation_no_constraints", "Ablation: `--no-constraints`"),
                 ("ablation_no_seasonality", "Ablation: `--no-seasonality`"),
@@ -1955,7 +2045,7 @@ def _build_section5_scorecard(bundle: dict[str, Any]) -> list[str]:
     chr_post = _s("chronos", post_ids) if post_ids else _s("chronos")
     rss_post = _s("rssm", post_ids) if post_ids else _s("rssm")
 
-    full_sd = _s(f"emwm:{primary}").get("say_do_realized_error")
+    full_sd = _s(f"emwm_seed0:{primary}").get("say_do_realized_error")
     nd_sd = _s("ablation_no_dossiers").get("say_do_realized_error")
     cal = bundle["uncertainty_calibration"]
     r_epist = cal.get("epistemic_vs_wti_rmse_corr")
@@ -2054,6 +2144,7 @@ def save_v2_artifacts(
         "config": bundle["config"],
         "client_stats": bundle["client_stats"],
         "uncertainty_calibration": bundle["uncertainty_calibration"],
+        "direct_uncertainty_calibration": bundle.get("direct_uncertainty_calibration"),
         "actor_say_do": bundle["actor_say_do"],
         "no_dossiers_actor_say_do": bundle.get("no_dossiers_actor_say_do", []),
         "v1_vs_v2": v1_vs_v2,
@@ -2088,15 +2179,18 @@ def save_v2_artifacts(
         "",
     ]
     report_lines.extend(_build_section5_scorecard(bundle))
+    cal = bundle["uncertainty_calibration"]
+    dir_cal = bundle.get("direct_uncertainty_calibration") or {}
     report_lines.extend(
         [
             "## 3-Model Uncertainty Calibration Summary",
             "",
             f"- **Events paired with ground truth:** `{cal.get('n_events')}`",
-            f"- **Mean Cross-Model Epistemic Std (WTI):** `{cal.get('mean_epistemic_std_wti')}` $/bbl",
-            f"- **Mean Within-Model Statistical Std (WTI):** `{cal.get('mean_stat_std_wti')}` $/bbl",
-            f"- **Pearson r (Epistemic Std vs. OOS WTI RMSE):** `{cal.get('epistemic_vs_wti_rmse_corr')}`",
-            f"- **Pearson r (Total Unc. vs. OOS WTI RMSE):** `{cal.get('total_unc_vs_wti_rmse_corr')}`",
+            f"- **EMWM v2 Mean Cross-Model Epistemic Std (WTI):** `{cal.get('mean_epistemic_std_wti')}` $/bbl",
+            f"- **EMWM v2 Mean Within-Model Statistical Std (WTI):** `{cal.get('mean_stat_std_wti')}` $/bbl",
+            f"- **EMWM v2 Pearson r (Epistemic Std vs. OOS WTI RMSE):** `{cal.get('epistemic_vs_wti_rmse_corr')}`",
+            f"- **EMWM v2 Pearson r (Total Unc. vs. OOS WTI RMSE):** `{cal.get('total_unc_vs_wti_rmse_corr')}`",
+            f"- **Direct LLM Mean Epistemic / Stat Std (WTI):** `{dir_cal.get('mean_epistemic_std_wti')}` / `{dir_cal.get('mean_stat_std_wti')}` $/bbl | `r(epist)={dir_cal.get('epistemic_vs_wti_rmse_corr')}`",
             "",
         ]
     )
