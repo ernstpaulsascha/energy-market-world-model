@@ -26,3 +26,6 @@ data/raw/*
 data/cache/*
 !data/cache/.gitkeep
 !data/cache/chronos_cache.json
+
+# Large mock raw rollout dumps (keep real reports/v2/rollouts_v2.json tracked)
+reports/*/rollouts_mock.json

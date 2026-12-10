@@ -133,15 +133,15 @@ Everything needed to run the full v2 benchmark (including `data/processed/weekly
 2. **Stop any existing background Ollama process** so our 6-slot parallel settings take effect:
    - **Linux:** `sudo systemctl stop ollama 2>/dev/null || pkill ollama || true`
    - **Windows:** Quit the Ollama icon in the system tray (bottom-right taskbar).
-3. Start Ollama in **Terminal 1** with 6 parallel request slots and quantized KV cache (leaves plenty of VRAM for 7B–9B at 6× concurrency and 32B at 4× concurrency):
+3. Start Ollama in **Terminal 1** with **4 parallel request slots**, **4096 context length**, and quantized KV cache (leaves plenty of VRAM for 7B–9B at 4× parallel AND guarantees `qwen2.5:32b` stays **100% in 32 GB VRAM** with zero CPU offloading):
    - **Linux / WSL / macOS:**
      ```bash
-     OLLAMA_NUM_PARALLEL=6 OLLAMA_CONTEXT_LENGTH=2048 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+     OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
      ```
    - **Windows (PowerShell):**
      ```powershell
-     $env:OLLAMA_NUM_PARALLEL="6"
-     $env:OLLAMA_CONTEXT_LENGTH="2048"
+     $env:OLLAMA_NUM_PARALLEL="4"
+     $env:OLLAMA_CONTEXT_LENGTH="4096"
      $env:OLLAMA_FLASH_ATTENTION="1"
      $env:OLLAMA_KV_CACHE_TYPE="q8_0"
      ollama serve
@@ -162,17 +162,20 @@ Verify all 4 models are listed:
 ollama list
 ```
 
-### Step 4: Quick 1–2 Minute Smoke Test (Before the Full Sweep)
+### Step 4: Quick 2–3 Minute All-4-Models Smoke Test (Before the Full Sweep)
 
-Before running the ~50-minute sweep, confirm parallel Ollama throughput, zero JSON schema repairs, and all 4 Lucas-critique behavioral sanity checks:
+Before running the ~55–75 minute sweep, confirm parallel Ollama throughput, strict JSON compliance (especially `gemma2:9b`), **`100% GPU`** placement for `qwen2.5:32b`, and all **5 v2 Lucas-critique behavioral sanity checks** (including `positive_shock_symmetry` with all 6 champions + `traders_v2.yaml`) across **all 4 models**:
 ```bash
 # 1. Parallel throughput & schema-compliance check (~15s on RTX 5090)
 uv run python scripts/benchmark_throughput.py --v2-model qwen2.5-7b-5090 --horizon 4 --skip-baseline --save-to-v2-cache
 
-# 2. All 4 Lucas-critique behavioral sanity checks (~30s on RTX 5090; expect 4/4 PASS)
-uv run python -m src.eval.sanity_checks --model qwen2.5-7b-5090 --v2 --horizon 2 --stem sanity_checks_v2_qwen_5090
+# 2. All 5 v2 Lucas-critique sanity checks across ALL 4 models (~2-3 min on RTX 5090; expect 5/5 PASS & 0 repairs each)
+uv run python -m src.eval.sanity_checks --models qwen2.5-7b-5090 llama3.1-8b-5090 gemma2-9b-5090 qwen2.5-32b-5090 --v2 --horizon 2 --stem sanity_checks_v2_5090
+
+# 3. Immediately after the command above finishes (while qwen2.5:32b is still loaded), confirm 100% GPU VRAM (0% CPU):
+ollama ps
 ```
-Confirm the output shows `0` repairs and `Overall Status: PASS (4/4 passed)`.
+Confirm every model shows `Overall: PASS (5/5)` with `0` (or near-zero) repairs and `ollama ps` lists `100% GPU` for `qwen2.5:32b`. If `qwen2.5:32b` shows any CPU split, lower `OLLAMA_NUM_PARALLEL=2` in Terminal 1 and restart Ollama.
 
 ### Step 5: Run the Full v2 Benchmark Sweep
 
@@ -218,9 +221,10 @@ Commit **all generated v2 reports/figures** and the **tiny Chronos forecast cach
   - `table_say_do_v2.md`
   - `ucb_exploration_v2.md` & `ucb_exploration_v2.json`
   - `v2_summary_v2.json`
+  - `rollouts_v2.json` (full raw weekly trajectories + champion reflections & trader rationales)
   - `v2_report_v2.md`
   - `last_run_manifest.json`
-  - `sanity_checks_v2_qwen_5090.md` & `sanity_checks_v2_qwen_5090.json`
+  - `sanity_checks_v2_5090_*.md` & `sanity_checks_v2_5090_*.json`
 - `data/cache/chronos_cache.json` (~15 KB — lets laptops without PyTorch replay the exact real Chronos forecasts via `--from-cache`)
 
 Run:

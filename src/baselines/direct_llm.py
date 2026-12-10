@@ -162,7 +162,7 @@ def run_direct_llm_baseline(
         usr_prompt,
         DirectLLMForecast,
         seed=seed,
-        max_tokens=max(llm_client.config.max_tokens, 250),
+        max_tokens=max(llm_client.config.max_tokens, 350),
         mock_context={"mock_payload": mock_payload},
     )
 

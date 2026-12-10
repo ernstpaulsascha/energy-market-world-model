@@ -56,6 +56,7 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
         "ucb_exploration_ci.md",
         "ucb_discovery_curve_ci.png",
         "v2_summary_ci.json",
+        "rollouts_ci.json",
         "v2_report_ci.md",
         "last_run_manifest.json",
     ]
@@ -63,6 +64,14 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
         fpath = out_dir / fname
         assert fpath.exists(), f"Missing expected v2 artifact: {fname}"
         assert fpath.stat().st_size > 100
+
+    # Verify full raw rollout traces persisted with weekly states + champion reflections + trader rationales
+    raw_rollouts = json.loads((out_dir / "rollouts_ci.json").read_text(encoding="utf-8"))
+    assert "2023_09_ru_diesel_ban" in raw_rollouts["emwm_named"]
+    sample_r = raw_rollouts["emwm_named"]["2023_09_ru_diesel_ban"]["mock"][0]
+    assert len(sample_r["weekly_states"]) == 5
+    assert len(sample_r["champion_actions"]["0"]) == 6
+    assert len(sample_r["trader_actions"]["0"]) == 6
 
     first_summary = json.loads((out_dir / "v2_summary_ci.json").read_text(encoding="utf-8"))
     mv = first_summary["metrics_by_variant"]
@@ -157,4 +166,5 @@ def test_rtx_5090_preset_definitions_match_models_yaml() -> None:
         cfg = load_model_config(alias)
         assert cfg.prompt_style == "v2"
         assert cfg.cache_path == "data/cache/llm_cache_v2.sqlite"
-        assert cfg.max_tokens == 160
+        assert cfg.max_tokens == 220
+        assert cfg.extra_body["options"]["num_ctx"] == 4096

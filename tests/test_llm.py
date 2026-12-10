@@ -190,16 +190,18 @@ def test_v2_and_5090_profiles_cache_isolation_and_env_overrides(monkeypatch: pyt
     assert qwen_v1.cache_path is None
 
     qwen_v2 = load_model_config("qwen2.5-7b-v2")
-    assert qwen_v2.max_tokens == 160
+    assert qwen_v2.max_tokens == 220
     assert qwen_v2.max_workers == 3
     assert qwen_v2.prompt_style == "v2"
     assert qwen_v2.cache_path == "data/cache/llm_cache_v2.sqlite"
+    assert qwen_v2.extra_body["options"]["num_ctx"] == 4096
 
     qwen_5090 = load_model_config("qwen2.5-7b-5090")
-    assert qwen_5090.max_tokens == 160
+    assert qwen_5090.max_tokens == 220
     assert qwen_5090.max_workers == 6
     assert qwen_5090.prompt_style == "v2"
     assert qwen_5090.cache_path == "data/cache/llm_cache_v2.sqlite"
+    assert qwen_5090.extra_body["options"]["num_ctx"] == 4096
 
     # Cache keys match between -v2 and -5090 so 5090 runs replay seamlessly on laptop
     with LLMClient.from_config("qwen2.5-7b-v2", cache_only=True) as c_v2, LLMClient.from_config(

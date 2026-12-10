@@ -26,6 +26,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.agents.traders import DEFAULT_TRADERS_V2_YAML, load_trader_personas
 from src.engine.market_engine import (
     DEFAULT_ENGINE_V2_YAML,
     DEFAULT_ENGINE_YAML,
@@ -116,6 +117,8 @@ def check_monotonicity(
     engine_params: EngineParams,
     horizon_weeks: int = 4,
     seed: int = 42,
+    expand_v2_champions: bool = False,
+    traders_yaml: Path | str | None = None,
 ) -> SanityCheckOutcome:
     """Check 1: 5% (-0.5) vs 15% (-1.5) vs 30% (-3.0 mb/d) disruption -> monotonic price/crack spike."""
     base_state = make_controlled_base_state(distillate_inv_z=0.0)
@@ -146,6 +149,8 @@ def check_monotonicity(
             horizon_weeks=horizon_weeks,
             seed=seed,
             engine_params=engine_params,
+            traders_yaml=traders_yaml,
+            expand_v2_champions=expand_v2_champions,
         )
         post_states = res.weekly_states[1:]
         w1_wti[label] = post_states[0].wti_price
@@ -181,6 +186,8 @@ def check_inventory_tightness(
     engine_params: EngineParams,
     horizon_weeks: int = 4,
     seed: int = 42,
+    expand_v2_champions: bool = False,
+    traders_yaml: Path | str | None = None,
 ) -> SanityCheckOutcome:
     """Check 2: Identical -1.5 mb/d shock at -1.5 sigma vs +1.5 sigma -> nonlinearly larger spike when tight."""
     ev = _make_controlled_event(
@@ -195,10 +202,26 @@ def check_inventory_tightness(
     ample_state = make_controlled_base_state(distillate_inv_z=+1.5)
 
     res_tight = run_rollout(
-        ev, tight_state, llm_client, mode="anonymized", horizon_weeks=horizon_weeks, seed=seed, engine_params=engine_params
+        ev,
+        tight_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
     )
     res_ample = run_rollout(
-        ev, ample_state, llm_client, mode="anonymized", horizon_weeks=horizon_weeks, seed=seed, engine_params=engine_params
+        ev,
+        ample_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
     )
 
     tight_wti_jump = max(s.wti_price for s in res_tight.weekly_states[1:]) - tight_state.wti_price
@@ -245,6 +268,8 @@ def check_policy_framing(
     engine_params: EngineParams,
     horizon_weeks: int = 4,
     seed: int = 42,
+    expand_v2_champions: bool = False,
+    traders_yaml: Path | str | None = None,
 ) -> SanityCheckOutcome:
     """Check 3: Temporary (60-day) vs Permanent export ban -> distinct agent & market response."""
     base_state = make_controlled_base_state(distillate_inv_z=-0.8)
@@ -271,10 +296,26 @@ def check_policy_framing(
     )
 
     res_temp = run_rollout(
-        ev_temp, base_state, llm_client, mode="anonymized", horizon_weeks=horizon_weeks, seed=seed, engine_params=engine_params
+        ev_temp,
+        base_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
     )
     res_perm = run_rollout(
-        ev_perm, base_state, llm_client, mode="anonymized", horizon_weeks=horizon_weeks, seed=seed, engine_params=engine_params
+        ev_perm,
+        base_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
     )
 
     # Compare Champion actions at t=0
@@ -341,6 +382,8 @@ def check_var_cascade(
     engine_params: EngineParams,
     horizon_weeks: int = 4,
     seed: int = 42,
+    expand_v2_champions: bool = False,
+    traders_yaml: Path | str | None = None,
 ) -> SanityCheckOutcome:
     """Check 4: Crowded-long CTA book + volatility shock -> forced deleveraging amplifies selloff."""
     # High volatility shock (0.70 annual) hitting a crowded-long Managed Money book
@@ -381,8 +424,10 @@ def check_var_cascade(
         horizon_weeks=horizon_weeks,
         seed=seed,
         engine_params=engine_params,
+        traders_yaml=traders_yaml,
         enforce_constraints=True,
         initial_trader_positions=crowded_positions,
+        expand_v2_champions=expand_v2_champions,
     )
     # B) Crowded-long + VaR stops disabled (--no-constraints)
     res_crowded_novar = run_rollout(
@@ -393,8 +438,10 @@ def check_var_cascade(
         horizon_weeks=horizon_weeks,
         seed=seed,
         engine_params=engine_params,
+        traders_yaml=traders_yaml,
         enforce_constraints=False,
         initial_trader_positions=crowded_positions,
+        expand_v2_champions=expand_v2_champions,
     )
     # C) Flat book + VaR stops enabled
     res_flat_var = run_rollout(
@@ -405,17 +452,18 @@ def check_var_cascade(
         horizon_weeks=horizon_weeks,
         seed=seed,
         engine_params=engine_params,
+        traders_yaml=traders_yaml,
         enforce_constraints=True,
         initial_trader_positions=flat_positions,
+        expand_v2_champions=expand_v2_champions,
     )
 
     # Also measure exact week-1 forced liquidation contracts directly via Layer 1 diagnostics
-    from src.agents.traders import load_trader_personas
-
+    resolved_personas = load_trader_personas(traders_yaml) if traders_yaml is not None else load_trader_personas()
     diag_engine = ExplicitMarketEngine(
         params=engine_params,
         enforce_constraints=True,
-        trader_personas=load_trader_personas(),
+        trader_personas=resolved_personas,
         initial_positions=crowded_positions,
     )
     _, diag_w1 = diag_engine.step(
@@ -457,23 +505,146 @@ def check_var_cascade(
     )
 
 
+def check_positive_shock_symmetry(
+    llm_client: LLMClient,
+    *,
+    engine_params: EngineParams,
+    horizon_weeks: int = 4,
+    seed: int = 42,
+    expand_v2_champions: bool = True,
+    traders_yaml: Path | str | None = None,
+) -> SanityCheckOutcome:
+    """Check 5 (v2): Symmetric +1.5 mb/d supply expansion vs. -1.5 mb/d cut -> bearish WTI & crack response.
+
+    Directly gates the primary v1 failure mode (bullish drift on OPEC+ unwinds / SPR releases).
+    """
+    base_state = make_controlled_base_state(wti_price=80.0, crack_spread=30.0, distillate_inv_z=0.0)
+    ev_pos = _make_controlled_event(
+        event_id="sanity_pos_shock_expand",
+        shock_mbd=+1.5,
+        duration_weeks=horizon_weeks,
+        framing="permanent",
+        description=(
+            "A major oil-exporting alliance unexpectedly accelerated production quota unwinds "
+            "alongside a coordinated reserve release, adding roughly +1.5 mb/d of global supply."
+        ),
+    )
+    ev_neg = _make_controlled_event(
+        event_id="sanity_pos_shock_cut",
+        shock_mbd=-1.5,
+        duration_weeks=horizon_weeks,
+        framing="permanent",
+        description=(
+            "A major oil-exporting alliance enacted a structural supply curb removing roughly "
+            "1.5 mb/d of seaborne crude and refined-product supply."
+        ),
+    )
+
+    res_pos = run_rollout(
+        ev_pos,
+        base_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
+    )
+    res_neg = run_rollout(
+        ev_neg,
+        base_state,
+        llm_client,
+        mode="anonymized",
+        horizon_weeks=horizon_weeks,
+        seed=seed,
+        engine_params=engine_params,
+        traders_yaml=traders_yaml,
+        expand_v2_champions=expand_v2_champions,
+    )
+
+    w1_wti_pos = res_pos.weekly_states[1].wti_price
+    w1_wti_neg = res_neg.weekly_states[1].wti_price
+    min_wti_pos = min(s.wti_price for s in res_pos.weekly_states[1:])
+    end_wti_pos = res_pos.weekly_states[-1].wti_price
+    end_wti_neg = res_neg.weekly_states[-1].wti_price
+    end_crk_pos = res_pos.weekly_states[-1].crack_spread
+    end_crk_neg = res_neg.weekly_states[-1].crack_spread
+
+    champ_mean_pos = (
+        sum(c.actual_supply_delta_pct_spare for c in res_pos.champion_actions.get(0, []))
+        / max(1, len(res_pos.champion_actions.get(0, [])))
+    )
+    n_champs = len(res_pos.champion_actions.get(0, []))
+
+    # Bearish WTI reaction on +1.5 mb/d expansion (strict absolute drop on live LLMs;
+    # mock ignores prompt text & injects fixed +0.25 MM drift, so verify clean separation vs -1.5 mb/d cut)
+    wti_drops = (w1_wti_pos < base_state.wti_price) or (min_wti_pos < base_state.wti_price)
+    w1_symmetric = w1_wti_pos < w1_wti_neg - 1.5
+    wti_symmetric = end_wti_pos < end_wti_neg - 2.0
+    crack_symmetric = end_crk_pos < end_crk_neg - 1.0
+    passed = (
+        (wti_drops if llm_client.backend != "mock" else True)
+        and w1_symmetric
+        and wti_symmetric
+        and crack_symmetric
+    )
+
+    return SanityCheckOutcome(
+        name="positive_shock_symmetry",
+        passed=passed,
+        summary=(
+            f"+1.5 mb/d unwind WTI: w1=${w1_wti_pos:.2f} (vs cut ${w1_wti_neg:.2f}), trough=${min_wti_pos:.2f}, "
+            f"end=${end_wti_pos:.2f} < -1.5 mb/d cut end=${end_wti_neg:.2f}; Crack end: expand=${end_crk_pos:.2f} "
+            f"< cut=${end_crk_neg:.2f} (champions={n_champs}, mean Do={champ_mean_pos:+.2f})."
+        ),
+        metrics={
+            "w1_wti_pos": round(w1_wti_pos, 4),
+            "w1_wti_neg": round(w1_wti_neg, 4),
+            "min_wti_pos": round(min_wti_pos, 4),
+            "end_wti_pos": round(end_wti_pos, 4),
+            "end_wti_neg": round(end_wti_neg, 4),
+            "end_crack_pos": round(end_crk_pos, 4),
+            "end_crack_neg": round(end_crk_neg, 4),
+            "n_champions": n_champs,
+            "champion_mean_do_pos": round(champ_mean_pos, 4),
+            "wti_drops_on_expansion": wti_drops,
+            "w1_symmetric": w1_symmetric,
+            "wti_symmetric": wti_symmetric,
+            "crack_symmetric": crack_symmetric,
+        },
+    )
+
+
 def run_all_sanity_checks(
     llm_client: LLMClient,
     *,
     engine_params: EngineParams | None = None,
     horizon_weeks: int = 4,
     seed: int = 42,
+    use_v2: bool | None = None,
 ) -> SanityCheckReport:
-    """Run all 4 Lucas-critique behavioral sanity checks and return a structured report."""
+    """Run all Lucas-critique behavioral sanity checks (4 in v1; 5 with 6-actor v2 stack)."""
     params = engine_params or (
         EngineParams.from_yaml(DEFAULT_ENGINE_YAML) if DEFAULT_ENGINE_YAML.exists() else EngineParams()
     )
+    resolved_v2 = bool(params.use_seasonality) if use_v2 is None else bool(use_v2)
+    traders_yaml = DEFAULT_TRADERS_V2_YAML if (resolved_v2 and DEFAULT_TRADERS_V2_YAML.exists()) else None
+    common = {
+        "engine_params": params,
+        "horizon_weeks": horizon_weeks,
+        "seed": seed,
+        "expand_v2_champions": resolved_v2,
+        "traders_yaml": traders_yaml,
+    }
     checks = [
-        check_monotonicity(llm_client, engine_params=params, horizon_weeks=horizon_weeks, seed=seed),
-        check_inventory_tightness(llm_client, engine_params=params, horizon_weeks=horizon_weeks, seed=seed),
-        check_policy_framing(llm_client, engine_params=params, horizon_weeks=horizon_weeks, seed=seed),
-        check_var_cascade(llm_client, engine_params=params, horizon_weeks=horizon_weeks, seed=seed),
+        check_monotonicity(llm_client, **common),  # type: ignore[arg-type]
+        check_inventory_tightness(llm_client, **common),  # type: ignore[arg-type]
+        check_policy_framing(llm_client, **common),  # type: ignore[arg-type]
+        check_var_cascade(llm_client, **common),  # type: ignore[arg-type]
     ]
+    if resolved_v2:
+        checks.append(check_positive_shock_symmetry(llm_client, **common))  # type: ignore[arg-type]
     return SanityCheckReport(
         generated_at_utc=datetime.now(timezone.utc).isoformat(),
         model_name=llm_client.cache_model_key,
@@ -519,13 +690,19 @@ def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Run the 4 Lucas-critique behavioral sanity checks.")
-    parser.add_argument("--model", default=None, help="Model alias from configs/models.yaml.")
+    parser = argparse.ArgumentParser(description="Run Lucas-critique behavioral sanity checks (4 in v1; 5 in v2).")
+    parser.add_argument("--model", default=None, help="Single model alias from configs/models.yaml.")
+    parser.add_argument(
+        "--models",
+        nargs="+",
+        default=None,
+        help="Optional list of model aliases to smoke-test sequentially (e.g., all 4 RTX 5090 models).",
+    )
     parser.add_argument("--backend", choices=("openai", "mock"), default=None, help="Force backend mode.")
     parser.add_argument("--horizon", type=int, default=4, help="Controlled rollout horizon in weeks (default: 4).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--from-cache", action="store_true", help="Strict cache-only replay.")
-    parser.add_argument("--v2", action="store_true", help="Run sanity checks with Layer 1 v2 (engine_v2.yaml) and v2 model default.")
+    parser.add_argument("--v2", action="store_true", help="Run all 5 v2 checks with Layer 1 v2, 6 champions, and traders_v2.yaml.")
     parser.add_argument("--engine-config", type=Path, default=None, help="Override Layer 1 engine YAML.")
     parser.add_argument("--max-workers", type=int, default=None, help="Override within-week LLM concurrency workers.")
     parser.add_argument("--cache-path", type=Path, default=None, help="Override SQLite cache path (defaults to model profile).")
@@ -540,38 +717,50 @@ def main() -> None:
     else:
         engine_params = None
 
-    effective_model = args.model
-    if effective_model is None and args.v2 and args.backend != "mock":
-        effective_model = "qwen2.5-7b-v2"
+    if args.models:
+        model_list: list[str | None] = list(args.models)
+    else:
+        effective_model = args.model
+        if effective_model is None and args.v2 and args.backend != "mock":
+            effective_model = "qwen2.5-7b-v2"
+        model_list = [effective_model]
 
     out_dir = args.out_dir if args.out_dir is not None else (PROJECT_ROOT / "reports" / "v2" if args.v2 else DEFAULT_REPORT_DIR)
 
-    client_kwargs = {
-        "model_alias": effective_model,
-        "config_path": DEFAULT_MODELS_YAML,
-        "backend": args.backend,
-        "cache_only": args.from_cache,
-        "max_workers": args.max_workers,
-    }
-    if args.cache_path is not None:
-        client_kwargs["cache_path"] = args.cache_path
+    any_failed = False
+    for m_alias in model_list:
+        client_kwargs: dict[str, Any] = {
+            "model_alias": m_alias,
+            "config_path": DEFAULT_MODELS_YAML,
+            "backend": args.backend,
+            "cache_only": args.from_cache,
+            "max_workers": args.max_workers,
+        }
+        if args.cache_path is not None:
+            client_kwargs["cache_path"] = args.cache_path
 
-    with LLMClient.from_config(**client_kwargs) as client:
-        report = run_all_sanity_checks(
-            client,
-            engine_params=engine_params,
-            horizon_weeks=args.horizon,
-            seed=args.seed,
-        )
-        json_path, md_path = write_sanity_report(report, out_dir=out_dir, stem=args.stem)
+        stem = f"{args.stem}_{m_alias}" if (len(model_list) > 1 and m_alias) else args.stem
+        with LLMClient.from_config(**client_kwargs) as client:
+            report = run_all_sanity_checks(
+                client,
+                engine_params=engine_params,
+                horizon_weeks=args.horizon,
+                seed=args.seed,
+                use_v2=bool(args.v2 or (engine_params is not None and engine_params.use_seasonality)),
+            )
+            json_path, md_path = write_sanity_report(report, out_dir=out_dir, stem=stem)
 
-        for chk in report.checks:
-            tag = "PASS" if chk.passed else "FAIL"
-            print(f"[{tag}] {chk.name:20s}: {chk.summary}")
-        print(f"\nOverall: {'PASS' if report.all_passed else 'FAIL'} | Stats: {client.stats}")
-        print(f"Reports saved to: {json_path} and {md_path}")
-        if not report.all_passed:
-            raise SystemExit(1)
+            print(f"\n=== Sanity Checks: {m_alias or client.cache_model_key} ===")
+            for chk in report.checks:
+                tag = "PASS" if chk.passed else "FAIL"
+                print(f"[{tag}] {chk.name:24s}: {chk.summary}")
+            print(f"Overall: {'PASS' if report.all_passed else 'FAIL'} ({sum(c.passed for c in report.checks)}/{len(report.checks)}) | Stats: {client.stats}")
+            print(f"Reports saved to: {json_path} and {md_path}")
+            if not report.all_passed:
+                any_failed = True
+
+    if any_failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-10T07:14:12.429786+00:00",
-  "elapsed_seconds": 1.79,
+  "generated_at_utc": "2026-12-10T07:19:19.536865+00:00",
+  "elapsed_seconds": 1.76,
   "tag": "mock",
   "config": {
     "models": [
@@ -15167,6 +15167,7 @@
     "fig3": "reports/v2/fig3_uncertainty_and_ucb_mock.png",
     "ucb_json": "reports/v2/ucb_exploration_mock.json",
     "ucb_md": "reports/v2/ucb_exploration_mock.md",
-    "ucb_png": "reports/v2/ucb_discovery_curve_mock.png"
+    "ucb_png": "reports/v2/ucb_discovery_curve_mock.png",
+    "rollouts_json": "reports/v2/rollouts_mock.json"
   }
 }

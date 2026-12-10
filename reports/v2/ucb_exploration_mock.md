@@ -1,6 +1,6 @@
 # Layer 3 UCB Counterfactual Exploration Report (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:14:12.424201+00:00`
+- **Generated (UTC):** `2026-12-10T07:19:19.531458+00:00`
 - **Models:** `mock, mock-alt, mock-third` | **Seeds:** `[0, 1]` | **Horizon:** `4`w
 - **Grid:** `40` scenarios | **Budget:** `16` rollouts | **UCB β:** `1.5`
 

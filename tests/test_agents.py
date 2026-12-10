@@ -458,7 +458,7 @@ def test_v2_positive_shock_symmetry_delta_hedgers_and_macro_cues(tmp_path: Path)
 
 
 def test_v2_lucas_critique_sanity_checks_pass_mock(tmp_path: Path) -> None:
-    """All 4 Lucas-critique sanity checks must pass cleanly under Layer 1 v2 + Layer 2 v2."""
+    """All 5 v2 Lucas-critique sanity checks (incl. positive_shock_symmetry + 6 champions) must pass."""
     if not DEFAULT_ENGINE_V2_YAML.exists():
         return
     params_v2 = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML)
@@ -466,6 +466,10 @@ def test_v2_lucas_critique_sanity_checks_pass_mock(tmp_path: Path) -> None:
         # Exercise v2 prompt_style on mock client too
         client.config = client.config.model_copy(update={"prompt_style": "v2"})
         report = run_all_sanity_checks(client, engine_params=params_v2, horizon_weeks=4, seed=1)
+        assert len(report.checks) == 5
+        check_map = {c.name: c for c in report.checks}
+        assert "positive_shock_symmetry" in check_map
+        assert check_map["positive_shock_symmetry"].metrics["n_champions"] == 6
         assert report.all_passed, f"Sanity checks failed: {[(c.name, c.passed, c.summary) for c in report.checks]}"
 
 

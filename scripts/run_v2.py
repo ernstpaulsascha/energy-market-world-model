@@ -1105,8 +1105,10 @@ def run_v2_suite(
         "scale_event_ids": [e.event_id for e in scale_events] if scale_model else [],
         "actual_by_event": actual_by_event,
         "emwm_named": emwm_named,
+        "emwm_anon": emwm_anon,
         "ensemble_rollouts": ensemble_rollouts,
         "direct_named": direct_named,
+        "direct_anon": direct_anon,
         "direct_ensemble_rollouts": direct_ensemble_rollouts,
         "arx_results": arx_results,
         "arx_frozen_results": arx_frozen_results,
@@ -2135,6 +2137,62 @@ def save_v2_artifacts(
         artifacts["ucb_json"] = ucb_json
         artifacts["ucb_md"] = ucb_md
         artifacts["ucb_png"] = ucb_png
+
+    # Persist full raw weekly rollout traces (states + champion reflections + trader rationales)
+    # so custom paper plots & qualitative Say-Do case studies need no SQLite cache!
+    rollouts_payload = {
+        "generated_at_utc": bundle["generated_at_utc"],
+        "tag": tag,
+        "config": bundle["config"],
+        "actual_by_event": {
+            eid: [st.model_dump(mode="json") for st in states]
+            for eid, states in bundle["actual_by_event"].items()
+        },
+        "emwm_named": {
+            eid: {alias: [r.model_dump(mode="json") for r in rs] for alias, rs in m_map.items()}
+            for eid, m_map in bundle["emwm_named"].items()
+        },
+        "emwm_anon": {
+            eid: {alias: r.model_dump(mode="json") for alias, r in m_map.items()}
+            for eid, m_map in bundle.get("emwm_anon", {}).items()
+        },
+        "direct_named": {
+            eid: {alias: [r.model_dump(mode="json") for r in rs] for alias, rs in m_map.items()}
+            for eid, m_map in bundle["direct_named"].items()
+        },
+        "direct_anon": {
+            eid: {alias: r.model_dump(mode="json") for alias, r in m_map.items()}
+            for eid, m_map in bundle.get("direct_anon", {}).items()
+        },
+        "arx_results": {eid: r.model_dump(mode="json") for eid, r in bundle["arx_results"].items()},
+        "arx_frozen_results": {
+            eid: r.model_dump(mode="json") for eid, r in bundle.get("arx_frozen_results", {}).items()
+        },
+        "chronos_results": {eid: r.model_dump(mode="json") for eid, r in bundle["chronos_results"].items()},
+        "rssm_results": {eid: r.model_dump(mode="json") for eid, r in bundle["rssm_results"].items()},
+        "ablation_no_dossiers": {
+            eid: r.model_dump(mode="json") for eid, r in bundle.get("ablation_no_dossiers", {}).items()
+        },
+        "ablation_no_constraints": {
+            eid: r.model_dump(mode="json") for eid, r in bundle.get("ablation_no_constraints", {}).items()
+        },
+        "ablation_no_seasonality": {
+            eid: r.model_dump(mode="json") for eid, r in bundle.get("ablation_no_seasonality", {}).items()
+        },
+        "scale_emwm": {
+            eid: [r.model_dump(mode="json") for r in rs]
+            for eid, rs in bundle.get("scale_emwm", {}).items()
+        },
+        "scale_direct": {
+            eid: [r.model_dump(mode="json") for r in rs]
+            for eid, rs in bundle.get("scale_direct", {}).items()
+        },
+    }
+    rollouts_json_path = out_dir / f"rollouts_{tag}.json"
+    rollouts_json_path.write_text(
+        json.dumps(rollouts_payload, separators=(",", ":")), encoding="utf-8"
+    )
+    artifacts["rollouts_json"] = rollouts_json_path
 
     # Machine-readable summary JSON
     summary_payload = {

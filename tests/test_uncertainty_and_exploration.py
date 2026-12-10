@@ -154,7 +154,7 @@ def test_day12_three_family_uncertainty_and_scale_profiles(tmp_path: Path) -> No
     for alias in ("gemma2-9b-v2", "mistral-7b-v2", "qwen2.5-14b-5090", "qwen2.5-32b-5090", "qwen2.5-32b-api", "llama3.3-70b-api", "mock-third"):
         cfg = load_model_config(alias)
         assert cfg.prompt_style == "v2"
-        assert cfg.max_tokens == 160
+        assert cfg.max_tokens == 220
 
     ev = get_event_by_id("2023_09_ru_diesel_ban")
     params_v2 = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if DEFAULT_ENGINE_V2_YAML.exists() else None

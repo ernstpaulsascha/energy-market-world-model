@@ -1,6 +1,6 @@
 # Table 1 (v2): 5-Family Benchmark, Memorization Audit, Ablations & v1→v2 Progression (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:14:12.429786+00:00`
+- **Generated (UTC):** `2026-12-10T07:19:19.536865+00:00`
 - **Core Models:** `mock, mock-alt, mock-third` | **Scale Model:** `mock-alt` | **Seeds:** `[0, 1, 2]` | **Horizon:** `8` weeks
 - **Golden Events:** `18` total (`10` pre-2025 dev + `8` strictly post-cutoff 2025–2026)
 - **Chronos Backend:** `chronos_fallback:local_damped`
