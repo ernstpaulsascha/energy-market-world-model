@@ -1,16 +1,16 @@
 # Layer 3 UCB Counterfactual Exploration Report (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:19:19.531458+00:00`
+- **Generated (UTC):** `2026-12-10T07:27:18.497930+00:00`
 - **Models:** `mock, mock-alt, mock-third` | **Seeds:** `[0, 1]` | **Horizon:** `4`w
 - **Grid:** `40` scenarios | **Budget:** `16` rollouts | **UCB β:** `1.5`
 
 ## Discovery Efficiency (UCB vs. Random vs. Naive Largest-Shock)
 
-| Strategy | Top-4 Recall @ 8 | Top-4 Recall @ 16 | Mean Recall AUC |
-| :--- | ---: | ---: | ---: |
-| **UCB (GP Surrogate)** | **50.0%** | **100.0%** | **0.484** |
-| Naive Largest-Shock | 50.0% | 100.0% | 0.549 |
-| Random Selection | 14.0% | 40.0% | 0.188 |
+| Strategy | Top-4 Recall @ 4 | Top-4 Recall @ 8 | Top-4 Recall @ 12 | Top-4 Recall @ 16 | Downside Top-2 @ 8 | Mean Recall AUC |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **UCB (GP Surrogate)** | **0.0%** | **50.0%** | **75.0%** | **100.0%** | **100.0%** | **0.484** |
+| Naive Largest-Shock | 27.5% | 50.0% | 78.0% | 100.0% | 0.0% | 0.549 |
+| Random Selection | 7.0% | 14.0% | 27.0% | 40.0% | 16.0% | 0.188 |
 
 ## Top-5 Discovered Fragility Regimes
 

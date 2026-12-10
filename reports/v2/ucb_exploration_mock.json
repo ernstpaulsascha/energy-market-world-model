@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-10T07:19:19.531458+00:00",
+  "generated_at_utc": "2026-12-10T07:27:18.497930+00:00",
   "models": [
     "mock",
     "mock-alt",
@@ -829,15 +829,24 @@
   },
   "summary_metrics": {
     "oracle_max_tail_impact": 27.8711,
+    "ucb_recall_at_4": 0.0,
+    "random_recall_at_4": 0.07,
+    "naive_recall_at_4": 0.275,
     "ucb_recall_at_8": 0.5,
     "random_recall_at_8": 0.14,
     "naive_recall_at_8": 0.5,
+    "ucb_recall_at_12": 0.75,
+    "random_recall_at_12": 0.27,
+    "naive_recall_at_12": 0.78,
     "ucb_recall_at_budget": 1.0,
     "random_recall_at_budget": 0.4,
     "naive_recall_at_budget": 1.0,
     "ucb_auc_recall": 0.4844,
     "random_auc_recall": 0.1884,
     "naive_auc_recall": 0.5487,
+    "ucb_downside_recall_at_8": 1.0,
+    "naive_downside_recall_at_8": 0.0,
+    "random_downside_recall_at_8": 0.16,
     "ucb_upside_top2_found": 2.0,
     "ucb_downside_top2_found": 2.0,
     "ucb_both_sides_discovered": 1.0

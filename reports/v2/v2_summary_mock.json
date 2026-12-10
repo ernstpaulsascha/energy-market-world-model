@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-10T07:19:19.536865+00:00",
-  "elapsed_seconds": 1.76,
+  "generated_at_utc": "2026-12-10T07:27:18.503245+00:00",
+  "elapsed_seconds": 1.73,
   "tag": "mock",
   "config": {
     "models": [
@@ -89,16 +89,48 @@
   "uncertainty_calibration": {
     "n_events": 18,
     "epistemic_vs_wti_rmse_corr": 0.0801,
+    "epistemic_vs_wti_rmse_spearman": 0.2301,
     "total_unc_vs_wti_rmse_corr": 0.0004,
+    "total_unc_vs_wti_rmse_spearman": 0.1455,
+    "epistemic_vs_crack_rmse_corr": 0.2391,
+    "epistemic_vs_crack_rmse_spearman": 0.6367,
+    "total_unc_vs_crack_rmse_corr": 0.2727,
+    "total_unc_vs_crack_rmse_spearman": 0.6925,
     "mean_epistemic_std_wti": 0.7657,
-    "mean_stat_std_wti": 1.1252
+    "mean_stat_std_wti": 1.1252,
+    "mean_epistemic_std_crack": 1.2453,
+    "mean_stat_std_crack": 1.4783,
+    "wti_cov_1sigma": 0.0903,
+    "wti_cov_2sigma": 0.1736,
+    "wti_mean_crps": 8.5229,
+    "wti_mean_nll": 82.5756,
+    "crack_cov_1sigma": 0.1389,
+    "crack_cov_2sigma": 0.2917,
+    "crack_mean_crps": 9.8891,
+    "crack_mean_nll": 44.6103
   },
   "direct_uncertainty_calibration": {
     "n_events": 18,
     "epistemic_vs_wti_rmse_corr": null,
+    "epistemic_vs_wti_rmse_spearman": null,
     "total_unc_vs_wti_rmse_corr": 0.0687,
+    "total_unc_vs_wti_rmse_spearman": 0.2943,
+    "epistemic_vs_crack_rmse_corr": null,
+    "epistemic_vs_crack_rmse_spearman": null,
+    "total_unc_vs_crack_rmse_corr": -0.1325,
+    "total_unc_vs_crack_rmse_spearman": -0.1187,
     "mean_epistemic_std_wti": 0.0,
-    "mean_stat_std_wti": 0.6491
+    "mean_stat_std_wti": 0.6491,
+    "mean_epistemic_std_crack": 0.0,
+    "mean_stat_std_crack": 0.5096,
+    "wti_cov_1sigma": 0.0486,
+    "wti_cov_2sigma": 0.1111,
+    "wti_mean_crps": 7.2101,
+    "wti_mean_nll": 420.1839,
+    "crack_cov_1sigma": 0.0556,
+    "crack_cov_2sigma": 0.1042,
+    "crack_mean_crps": 9.4773,
+    "crack_mean_nll": 747.5473
   },
   "actor_say_do": [
     {
@@ -324,8 +356,10 @@
       "v2": {
         "n_events": 9,
         "wti_rmse": 10.902,
+        "wti_median_rmse": 8.887,
         "wti_mae": 9.951,
         "crack_rmse": 17.196,
+        "crack_median_rmse": 9.495,
         "crack_mae": 15.39,
         "wti_1w_dir_acc": 0.4861,
         "crack_1w_dir_acc": 0.5278,
@@ -363,8 +397,10 @@
       "v2": {
         "n_events": 4,
         "wti_rmse": 7.719,
+        "wti_median_rmse": 8.369,
         "wti_mae": 6.54,
         "crack_rmse": 23.049,
+        "crack_median_rmse": 22.54,
         "crack_mae": 19.974,
         "wti_1w_dir_acc": 0.5312,
         "crack_1w_dir_acc": 0.4688,
@@ -402,8 +438,10 @@
       "v2": {
         "n_events": 5,
         "wti_rmse": 13.449,
+        "wti_median_rmse": 10.111,
         "wti_mae": 12.68,
         "crack_rmse": 12.515,
+        "crack_median_rmse": 8.267,
         "crack_mae": 11.723,
         "wti_1w_dir_acc": 0.45,
         "crack_1w_dir_acc": 0.575,
@@ -421,8 +459,10 @@
     "v2_full_all": {
       "n_events": 18,
       "wti_rmse": 10.036,
+      "wti_median_rmse": 7.708,
       "wti_mae": 9.233,
       "crack_rmse": 12.183,
+      "crack_median_rmse": 7.415,
       "crack_mae": 10.827,
       "wti_1w_dir_acc": 0.5139,
       "crack_1w_dir_acc": 0.5764,
@@ -439,8 +479,10 @@
     "v2_full_post": {
       "n_events": 8,
       "wti_rmse": 12.596,
+      "wti_median_rmse": 8.957,
       "wti_mae": 11.967,
       "crack_rmse": 12.859,
+      "crack_median_rmse": 7.827,
       "crack_mae": 11.744,
       "wti_1w_dir_acc": 0.4375,
       "crack_1w_dir_acc": 0.5469,
@@ -458,6 +500,152 @@
     "v2_epistemic_r": 0.0801,
     "v1_ucb_auc": 0.7344,
     "v2_ucb_auc": 0.4844
+  },
+  "significance_summary": {
+    "excluded_outlier_events": [
+      "2020_03_opec_price_war",
+      "2026_03_opec_resume_unwind"
+    ],
+    "emwm_all": {
+      "wti_mean_rmse": 10.036,
+      "wti_median_rmse": 7.708,
+      "wti_ex_outlier_rmse": 7.975,
+      "crack_mean_rmse": 12.183,
+      "crack_median_rmse": 7.415,
+      "crack_ex_outlier_rmse": 11.012
+    },
+    "pairwise": {
+      "direct_ensemble": {
+        "label": "Direct LLM (Ensemble)",
+        "n_pairs": 18,
+        "base_wti_mean_rmse": 8.296,
+        "base_wti_median_rmse": 6.035,
+        "base_wti_ex_outlier_rmse": 5.976,
+        "base_crack_mean_rmse": 11.115,
+        "base_crack_median_rmse": 6.568,
+        "base_crack_ex_outlier_rmse": 10.269,
+        "wti": {
+          "n_pairs": 18,
+          "mean_diff": 1.74,
+          "ci95_low": 0.796,
+          "ci95_high": 2.749,
+          "win_rate": 0.2222,
+          "p_value": 0.0042
+        },
+        "crack": {
+          "n_pairs": 18,
+          "mean_diff": 1.068,
+          "ci95_low": -0.784,
+          "ci95_high": 3.105,
+          "win_rate": 0.5,
+          "p_value": 0.3287
+        }
+      },
+      "arx_garch": {
+        "label": "Classical ARX/GARCH (Expanding)",
+        "n_pairs": 18,
+        "base_wti_mean_rmse": 8.199,
+        "base_wti_median_rmse": 5.361,
+        "base_wti_ex_outlier_rmse": 5.887,
+        "base_crack_mean_rmse": 11.121,
+        "base_crack_median_rmse": 6.131,
+        "base_crack_ex_outlier_rmse": 10.462,
+        "wti": {
+          "n_pairs": 18,
+          "mean_diff": 1.837,
+          "ci95_low": 0.58,
+          "ci95_high": 3.01,
+          "win_rate": 0.2222,
+          "p_value": 0.0125
+        },
+        "crack": {
+          "n_pairs": 18,
+          "mean_diff": 1.062,
+          "ci95_low": -0.882,
+          "ci95_high": 3.1,
+          "win_rate": 0.5556,
+          "p_value": 0.3452
+        }
+      },
+      "arx_garch_frozen_2021": {
+        "label": "Classical ARX/GARCH (Frozen 2010\u20132021)",
+        "n_pairs": 18,
+        "base_wti_mean_rmse": 8.437,
+        "base_wti_median_rmse": 5.326,
+        "base_wti_ex_outlier_rmse": 6.244,
+        "base_crack_mean_rmse": 10.749,
+        "base_crack_median_rmse": 6.434,
+        "base_crack_ex_outlier_rmse": 9.876,
+        "wti": {
+          "n_pairs": 18,
+          "mean_diff": 1.598,
+          "ci95_low": 0.68,
+          "ci95_high": 2.478,
+          "win_rate": 0.2222,
+          "p_value": 0.0047
+        },
+        "crack": {
+          "n_pairs": 18,
+          "mean_diff": 1.434,
+          "ci95_low": -0.004,
+          "ci95_high": 3.011,
+          "win_rate": 0.5,
+          "p_value": 0.096
+        }
+      },
+      "chronos": {
+        "label": "Chronos TSFM (`chronos_fallback:local_damped`)",
+        "n_pairs": 18,
+        "base_wti_mean_rmse": 8.153,
+        "base_wti_median_rmse": 5.006,
+        "base_wti_ex_outlier_rmse": 5.501,
+        "base_crack_mean_rmse": 11.58,
+        "base_crack_median_rmse": 8.294,
+        "base_crack_ex_outlier_rmse": 10.837,
+        "wti": {
+          "n_pairs": 18,
+          "mean_diff": 1.883,
+          "ci95_low": 0.387,
+          "ci95_high": 3.562,
+          "win_rate": 0.3333,
+          "p_value": 0.0362
+        },
+        "crack": {
+          "n_pairs": 18,
+          "mean_diff": 0.602,
+          "ci95_low": -0.838,
+          "ci95_high": 2.198,
+          "win_rate": 0.5,
+          "p_value": 0.4704
+        }
+      },
+      "rssm": {
+        "label": "Neural Latent State (ESN-MLP 2010\u20132021)",
+        "n_pairs": 18,
+        "base_wti_mean_rmse": 9.284,
+        "base_wti_median_rmse": 5.81,
+        "base_wti_ex_outlier_rmse": 7.136,
+        "base_crack_mean_rmse": 12.911,
+        "base_crack_median_rmse": 6.059,
+        "base_crack_ex_outlier_rmse": 12.018,
+        "wti": {
+          "n_pairs": 18,
+          "mean_diff": 0.752,
+          "ci95_low": -0.974,
+          "ci95_high": 2.188,
+          "win_rate": 0.3333,
+          "p_value": 0.3892
+        },
+        "crack": {
+          "n_pairs": 18,
+          "mean_diff": -0.728,
+          "ci95_low": -1.883,
+          "ci95_high": 0.483,
+          "win_rate": 0.7222,
+          "p_value": 0.2712
+        }
+      }
+    }
   },
   "metrics_by_variant": {
     "emwm:mock": {
@@ -13355,7 +13543,15 @@
         0.417
       ],
       "ensemble_wti_rmse_usd": 3.719,
-      "ensemble_crack_rmse_usd": 2.515
+      "ensemble_crack_rmse_usd": 2.515,
+      "wti_cov_1sigma": 0.25,
+      "wti_cov_2sigma": 0.375,
+      "wti_mean_crps": 2.5702,
+      "wti_mean_nll": 7.0872,
+      "crack_cov_1sigma": 0.25,
+      "crack_cov_2sigma": 0.5,
+      "crack_mean_crps": 1.7024,
+      "crack_mean_nll": 4.4452
     },
     "2019_09_abqaiq_khurais_attack": {
       "event_id": "2019_09_abqaiq_khurais_attack",
@@ -13460,7 +13656,15 @@
         0.5757
       ],
       "ensemble_wti_rmse_usd": 5.926,
-      "ensemble_crack_rmse_usd": 1.246
+      "ensemble_crack_rmse_usd": 1.246,
+      "wti_cov_1sigma": 0.125,
+      "wti_cov_2sigma": 0.125,
+      "wti_mean_crps": 5.0726,
+      "wti_mean_nll": 39.4053,
+      "crack_cov_1sigma": 0.25,
+      "crack_cov_2sigma": 0.5,
+      "crack_mean_crps": 0.8089,
+      "crack_mean_nll": 2.2157
     },
     "2020_03_opec_price_war": {
       "event_id": "2020_03_opec_price_war",
@@ -13565,7 +13769,15 @@
         0.1724
       ],
       "ensemble_wti_rmse_usd": 25.575,
-      "ensemble_crack_rmse_usd": 8.33
+      "ensemble_crack_rmse_usd": 8.33,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 23.8139,
+      "wti_mean_nll": 807.2129,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.125,
+      "crack_mean_crps": 6.8742,
+      "crack_mean_nll": 215.0427
     },
     "2021_07_opec_400kbd_unwind": {
       "event_id": "2021_07_opec_400kbd_unwind",
@@ -13670,7 +13882,15 @@
         0.4036
       ],
       "ensemble_wti_rmse_usd": 3.496,
-      "ensemble_crack_rmse_usd": 1.014
+      "ensemble_crack_rmse_usd": 1.014,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 2.7521,
+      "wti_mean_nll": 14.3479,
+      "crack_cov_1sigma": 0.375,
+      "crack_cov_2sigma": 0.5,
+      "crack_mean_crps": 0.6936,
+      "crack_mean_nll": 3.1013
     },
     "2021_11_us_spr_50mbbl_release": {
       "event_id": "2021_11_us_spr_50mbbl_release",
@@ -13775,7 +13995,15 @@
         0.8541
       ],
       "ensemble_wti_rmse_usd": 6.738,
-      "ensemble_crack_rmse_usd": 3.674
+      "ensemble_crack_rmse_usd": 3.674,
+      "wti_cov_1sigma": 0.125,
+      "wti_cov_2sigma": 0.375,
+      "wti_mean_crps": 5.0055,
+      "wti_mean_nll": 27.1835,
+      "crack_cov_1sigma": 0.125,
+      "crack_cov_2sigma": 0.25,
+      "crack_mean_crps": 2.687,
+      "crack_mean_nll": 7.5326
     },
     "2022_03_us_spr_release": {
       "event_id": "2022_03_us_spr_release",
@@ -13880,7 +14108,15 @@
         2.0216
       ],
       "ensemble_wti_rmse_usd": 7.85,
-      "ensemble_crack_rmse_usd": 40.282
+      "ensemble_crack_rmse_usd": 40.282,
+      "wti_cov_1sigma": 0.125,
+      "wti_cov_2sigma": 0.125,
+      "wti_mean_crps": 6.3216,
+      "wti_mean_nll": 12.8748,
+      "crack_cov_1sigma": 0.125,
+      "crack_cov_2sigma": 0.125,
+      "crack_mean_crps": 30.6401,
+      "crack_mean_nll": 114.1583
     },
     "2022_10_opec_2mbd_cut": {
       "event_id": "2022_10_opec_2mbd_cut",
@@ -13985,7 +14221,15 @@
         0.6973
       ],
       "ensemble_wti_rmse_usd": 4.848,
-      "ensemble_crack_rmse_usd": 35.584
+      "ensemble_crack_rmse_usd": 35.584,
+      "wti_cov_1sigma": 0.5,
+      "wti_cov_2sigma": 0.75,
+      "wti_mean_crps": 2.8466,
+      "wti_mean_nll": 4.0551,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.0,
+      "crack_mean_crps": 31.9173,
+      "crack_mean_nll": 109.4452
     },
     "2023_02_eu_ru_diesel_ban": {
       "event_id": "2023_02_eu_ru_diesel_ban",
@@ -14090,7 +14334,15 @@
         3.2157
       ],
       "ensemble_wti_rmse_usd": 8.887,
-      "ensemble_crack_rmse_usd": 9.495
+      "ensemble_crack_rmse_usd": 9.495,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.25,
+      "wti_mean_crps": 6.6587,
+      "wti_mean_nll": 12.2938,
+      "crack_cov_1sigma": 0.375,
+      "crack_cov_2sigma": 0.5,
+      "crack_mean_crps": 6.6011,
+      "crack_mean_nll": 5.6867
     },
     "2023_06_saudi_1mbd_voluntary_cut": {
       "event_id": "2023_06_saudi_1mbd_voluntary_cut",
@@ -14195,7 +14447,15 @@
         0.4525
       ],
       "ensemble_wti_rmse_usd": 3.545,
-      "ensemble_crack_rmse_usd": 7.443
+      "ensemble_crack_rmse_usd": 7.443,
+      "wti_cov_1sigma": 0.375,
+      "wti_cov_2sigma": 0.625,
+      "wti_mean_crps": 2.2767,
+      "wti_mean_nll": 3.4411,
+      "crack_cov_1sigma": 0.125,
+      "crack_cov_2sigma": 0.125,
+      "crack_mean_crps": 6.1875,
+      "crack_mean_nll": 32.5697
     },
     "2023_09_ru_diesel_ban": {
       "event_id": "2023_09_ru_diesel_ban",
@@ -14300,7 +14560,15 @@
         0.9852
       ],
       "ensemble_wti_rmse_usd": 9.292,
-      "ensemble_crack_rmse_usd": 6.833
+      "ensemble_crack_rmse_usd": 6.833,
+      "wti_cov_1sigma": 0.125,
+      "wti_cov_2sigma": 0.25,
+      "wti_mean_crps": 7.1908,
+      "wti_mean_nll": 24.8505,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.0,
+      "crack_mean_crps": 5.6384,
+      "crack_mean_nll": 9.7253
     },
     "2025_01_us_ru_shadow_sanctions": {
       "event_id": "2025_01_us_ru_shadow_sanctions",
@@ -14405,7 +14673,15 @@
         1.1754
       ],
       "ensemble_wti_rmse_usd": 7.804,
-      "ensemble_crack_rmse_usd": 2.988
+      "ensemble_crack_rmse_usd": 2.988,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 6.4329,
+      "wti_mean_nll": 24.6805,
+      "crack_cov_1sigma": 0.125,
+      "crack_cov_2sigma": 0.375,
+      "crack_mean_crps": 2.0631,
+      "crack_mean_nll": 4.2474
     },
     "2025_04_opec_accelerated_unwind": {
       "event_id": "2025_04_opec_accelerated_unwind",
@@ -14510,7 +14786,15 @@
         0.4529
       ],
       "ensemble_wti_rmse_usd": 10.111,
-      "ensemble_crack_rmse_usd": 1.95
+      "ensemble_crack_rmse_usd": 1.95,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.125,
+      "wti_mean_crps": 8.6289,
+      "wti_mean_nll": 28.577,
+      "crack_cov_1sigma": 0.375,
+      "crack_cov_2sigma": 0.75,
+      "crack_mean_crps": 1.2369,
+      "crack_mean_nll": 2.7014
     },
     "2025_06_israel_iran_hormuz_risk": {
       "event_id": "2025_06_israel_iran_hormuz_risk",
@@ -14615,7 +14899,15 @@
         0.7517
       ],
       "ensemble_wti_rmse_usd": 6.274,
-      "ensemble_crack_rmse_usd": 7.387
+      "ensemble_crack_rmse_usd": 7.387,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 5.253,
+      "wti_mean_nll": 10.4606,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.0,
+      "crack_mean_crps": 6.3623,
+      "crack_mean_nll": 21.9671
     },
     "2025_08_opec_547kbd_final_unwind": {
       "event_id": "2025_08_opec_547kbd_final_unwind",
@@ -14720,7 +15012,15 @@
         1.4414
       ],
       "ensemble_wti_rmse_usd": 7.612,
-      "ensemble_crack_rmse_usd": 3.2
+      "ensemble_crack_rmse_usd": 3.2,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 6.413,
+      "wti_mean_nll": 10.2986,
+      "crack_cov_1sigma": 0.125,
+      "crack_cov_2sigma": 0.75,
+      "crack_mean_crps": 1.8793,
+      "crack_mean_nll": 2.5368
     },
     "2025_10_us_rosneft_lukoil_sanctions": {
       "event_id": "2025_10_us_rosneft_lukoil_sanctions",
@@ -14825,7 +15125,15 @@
         0.7345
       ],
       "ensemble_wti_rmse_usd": 4.604,
-      "ensemble_crack_rmse_usd": 8.267
+      "ensemble_crack_rmse_usd": 8.267,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.125,
+      "wti_mean_crps": 3.4116,
+      "wti_mean_nll": 11.1816,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.0,
+      "crack_mean_crps": 6.7143,
+      "crack_mean_nll": 16.0266
     },
     "2026_03_opec_resume_unwind": {
       "event_id": "2026_03_opec_resume_unwind",
@@ -14930,7 +15238,15 @@
         1.0348
       ],
       "ensemble_wti_rmse_usd": 27.474,
-      "ensemble_crack_rmse_usd": 34.763
+      "ensemble_crack_rmse_usd": 34.763,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 25.9246,
+      "wti_mean_nll": 332.4437,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.0,
+      "crack_mean_crps": 32.4155,
+      "crack_mean_nll": 199.9348
     },
     "2026_06_eu_shadow_fleet_package": {
       "event_id": "2026_06_eu_shadow_fleet_package",
@@ -15035,7 +15351,15 @@
         2.3384
       ],
       "ensemble_wti_rmse_usd": 19.641,
-      "ensemble_crack_rmse_usd": 29.711
+      "ensemble_crack_rmse_usd": 29.711,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 17.9811,
+      "wti_mean_nll": 92.6597,
+      "crack_cov_1sigma": 0.0,
+      "crack_cov_2sigma": 0.125,
+      "crack_mean_crps": 24.0614,
+      "crack_mean_nll": 46.8973
     },
     "2026_09_us_sanctioning_ru_iran_act": {
       "event_id": "2026_09_us_sanctioning_ru_iran_act",
@@ -15140,20 +15464,37 @@
         6.5516
       ],
       "ensemble_wti_rmse_usd": 17.251,
-      "ensemble_crack_rmse_usd": 14.606
+      "ensemble_crack_rmse_usd": 14.606,
+      "wti_cov_1sigma": 0.0,
+      "wti_cov_2sigma": 0.0,
+      "wti_mean_crps": 14.8589,
+      "wti_mean_nll": 23.3075,
+      "crack_cov_1sigma": 0.25,
+      "crack_cov_2sigma": 0.625,
+      "crack_mean_crps": 9.5206,
+      "crack_mean_nll": 4.7507
     }
   },
   "ucb_summary": {
     "oracle_max_tail_impact": 27.8711,
+    "ucb_recall_at_4": 0.0,
+    "random_recall_at_4": 0.07,
+    "naive_recall_at_4": 0.275,
     "ucb_recall_at_8": 0.5,
     "random_recall_at_8": 0.14,
     "naive_recall_at_8": 0.5,
+    "ucb_recall_at_12": 0.75,
+    "random_recall_at_12": 0.27,
+    "naive_recall_at_12": 0.78,
     "ucb_recall_at_budget": 1.0,
     "random_recall_at_budget": 0.4,
     "naive_recall_at_budget": 1.0,
     "ucb_auc_recall": 0.4844,
     "random_auc_recall": 0.1884,
     "naive_auc_recall": 0.5487,
+    "ucb_downside_recall_at_8": 1.0,
+    "naive_downside_recall_at_8": 0.0,
+    "random_downside_recall_at_8": 0.16,
     "ucb_upside_top2_found": 2.0,
     "ucb_downside_top2_found": 2.0,
     "ucb_both_sides_discovered": 1.0

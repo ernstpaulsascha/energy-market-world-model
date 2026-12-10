@@ -53,10 +53,33 @@ def test_multi_model_statistical_and_epistemic_uncertainty(tmp_path: Path) -> No
             abs_tol=1e-3,
         )
         assert d.ensemble_wti_rmse_usd is not None and d.ensemble_wti_rmse_usd >= 0.0
+        assert d.wti_cov_1sigma is not None and d.wti_cov_2sigma is not None
+        assert 0.0 <= d.wti_cov_1sigma <= d.wti_cov_2sigma <= 1.0
+        assert d.wti_mean_crps is not None and d.wti_mean_crps >= 0.0
+        assert d.wti_mean_nll is not None and math.isfinite(d.wti_mean_nll)
+        assert d.crack_cov_1sigma is not None and d.crack_cov_2sigma is not None
+        assert 0.0 <= d.crack_cov_1sigma <= d.crack_cov_2sigma <= 1.0
+        assert d.crack_mean_crps is not None and d.crack_mean_crps >= 0.0
 
     cal = compute_uncertainty_calibration([d1, d2])
     assert cal["n_events"] == 2
     assert cal["mean_epistemic_std_wti"] is not None
+    for k in (
+        "epistemic_vs_wti_rmse_spearman",
+        "total_unc_vs_wti_rmse_spearman",
+        "epistemic_vs_crack_rmse_corr",
+        "epistemic_vs_crack_rmse_spearman",
+        "wti_cov_1sigma",
+        "wti_cov_2sigma",
+        "wti_mean_crps",
+        "wti_mean_nll",
+        "crack_cov_1sigma",
+        "crack_cov_2sigma",
+        "crack_mean_crps",
+        "crack_mean_nll",
+    ):
+        assert k in cal
+        assert cal[k] is not None
 
 
 def test_ucb_24_scenario_grid_and_discovery_benchmark(tmp_path: Path) -> None:
@@ -204,6 +227,19 @@ def test_day12_two_sided_40_scenario_ucb_discovers_upside_and_downside(tmp_path:
     assert report.summary_metrics["ucb_upside_top2_found"] >= 1.0
     assert report.summary_metrics["ucb_downside_top2_found"] >= 1.0
     assert report.summary_metrics["ucb_both_sides_discovered"] == 1.0
+    for k in (
+        "ucb_recall_at_4",
+        "ucb_recall_at_12",
+        "naive_recall_at_4",
+        "naive_recall_at_12",
+        "random_recall_at_4",
+        "random_recall_at_12",
+        "ucb_downside_recall_at_8",
+        "naive_downside_recall_at_8",
+        "random_downside_recall_at_8",
+    ):
+        assert k in report.summary_metrics
+        assert 0.0 <= report.summary_metrics[k] <= 1.0
 
     # Verify downside VaR cascades exhibit nonzero forced liquidations on crowded-long unwinds
     crowded_unwinds = [
@@ -215,4 +251,21 @@ def test_day12_two_sided_40_scenario_ucb_discovers_upside_and_downside(tmp_path:
     assert json_p.exists() and md_p.exists() and png_p.exists()
     md_text = md_p.read_text(encoding="utf-8")
     assert "Top-3 Downside VaR-Cascade Regimes" in md_text
+    assert "Top-4 Recall @ 4" in md_text and "Top-4 Recall @ 12" in md_text
+    assert "Downside Top-2 @ 8" in md_text
     assert "40" in md_text
+
+
+def test_probabilistic_scoring_and_spearman_helpers() -> None:
+    import numpy as np
+    from src.eval.uncertainty import _gaussian_crps, _gaussian_nll, _spearman_corr
+
+    # Exact hit should minimize CRPS and beat an off-center forecast
+    c_exact = _gaussian_crps(80.0, 80.0, 2.0)
+    c_miss = _gaussian_crps(80.0, 86.0, 2.0)
+    assert c_exact > 0.0 and c_miss > c_exact
+    # NLL should also be lower for exact hit than miss
+    assert _gaussian_nll(80.0, 80.0, 2.0) < _gaussian_nll(80.0, 86.0, 2.0)
+    # Spearman monotonicity + tie handling
+    assert math.isclose(_spearman_corr(np.array([1.0, 2.0, 3.0, 100.0]), np.array([10.0, 20.0, 30.0, 40.0])), 1.0, rel_tol=1e-6)
+    assert math.isclose(_spearman_corr(np.array([1.0, 2.0, 2.0, 4.0]), np.array([4.0, 3.0, 2.0, 1.0])), -0.948683, rel_tol=1e-3)

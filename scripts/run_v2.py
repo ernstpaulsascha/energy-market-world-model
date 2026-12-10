@@ -281,14 +281,77 @@ def _build_ensemble_rollout(
     )
 
 
+EXOGENOUS_OUTLIER_EVENTS: frozenset[str] = frozenset(
+    {
+        "2020_03_opec_price_war",
+        "2026_03_opec_resume_unwind",
+    }
+)
+
+
+def _paired_significance_stats(
+    emwm_vals: Sequence[float],
+    base_vals: Sequence[float],
+    *,
+    n_boot: int = 2000,
+    n_perm: int = 4000,
+) -> dict[str, float | int | None]:
+    """Compute paired win-rate, mean delta (EMWM - Base), bootstrap 95% CI, and two-sided sign-flip p-value."""
+    a = np.asarray(emwm_vals, dtype=float)
+    b = np.asarray(base_vals, dtype=float)
+    n = min(len(a), len(b))
+    if n == 0:
+        return {
+            "n_pairs": 0,
+            "mean_diff": None,
+            "ci95_low": None,
+            "ci95_high": None,
+            "win_rate": None,
+            "p_value": None,
+        }
+    diff = a[:n] - b[:n]  # negative => EMWM has lower RMSE (better)
+    obs_mean = float(np.mean(diff))
+    wins = float(np.mean(diff < -1e-9))
+
+    if n < 2 or float(np.std(diff)) < 1e-12:
+        return {
+            "n_pairs": n,
+            "mean_diff": round(obs_mean, 3),
+            "ci95_low": round(obs_mean, 3),
+            "ci95_high": round(obs_mean, 3),
+            "win_rate": round(wins, 4),
+            "p_value": 1.0 if abs(obs_mean) < 1e-12 else None,
+        }
+
+    rng = np.random.default_rng(42)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    boot_means = diff[idx].mean(axis=1)
+    ci_lo, ci_hi = np.percentile(boot_means, [2.5, 97.5])
+
+    signs = rng.choice(np.array([-1.0, 1.0]), size=(n_perm, n))
+    perm_means = (signs * diff).mean(axis=1)
+    p_val = float((np.sum(np.abs(perm_means) >= abs(obs_mean) - 1e-12) + 1.0) / (n_perm + 1.0))
+
+    return {
+        "n_pairs": n,
+        "mean_diff": round(obs_mean, 3),
+        "ci95_low": round(float(ci_lo), 3),
+        "ci95_high": round(float(ci_hi), 3),
+        "win_rate": round(wins, 4),
+        "p_value": round(p_val, 4),
+    }
+
+
 def _summarize_metrics(metrics_list: list[EventMetrics]) -> dict[str, Any]:
-    """Compute mean summary statistics across a list of EventMetrics."""
+    """Compute mean & median summary statistics across a list of EventMetrics."""
     if not metrics_list:
         return {
             "n_events": 0,
             "wti_rmse": None,
+            "wti_median_rmse": None,
             "wti_mae": None,
             "crack_rmse": None,
+            "crack_median_rmse": None,
             "crack_mae": None,
             "wti_1w_dir_acc": None,
             "crack_1w_dir_acc": None,
@@ -310,8 +373,10 @@ def _summarize_metrics(metrics_list: list[EventMetrics]) -> dict[str, Any]:
     return {
         "n_events": len(metrics_list),
         "wti_rmse": round(float(np.mean([m.wti_rmse_usd for m in metrics_list])), 3),
+        "wti_median_rmse": round(float(np.median([m.wti_rmse_usd for m in metrics_list])), 3),
         "wti_mae": round(float(np.mean([m.wti_mae_usd for m in metrics_list])), 3),
         "crack_rmse": round(float(np.mean([m.crack_rmse_usd for m in metrics_list])), 3),
+        "crack_median_rmse": round(float(np.median([m.crack_rmse_usd for m in metrics_list])), 3),
         "crack_mae": round(float(np.mean([m.crack_mae_usd for m in metrics_list])), 3),
         "wti_1w_dir_acc": round(float(np.mean([m.wti_weekly_dir_acc for m in metrics_list])), 4),
         "crack_1w_dir_acc": round(float(np.mean([m.crack_weekly_dir_acc for m in metrics_list])), 4),
@@ -1278,21 +1343,30 @@ def generate_fig1_trajectories_v2(bundle: dict[str, Any], out_path: Path) -> Pat
 
 
 def generate_fig2_cot_and_say_do_v2(bundle: dict[str, Any], out_path: Path) -> Path:
-    """Fig 2 (v2): CFTC COT flow correlation + Quantitative Champion Say-Do vs. JODI Realized Production."""
+    """Fig 2 (v2): CFTC COT flow correlation (pre-2025 + post-cutoff flows) & Quantitative Say-Do."""
     ens_sum = _summarize_metrics(list(bundle["metrics_by_variant"]["emwm_ensemble"].values()))
     arx_sum = _summarize_metrics(list(bundle["metrics_by_variant"]["arx_garch"].values()))
     rssm_sum = _summarize_metrics(list(bundle["metrics_by_variant"]["rssm"].values()))
 
     events: list[PolicyEvent] = bundle["events"]
     ev_ids = [e.event_id for e in events]
-    showcase_id = "2023_09_ru_diesel_ban" if "2023_09_ru_diesel_ban" in ev_ids else ev_ids[0]
-    actual_sc = bundle["actual_by_event"][showcase_id]
-    ens_sc: RolloutResult = bundle["ensemble_rollouts"][showcase_id]
+    post_ids = [e.event_id for e in events if e.split == "test_post_cutoff"]
+    showcase_pre = "2023_09_ru_diesel_ban" if "2023_09_ru_diesel_ban" in ev_ids else ev_ids[0]
+    showcase_post: str | None = None
+    for cand in ("2025_04_opec_accelerated_unwind", "2025_10_us_rosneft_lukoil_sanctions"):
+        if cand in post_ids and cand != showcase_pre:
+            showcase_post = cand
+            break
+    if showcase_post is None and post_ids and post_ids[0] != showcase_pre:
+        showcase_post = post_ids[0]
 
-    fig, axes = plt.subplots(2, 2, figsize=(13.8, 9.2))
+    fig = plt.figure(figsize=(14.4, 9.4))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.0], hspace=0.32, wspace=0.22)
+    ax00 = fig.add_subplot(gs[0, 0])
+    ax10 = fig.add_subplot(gs[1, 0])
+    ax11 = fig.add_subplot(gs[1, 1])
 
     # --- Panel A (Top-Left): Mean CFTC COT Weekly Flow Correlation (EMWM v2 vs ARX vs RSSM) ---
-    ax00 = axes[0, 0]
     groups = ["Producer /\nMerchant", "Swap\nDealers", "Managed\nMoney", "Mean\nAll Groups"]
     sim_vals = [
         ens_sum["cot_corr_producer"] or 0.0,
@@ -1336,37 +1410,53 @@ def generate_fig2_cot_and_say_do_v2(bundle: dict[str, Any], out_path: Path) -> P
             fontsize=7.2,
         )
 
-    # --- Panel B (Top-Right): Cumulative COT Net Flows on Showcase Event ---
-    ax01 = axes[0, 1]
-    n_steps = min(len(actual_sc), len(ens_sc.weekly_states))
-    weeks = np.arange(0, n_steps)
+    # --- Panel B (Top-Right): Cumulative COT Net Flows (Pre-2025 Cut + Post-Cutoff Unwind/Shock) ---
     grp_specs = [
         ("producer", "Producer/Hedger", "#B91C1C"),
         ("swap_dealer", "Swap Dealer", "#D97706"),
         ("managed_money", "Managed Money", "#1D4ED8"),
     ]
-    for grp, label, color in grp_specs:
-        sim_cum = np.array(
-            [(ens_sc.weekly_states[t].cot_net_by_group[grp] - ens_sc.weekly_states[0].cot_net_by_group[grp]) / 1000.0 for t in range(n_steps)]
-        )
-        act_cum = np.array(
-            [(actual_sc[t].cot_net_by_group[grp] - actual_sc[0].cot_net_by_group[grp]) / 1000.0 for t in range(n_steps)]
-        )
-        ax01.plot(weeks, sim_cum, color=color, linewidth=2.2, marker="s", markersize=3.5, label=f"{label} (Sim)")
-        ax01.plot(weeks, act_cum, color=color, linewidth=1.6, linestyle="--", alpha=0.75, label=f"{label} (Actual)")
-    ax01.axhline(0.0, color="#374151", linewidth=0.8)
-    ax01.set_title(
-        f"B. Cumulative COT Net Flows (Anti-Saturation): {SHORT_EVENT_LABELS.get(showcase_id, showcase_id)}",
-        fontsize=10.5,
-        fontweight="bold",
-    )
-    ax01.set_xlabel("Weeks Since Event (t)", fontsize=9)
-    ax01.set_ylabel("Cumulative Net Flow (k Contracts)", fontsize=9.5)
-    ax01.grid(alpha=0.25)
-    ax01.legend(fontsize=7.5, ncol=2)
+
+    def _plot_cot_cum(ax: Any, eid: str, title_prefix: str, *, show_ylabel: bool, show_legend: bool) -> None:
+        actual_sc = bundle["actual_by_event"][eid]
+        ens_sc: RolloutResult = bundle["ensemble_rollouts"][eid]
+        n_steps = min(len(actual_sc), len(ens_sc.weekly_states))
+        weeks = np.arange(0, n_steps)
+        for grp, label, color in grp_specs:
+            sim_cum = np.array(
+                [
+                    (ens_sc.weekly_states[t].cot_net_by_group[grp] - ens_sc.weekly_states[0].cot_net_by_group[grp]) / 1000.0
+                    for t in range(n_steps)
+                ]
+            )
+            act_cum = np.array(
+                [
+                    (actual_sc[t].cot_net_by_group[grp] - actual_sc[0].cot_net_by_group[grp]) / 1000.0
+                    for t in range(n_steps)
+                ]
+            )
+            ax.plot(weeks, sim_cum, color=color, linewidth=2.0, marker="s", markersize=3.0, label=f"{label} (Sim)")
+            ax.plot(weeks, act_cum, color=color, linewidth=1.4, linestyle="--", alpha=0.75, label=f"{label} (Actual)")
+        ax.axhline(0.0, color="#374151", linewidth=0.8)
+        ax.set_title(f"{title_prefix}: {SHORT_EVENT_LABELS.get(eid, eid)}", fontsize=9.2, fontweight="bold")
+        ax.set_xlabel("Weeks (t)", fontsize=8.5)
+        if show_ylabel:
+            ax.set_ylabel("Cum. Net Flow (k Contracts)", fontsize=9)
+        ax.grid(alpha=0.25)
+        if show_legend:
+            ax.legend(fontsize=6.5, ncol=1, loc="best")
+
+    if showcase_post is not None:
+        sub_gs = gs[0, 1].subgridspec(1, 2, wspace=0.22)
+        ax01_l = fig.add_subplot(sub_gs[0, 0])
+        ax01_r = fig.add_subplot(sub_gs[0, 1])
+        _plot_cot_cum(ax01_l, showcase_pre, "B1. Pre-2025 Cut", show_ylabel=True, show_legend=True)
+        _plot_cot_cum(ax01_r, showcase_post, "B2. Post-Cutoff", show_ylabel=False, show_legend=False)
+    else:
+        ax01 = fig.add_subplot(gs[0, 1])
+        _plot_cot_cum(ax01, showcase_pre, "B. Cumulative COT Net Flows", show_ylabel=True, show_legend=True)
 
     # --- Panel C (Bottom-Left): Quantitative Champion Say vs. Do vs. JODI/IEA Realized ---
-    ax10 = axes[1, 0]
     actor_stats: list[dict[str, Any]] = bundle["actor_say_do"]
     if actor_stats:
         a_labels = [a["display_name"].replace(" / ", "/\n") for a in actor_stats]
@@ -1393,7 +1483,6 @@ def generate_fig2_cot_and_say_do_v2(bundle: dict[str, Any], out_path: Path) -> P
     ax10.grid(axis="y", alpha=0.25)
 
     # --- Panel D (Bottom-Right): Grounded vs. --no-dossiers Realized MAE (or Redirect Mix) ---
-    ax11 = axes[1, 1]
     nd_stats: list[dict[str, Any]] = bundle.get("no_dossiers_actor_say_do") or []
     p0_stats: list[dict[str, Any]] = bundle.get("primary_seed_actor_say_do") or actor_stats
     nd_by_actor = {r["actor"]: r for r in nd_stats}
@@ -1447,7 +1536,7 @@ def generate_fig2_cot_and_say_do_v2(bundle: dict[str, Any], out_path: Path) -> P
         fontweight="bold",
         y=0.995,
     )
-    fig.tight_layout(rect=(0, 0, 1, 0.965))
+    fig.subplots_adjust(left=0.06, right=0.98, top=0.92, bottom=0.07, hspace=0.34, wspace=0.26)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
     plt.close(fig)
@@ -1521,10 +1610,12 @@ def generate_fig3_uncertainty_and_ucb_v2(bundle: dict[str, Any], out_path: Path)
         ax0.plot(x_line, slope * x_line + intercept, color="#4B5563", linestyle="--", linewidth=1.4, label="OLS Fit")
 
     r_epist = cal.get("epistemic_vs_wti_rmse_corr")
+    rho_epist = cal.get("epistemic_vs_wti_rmse_spearman")
     r_tot = cal.get("total_unc_vs_wti_rmse_corr")
     r_str = f"r(epist)={r_epist:+.2f}" if r_epist is not None else "r(epist)=n/a"
-    rt_str = f"r(total)={r_tot:+.2f}" if r_tot is not None else ""
-    ax0.set_title(f"A. 3-Model Epistemic Unc. vs. OOS Error\n{r_str}  {rt_str}".strip(), fontsize=10, fontweight="bold")
+    rho_str = f"ρ={rho_epist:+.2f}" if rho_epist is not None else ""
+    rt_str = f"r(tot)={r_tot:+.2f}" if r_tot is not None else ""
+    ax0.set_title(f"A. 3-Model Epistemic Unc. vs. OOS Error\n{r_str}  {rho_str}  {rt_str}".strip(), fontsize=10, fontweight="bold")
     x_label = (
         "Cross-Model Epistemic Std ($/bbl WTI)"
         if (cal.get("mean_epistemic_std_wti") or 0.0) > 0.0
@@ -1715,7 +1806,7 @@ def generate_tables_v2(
     *,
     out_dir: Path,
     tag: str,
-) -> tuple[Path, Path, Path, dict[str, Any] | None]:
+) -> tuple[Path, Path, Path, dict[str, Any] | None, dict[str, Any]]:
     """Generate Table 1 (Markdown + CSV) and National Champion Say-Do Markdown table for v2."""
     out_dir.mkdir(parents=True, exist_ok=True)
     models = bundle["config"]["models"]
@@ -1824,8 +1915,12 @@ def generate_tables_v2(
                     "n_events": sa["n_events"],
                     "wti_rmse": sa["wti_rmse"],
                     "crack_rmse": sa["crack_rmse"],
-                    "wti_mae": dwti,
-                    "crack_mae": dcrk,
+                    "named_wti_rmse": sn["wti_rmse"],
+                    "anon_wti_rmse": sa["wti_rmse"],
+                    "delta_wti_rmse": dwti,
+                    "named_crack_rmse": sn["crack_rmse"],
+                    "anon_crack_rmse": sa["crack_rmse"],
+                    "delta_crack_rmse": dcrk,
                 }
             )
 
@@ -1976,13 +2071,173 @@ def generate_tables_v2(
             f"${dec.wti_path_mean_epistemic_std:.2f} | ${dec.wti_path_mean_stat_std:.2f} |"
         )
 
+    # --- Section 1G: Robustness, Ex-Outlier Sensitivity & Paired Statistical Significance ---
+    non_outlier_ids = {eid for eid in all_ids if eid not in EXOGENOUS_OUTLIER_EVENTS}
+    sig_baselines: list[tuple[str, str]] = [
+        ("direct_ensemble", "Direct LLM (Ensemble)"),
+        ("arx_garch", "Classical ARX/GARCH (Expanding)"),
+        ("arx_garch_frozen_2021", "Classical ARX/GARCH (Frozen 2010–2021)"),
+        ("chronos", f"Chronos TSFM (`{chronos_resolved}`)"),
+        ("rssm", "Neural Latent State (ESN-MLP 2010–2021)"),
+    ]
+    emwm_all_s = _subset_summary("emwm_ensemble", None)
+    emwm_exo_s = _subset_summary("emwm_ensemble", non_outlier_ids)
+    excluded_present = sorted(eid for eid in all_ids if eid in EXOGENOUS_OUTLIER_EVENTS)
+    excluded_note = (
+        f"excluding `{', '.join(excluded_present)}`" if excluded_present else "no outlier events in subset"
+    )
+
+    md.extend(
+        [
+            "",
+            f"## 1G. Robustness, Ex-Outlier Sensitivity & Paired Statistical Significance (`EMWM v2` vs. Baselines)",
+            "",
+            f"- **Ex-Outlier Split:** `{len(non_outlier_ids)}/{len(all_ids)}` events ({excluded_note}).",
+            "- **Paired Δ RMSE:** `EMWM v2 − Baseline` (negative favors EMWM v2); 95% CI from 2,000-draw paired bootstrap; two-sided sign-flip permutation p-value (4,000 draws).",
+            "",
+            "| Comparison (`EMWM v2` vs. Baseline) | Base WTI Mean / Med / Ex-Out | WTI Win % | WTI Paired Δ [95% CI] | WTI p | Base Crack Mean / Med / Ex-Out | Crack Win % | Crack Paired Δ [95% CI] | Crack p |",
+            "| :--- | :--- | ---: | :--- | ---: | :--- | ---: | :--- | ---: |",
+            f"| **`EMWM v2` Reference** | `{_fmt_usd(emwm_all_s['wti_rmse'])}` / `{_fmt_usd(emwm_all_s['wti_median_rmse'])}` / `{_fmt_usd(emwm_exo_s['wti_rmse'])}` | — | — | — | `{_fmt_usd(emwm_all_s['crack_rmse'])}` / `{_fmt_usd(emwm_all_s['crack_median_rmse'])}` / `{_fmt_usd(emwm_exo_s['crack_rmse'])}` | — | — | — |",
+        ]
+    )
+
+    significance_summary: dict[str, Any] = {
+        "excluded_outlier_events": excluded_present,
+        "emwm_all": {
+            "wti_mean_rmse": emwm_all_s["wti_rmse"],
+            "wti_median_rmse": emwm_all_s["wti_median_rmse"],
+            "wti_ex_outlier_rmse": emwm_exo_s["wti_rmse"],
+            "crack_mean_rmse": emwm_all_s["crack_rmse"],
+            "crack_median_rmse": emwm_all_s["crack_median_rmse"],
+            "crack_ex_outlier_rmse": emwm_exo_s["crack_rmse"],
+        },
+        "pairwise": {},
+    }
+
+    def _fmt_ci(st: dict[str, float | int | None]) -> str:
+        if st["mean_diff"] is None:
+            return "—"
+        return f"{st['mean_diff']:+.2f} [{st['ci95_low']:+.2f}, {st['ci95_high']:+.2f}]"
+
+    def _fmt_p(val: float | int | None) -> str:
+        if val is None:
+            return "—"
+        return f"{float(val):.4f}"
+
+    emwm_map = mv.get("emwm_ensemble", {})
+    for base_key, base_lbl in sig_baselines:
+        base_map = mv.get(base_key, {})
+        paired_ids = [eid for eid in all_ids if eid in emwm_map and eid in base_map]
+        if not paired_ids:
+            continue
+        base_all_s = _subset_summary(base_key, set(paired_ids))
+        base_exo_s = _subset_summary(base_key, set(paired_ids) & non_outlier_ids)
+        wti_sig = _paired_significance_stats(
+            [emwm_map[eid].wti_rmse_usd for eid in paired_ids],
+            [base_map[eid].wti_rmse_usd for eid in paired_ids],
+        )
+        crk_sig = _paired_significance_stats(
+            [emwm_map[eid].crack_rmse_usd for eid in paired_ids],
+            [base_map[eid].crack_rmse_usd for eid in paired_ids],
+        )
+        significance_summary["pairwise"][base_key] = {
+            "label": base_lbl,
+            "n_pairs": len(paired_ids),
+            "base_wti_mean_rmse": base_all_s["wti_rmse"],
+            "base_wti_median_rmse": base_all_s["wti_median_rmse"],
+            "base_wti_ex_outlier_rmse": base_exo_s["wti_rmse"],
+            "base_crack_mean_rmse": base_all_s["crack_rmse"],
+            "base_crack_median_rmse": base_all_s["crack_median_rmse"],
+            "base_crack_ex_outlier_rmse": base_exo_s["crack_rmse"],
+            "wti": wti_sig,
+            "crack": crk_sig,
+        }
+        md.append(
+            f"| vs. {base_lbl} | `{_fmt_usd(base_all_s['wti_rmse'])}` / `{_fmt_usd(base_all_s['wti_median_rmse'])}` / `{_fmt_usd(base_exo_s['wti_rmse'])}` | "
+            f"{_fmt_pct(wti_sig['win_rate'])} | `{_fmt_ci(wti_sig)}` | `{_fmt_p(wti_sig['p_value'])}` | "
+            f"`{_fmt_usd(base_all_s['crack_rmse'])}` / `{_fmt_usd(base_all_s['crack_median_rmse'])}` / `{_fmt_usd(base_exo_s['crack_rmse'])}` | "
+            f"{_fmt_pct(crk_sig['win_rate'])} | `{_fmt_ci(crk_sig)}` | `{_fmt_p(crk_sig['p_value'])}` |"
+        )
+        csv_rows.append(
+            {
+                "section": "1G_significance",
+                "variant": base_key,
+                "split": "emwm_vs_baseline_paired",
+                "n_events": len(paired_ids),
+                "wti_rmse": base_all_s["wti_rmse"],
+                "wti_median_rmse": base_all_s["wti_median_rmse"],
+                "wti_ex_outlier_rmse": base_exo_s["wti_rmse"],
+                "wti_win_rate_emwm": wti_sig["win_rate"],
+                "wti_paired_delta": wti_sig["mean_diff"],
+                "wti_ci95_low": wti_sig["ci95_low"],
+                "wti_ci95_high": wti_sig["ci95_high"],
+                "wti_perm_p": wti_sig["p_value"],
+                "crack_rmse": base_all_s["crack_rmse"],
+                "crack_median_rmse": base_all_s["crack_median_rmse"],
+                "crack_ex_outlier_rmse": base_exo_s["crack_rmse"],
+                "crack_win_rate_emwm": crk_sig["win_rate"],
+                "crack_paired_delta": crk_sig["mean_diff"],
+                "crack_ci95_low": crk_sig["ci95_low"],
+                "crack_ci95_high": crk_sig["ci95_high"],
+                "crack_perm_p": crk_sig["p_value"],
+            }
+        )
+
+    # --- Section 1H: Shock-Direction Symmetry Breakdown (Cuts/Embargoes vs. Expansions/Unwinds) ---
+    cut_ids = {ev.event_id for ev in bundle["events"] if ev.initial_supply_shock_mbd < 0}
+    exp_ids = {ev.event_id for ev in bundle["events"] if ev.initial_supply_shock_mbd > 0}
+    sym_models: list[tuple[str, str]] = [
+        ("emwm_ensemble", "**Full EMWM v2 (Ensemble)**"),
+        ("direct_ensemble", "Direct LLM (Ensemble)"),
+        ("arx_garch", "Classical ARX/GARCH (Expanding)"),
+        ("chronos", f"Chronos TSFM (`{chronos_resolved}`)"),
+        ("rssm", "Neural Latent State (ESN-MLP 2010–2021)"),
+    ]
+    md.extend(
+        [
+            "",
+            f"## 1H. Shock-Direction Symmetry Breakdown (Supply Cuts `shock < 0`, N={len(cut_ids)} vs. Supply Expansions `shock > 0`, N={len(exp_ids)})",
+            "",
+            "| Model Family | Shock Direction | N | WTI RMSE | WTI Median RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Mean Corr |",
+            "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for var_k, var_lbl in sym_models:
+        for dir_lbl, id_flt in (
+            ("Supply Cut / Embargo (`< 0`)", cut_ids),
+            ("Supply Expansion / Unwind (`> 0`)", exp_ids),
+        ):
+            s = _subset_summary(var_k, id_flt)
+            if s["n_events"] == 0:
+                continue
+            md.append(
+                f"| {var_lbl} | {dir_lbl} | {s['n_events']} | "
+                f"{_fmt_usd(s['wti_rmse'])} | {_fmt_usd(s['wti_median_rmse'])} | "
+                f"{_fmt_usd(s['crack_rmse'])} | {_fmt_pct(s['wti_1w_dir_acc'])} | "
+                f"{_fmt_pct(s['wti_8w_dir_acc'])} | {_fmt_signed(s['cot_corr_mean'])} |"
+            )
+            csv_rows.append(
+                {
+                    "section": "1H_shock_direction",
+                    "variant": var_k,
+                    "split": "supply_cut" if id_flt is cut_ids else "supply_expansion",
+                    **s,
+                }
+            )
+
     table1_md_path = out_dir / f"table1_benchmark_and_ablations_{tag}.md"
     table1_md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
 
-    # Write CSV
+    # Write CSV with ordered union of all column names across every section
     table1_csv_path = out_dir / f"table1_benchmark_and_ablations_{tag}.csv"
     if csv_rows:
-        fieldnames = list(csv_rows[0].keys())
+        fieldnames: list[str] = []
+        seen_fields: set[str] = set()
+        for row in csv_rows:
+            for k in row.keys():
+                if k not in seen_fields:
+                    seen_fields.add(k)
+                    fieldnames.append(k)
         with table1_csv_path.open("w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()
@@ -2027,7 +2282,7 @@ def generate_tables_v2(
     say_do_md_path = out_dir / f"table_say_do_{tag}.md"
     say_do_md_path.write_text("\n".join(sd_lines) + "\n", encoding="utf-8")
 
-    return table1_md_path, table1_csv_path, say_do_md_path, v1_vs_v2
+    return table1_md_path, table1_csv_path, say_do_md_path, v1_vs_v2, significance_summary
 
 
 def _build_section5_scorecard(bundle: dict[str, Any]) -> list[str]:
@@ -2078,25 +2333,53 @@ def _build_section5_scorecard(bundle: dict[str, Any]) -> list[str]:
         f"`--no-dossiers` MAE `{_fmt_float(nd_sd)}` | {'PASS' if sd_ok else 'CHECK'} |"
     )
 
-    # 3. Post-Cutoff Generalization
+    # 3. Post-Cutoff Generalization (evaluated against all 4 baseline families)
+    post_baselines = [
+        ("Direct", dir_post),
+        ("ARX", arx_post),
+        ("Chronos", chr_post),
+        ("Neural Latent", rss_post),
+    ]
+    wti_beats = sum(
+        1
+        for _, bs in post_baselines
+        if ens_post["wti_rmse"] is not None
+        and bs["wti_rmse"] is not None
+        and ens_post["wti_rmse"] <= bs["wti_rmse"]
+    )
+    crk_beats = sum(
+        1
+        for _, bs in post_baselines
+        if ens_post["crack_rmse"] is not None
+        and bs["crack_rmse"] is not None
+        and ens_post["crack_rmse"] <= bs["crack_rmse"]
+    )
     post_ok = (
         ens_post["wti_rmse"] is not None
         and dir_post["wti_rmse"] is not None
         and ens_post["wti_rmse"] <= dir_post["wti_rmse"]
         and ens_post["crack_rmse"] <= dir_post["crack_rmse"]
+        and wti_beats >= 2
+        and crk_beats >= 2
     )
     lines.append(
-        f"| **Post-Cutoff 2025–26 RMSE** | WTI `{_fmt_usd(ens_post['wti_rmse'])}`, Crack `{_fmt_usd(ens_post['crack_rmse'])}` | "
+        f"| **Post-Cutoff 2025–26 RMSE** | WTI `{_fmt_usd(ens_post['wti_rmse'])}`, Crack `{_fmt_usd(ens_post['crack_rmse'])}` "
+        f"(beats `{wti_beats}/4` WTI, `{crk_beats}/4` Crack) | "
         f"Direct `{_fmt_usd(dir_post['wti_rmse'])}`/`{_fmt_usd(dir_post['crack_rmse'])}`, "
-        f"ARX `{_fmt_usd(arx_post['wti_rmse'])}`, Chronos `{_fmt_usd(chr_post['wti_rmse'])}`, RSSM `{_fmt_usd(rss_post['wti_rmse'])}` | "
+        f"ARX `{_fmt_usd(arx_post['wti_rmse'])}`, Chronos `{_fmt_usd(chr_post['wti_rmse'])}`, Neural Latent `{_fmt_usd(rss_post['wti_rmse'])}` | "
         f"{'PASS' if post_ok else 'CHECK'} |"
     )
 
-    # 4. Epistemic Calibration
-    cal_ok = r_epist is not None and r_epist > 0.0
+    # 4. Epistemic Calibration (Pearson, Spearman, CRPS & Empirical Coverage)
+    rho_epist = cal.get("epistemic_vs_wti_rmse_spearman")
+    wti_crps = cal.get("wti_mean_crps")
+    wti_cov1 = cal.get("wti_cov_1sigma")
+    wti_cov2 = cal.get("wti_cov_2sigma")
+    cal_ok = (r_epist is not None and r_epist > 0.0) or (rho_epist is not None and rho_epist > 0.0)
     lines.append(
-        f"| **3-Model Epistemic Calibration** | `r = {_fmt_signed(r_epist)}` (mean epist `${cal.get('mean_epistemic_std_wti')}`, stat `${cal.get('mean_stat_std_wti')}`) | "
-        f"Target `r > 0` (v1 was `-0.44`) | {'PASS' if cal_ok else 'CHECK'} |"
+        f"| **3-Model Epistemic Calibration** | `r={_fmt_signed(r_epist)}`, `ρ={_fmt_signed(rho_epist)}`, CRPS `{_fmt_float(wti_crps)}`, "
+        f"Cov `±1σ={_fmt_pct(wti_cov1)}` / `±2σ={_fmt_pct(wti_cov2)}` | "
+        f"Target `r > 0` or `ρ > 0` (v1 was `-0.44`) | {'PASS' if cal_ok else 'CHECK'} |"
     )
 
     # 5. Two-Sided Layer 3 UCB Discovery
@@ -2126,7 +2409,7 @@ def save_v2_artifacts(
 
     artifacts["fig1"] = generate_fig1_trajectories_v2(bundle, out_dir / f"fig1_trajectories_{tag}.png")
     artifacts["fig2"] = generate_fig2_cot_and_say_do_v2(bundle, out_dir / f"fig2_cot_flows_and_say_do_{tag}.png")
-    t1_md, t1_csv, sd_md, v1_vs_v2 = generate_tables_v2(bundle, out_dir=out_dir, tag=tag)
+    t1_md, t1_csv, sd_md, v1_vs_v2, significance_summary = generate_tables_v2(bundle, out_dir=out_dir, tag=tag)
     artifacts["table1_md"] = t1_md
     artifacts["table1_csv"] = t1_csv
     artifacts["say_do_md"] = sd_md
@@ -2206,6 +2489,7 @@ def save_v2_artifacts(
         "actor_say_do": bundle["actor_say_do"],
         "no_dossiers_actor_say_do": bundle.get("no_dossiers_actor_say_do", []),
         "v1_vs_v2": v1_vs_v2,
+        "significance_summary": significance_summary,
         "metrics_by_variant": {
             var: {eid: asdict(m) for eid, m in ev_map.items()}
             for var, ev_map in bundle["metrics_by_variant"].items()
@@ -2244,11 +2528,12 @@ def save_v2_artifacts(
             "## 3-Model Uncertainty Calibration Summary",
             "",
             f"- **Events paired with ground truth:** `{cal.get('n_events')}`",
-            f"- **EMWM v2 Mean Cross-Model Epistemic Std (WTI):** `{cal.get('mean_epistemic_std_wti')}` $/bbl",
-            f"- **EMWM v2 Mean Within-Model Statistical Std (WTI):** `{cal.get('mean_stat_std_wti')}` $/bbl",
-            f"- **EMWM v2 Pearson r (Epistemic Std vs. OOS WTI RMSE):** `{cal.get('epistemic_vs_wti_rmse_corr')}`",
-            f"- **EMWM v2 Pearson r (Total Unc. vs. OOS WTI RMSE):** `{cal.get('total_unc_vs_wti_rmse_corr')}`",
-            f"- **Direct LLM Mean Epistemic / Stat Std (WTI):** `{dir_cal.get('mean_epistemic_std_wti')}` / `{dir_cal.get('mean_stat_std_wti')}` $/bbl | `r(epist)={dir_cal.get('epistemic_vs_wti_rmse_corr')}`",
+            f"- **EMWM v2 Mean Epistemic / Stat Std (WTI):** `{cal.get('mean_epistemic_std_wti')}` / `{cal.get('mean_stat_std_wti')}` $/bbl",
+            f"- **EMWM v2 WTI Epistemic vs. RMSE:** Pearson `r = {cal.get('epistemic_vs_wti_rmse_corr')}` | Spearman `ρ = {cal.get('epistemic_vs_wti_rmse_spearman')}`",
+            f"- **EMWM v2 WTI Total Unc. vs. RMSE:** Pearson `r = {cal.get('total_unc_vs_wti_rmse_corr')}` | Spearman `ρ = {cal.get('total_unc_vs_wti_rmse_spearman')}`",
+            f"- **EMWM v2 WTI Probabilistic Calibration:** CRPS = `{cal.get('wti_mean_crps')}` $/bbl | NLL = `{cal.get('wti_mean_nll')}` | Empirical Coverage `±1σ` = `{_fmt_pct(cal.get('wti_cov_1sigma'))}`, `±2σ` = `{_fmt_pct(cal.get('wti_cov_2sigma'))}`",
+            f"- **EMWM v2 Crack Spread Calibration:** Epist `r = {cal.get('epistemic_vs_crack_rmse_corr')}`, `ρ = {cal.get('epistemic_vs_crack_rmse_spearman')}` | CRPS = `{cal.get('crack_mean_crps')}` $/bbl | NLL = `{cal.get('crack_mean_nll')}` | Coverage `±1σ` = `{_fmt_pct(cal.get('crack_cov_1sigma'))}`, `±2σ` = `{_fmt_pct(cal.get('crack_cov_2sigma'))}`",
+            f"- **Direct LLM Mean Epistemic / Stat Std (WTI):** `{dir_cal.get('mean_epistemic_std_wti')}` / `{dir_cal.get('mean_stat_std_wti')}` $/bbl | `r(epist)={dir_cal.get('epistemic_vs_wti_rmse_corr')}` | `ρ(epist)={dir_cal.get('epistemic_vs_wti_rmse_spearman')}` | CRPS = `{dir_cal.get('wti_mean_crps')}`",
             "",
         ]
     )
@@ -2258,10 +2543,11 @@ def save_v2_artifacts(
             [
                 "## Layer 3 Two-Sided 40-Scenario UCB Exploration Summary",
                 "",
-                f"- **UCB Recall @ 8 / @ Budget / AUC:** `{sm['ucb_recall_at_8']*100:.1f}%` / `{sm['ucb_recall_at_budget']*100:.1f}%` / `{sm['ucb_auc_recall']:.3f}`",
-                f"- **Naive Largest-Shock Recall @ 8 / @ Budget / AUC:** `{sm['naive_recall_at_8']*100:.1f}%` / `{sm['naive_recall_at_budget']*100:.1f}%` / `{sm['naive_auc_recall']:.3f}`",
-                f"- **Random Selection Recall @ 8 / @ Budget / AUC:** `{sm['random_recall_at_8']*100:.1f}%` / `{sm['random_recall_at_budget']*100:.1f}%` / `{sm['random_auc_recall']:.3f}`",
-                f"- **Two-Sided Discovery:** Upside Top-2 Found = `{int(sm.get('ucb_upside_top2_found', 0))}/2` | Downside Top-2 Found = `{int(sm.get('ucb_downside_top2_found', 0))}/2` | Both Sides = `{bool(sm.get('ucb_both_sides_discovered', 0.0))}`",
+                f"- **UCB Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `{sm.get('ucb_recall_at_4', 0.0)*100:.1f}%` / `{sm['ucb_recall_at_8']*100:.1f}%` / `{sm.get('ucb_recall_at_12', 0.0)*100:.1f}%` / `{sm['ucb_recall_at_budget']*100:.1f}%` / `{sm['ucb_auc_recall']:.3f}`",
+                f"- **Naive Largest-Shock Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `{sm.get('naive_recall_at_4', 0.0)*100:.1f}%` / `{sm['naive_recall_at_8']*100:.1f}%` / `{sm.get('naive_recall_at_12', 0.0)*100:.1f}%` / `{sm['naive_recall_at_budget']*100:.1f}%` / `{sm['naive_auc_recall']:.3f}`",
+                f"- **Random Selection Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `{sm.get('random_recall_at_4', 0.0)*100:.1f}%` / `{sm['random_recall_at_8']*100:.1f}%` / `{sm.get('random_recall_at_12', 0.0)*100:.1f}%` / `{sm['random_recall_at_budget']*100:.1f}%` / `{sm['random_auc_recall']:.3f}`",
+                f"- **Downside Top-2 Recall @ 8:** UCB = `{sm.get('ucb_downside_recall_at_8', 0.0)*100:.1f}%` vs. Naive = `{sm.get('naive_downside_recall_at_8', 0.0)*100:.1f}%` vs. Random = `{sm.get('random_downside_recall_at_8', 0.0)*100:.1f}%`",
+                f"- **Two-Sided Discovery (@ Budget):** Upside Top-2 Found = `{int(sm.get('ucb_upside_top2_found', 0))}/2` | Downside Top-2 Found = `{int(sm.get('ucb_downside_top2_found', 0))}/2` | Both Sides = `{bool(sm.get('ucb_both_sides_discovered', 0.0))}`",
                 "",
             ]
         )

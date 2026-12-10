@@ -1,6 +1,6 @@
 # Energy Market World Model — v2 Benchmark Report (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:19:19.536865+00:00` | **Elapsed:** `1.76s`
+- **Generated (UTC):** `2026-12-10T07:27:18.503245+00:00` | **Elapsed:** `1.73s`
 - **Core Models:** `mock, mock-alt, mock-third` | **Scale Model:** `mock-alt`
 - **Seeds:** `[0, 1, 2]` | **Horizon:** `8` weeks | **Chronos:** `chronos_fallback:local_damped`
 - **LLM Cache Stats:** `{"mock": {"cache_hits": 9646, "cache_misses": 0, "api_calls": 0, "repairs_attempted": 0, "repairs_succeeded": 0}, "mock-alt": {"cache_hits": 6388, "cache_misses": 0, "api_calls": 0, "repairs_attempted": 0, "repairs_succeeded": 0}, "mock-third": {"cache_hits": 6382, "cache_misses": 0, "api_calls": 0, "repairs_attempted": 0, "repairs_succeeded": 0}}`
@@ -18,29 +18,31 @@
 | :--- | :--- | :--- | :---: |
 | **COT Flow Realism** | MM `-0.019`, Prod `-0.267` | ARX MM `-0.036`, Prod `-0.033` | CHECK |
 | **Quantitative Say–Do (JODI)** | Full MAE `0.290` | `--no-dossiers` MAE `0.307` | PASS |
-| **Post-Cutoff 2025–26 RMSE** | WTI `$12.60`, Crack `$12.86` | Direct `$9.79`/`$10.75`, ARX `$9.88`, Chronos `$9.13`, RSSM `$10.97` | CHECK |
-| **3-Model Epistemic Calibration** | `r = +0.080` (mean epist `$0.7657`, stat `$1.1252`) | Target `r > 0` (v1 was `-0.44`) | PASS |
+| **Post-Cutoff 2025–26 RMSE** | WTI `$12.60`, Crack `$12.86` (beats `0/4` WTI, `1/4` Crack) | Direct `$9.79`/`$10.75`, ARX `$9.88`, Chronos `$9.13`, Neural Latent `$10.97` | CHECK |
+| **3-Model Epistemic Calibration** | `r=+0.080`, `ρ=+0.230`, CRPS `8.523`, Cov `±1σ=9.0%` / `±2σ=17.4%` | Target `r > 0` or `ρ > 0` (v1 was `-0.44`) | PASS |
 | **Two-Sided 40-Grid UCB** | AUC `0.484`, Upside `2/2`, Downside `2/2` | Naive `0.549`, Random `0.188` | CHECK |
 
 ## 3-Model Uncertainty Calibration Summary
 
 - **Events paired with ground truth:** `18`
-- **EMWM v2 Mean Cross-Model Epistemic Std (WTI):** `0.7657` $/bbl
-- **EMWM v2 Mean Within-Model Statistical Std (WTI):** `1.1252` $/bbl
-- **EMWM v2 Pearson r (Epistemic Std vs. OOS WTI RMSE):** `0.0801`
-- **EMWM v2 Pearson r (Total Unc. vs. OOS WTI RMSE):** `0.0004`
-- **Direct LLM Mean Epistemic / Stat Std (WTI):** `0.0` / `0.6491` $/bbl | `r(epist)=None`
+- **EMWM v2 Mean Epistemic / Stat Std (WTI):** `0.7657` / `1.1252` $/bbl
+- **EMWM v2 WTI Epistemic vs. RMSE:** Pearson `r = 0.0801` | Spearman `ρ = 0.2301`
+- **EMWM v2 WTI Total Unc. vs. RMSE:** Pearson `r = 0.0004` | Spearman `ρ = 0.1455`
+- **EMWM v2 WTI Probabilistic Calibration:** CRPS = `8.5229` $/bbl | NLL = `82.5756` | Empirical Coverage `±1σ` = `9.0%`, `±2σ` = `17.4%`
+- **EMWM v2 Crack Spread Calibration:** Epist `r = 0.2391`, `ρ = 0.6367` | CRPS = `9.8891` $/bbl | NLL = `44.6103` | Coverage `±1σ` = `13.9%`, `±2σ` = `29.2%`
+- **Direct LLM Mean Epistemic / Stat Std (WTI):** `0.0` / `0.6491` $/bbl | `r(epist)=None` | `ρ(epist)=None` | CRPS = `7.2101`
 
 ## Layer 3 Two-Sided 40-Scenario UCB Exploration Summary
 
-- **UCB Recall @ 8 / @ Budget / AUC:** `50.0%` / `100.0%` / `0.484`
-- **Naive Largest-Shock Recall @ 8 / @ Budget / AUC:** `50.0%` / `100.0%` / `0.549`
-- **Random Selection Recall @ 8 / @ Budget / AUC:** `14.0%` / `40.0%` / `0.188`
-- **Two-Sided Discovery:** Upside Top-2 Found = `2/2` | Downside Top-2 Found = `2/2` | Both Sides = `True`
+- **UCB Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `0.0%` / `50.0%` / `75.0%` / `100.0%` / `0.484`
+- **Naive Largest-Shock Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `27.5%` / `50.0%` / `78.0%` / `100.0%` / `0.549`
+- **Random Selection Recall @ 4 / @ 8 / @ 12 / @ Budget / AUC:** `7.0%` / `14.0%` / `27.0%` / `40.0%` / `0.188`
+- **Downside Top-2 Recall @ 8:** UCB = `100.0%` vs. Naive = `0.0%` vs. Random = `16.0%`
+- **Two-Sided Discovery (@ Budget):** Upside Top-2 Found = `2/2` | Downside Top-2 Found = `2/2` | Both Sides = `True`
 
 # Table 1 (v2): 5-Family Benchmark, Memorization Audit, Ablations & v1→v2 Progression (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:19:19.536865+00:00`
+- **Generated (UTC):** `2026-12-10T07:27:18.503245+00:00`
 - **Core Models:** `mock, mock-alt, mock-third` | **Scale Model:** `mock-alt` | **Seeds:** `[0, 1, 2]` | **Horizon:** `8` weeks
 - **Golden Events:** `18` total (`10` pre-2025 dev + `8` strictly post-cutoff 2025–2026)
 - **Chronos Backend:** `chronos_fallback:local_damped`
@@ -168,3 +170,32 @@
 | `2026_03_opec_resume_unwind` | Post-2025 | +0.21 | $27.47 | $30.50 | $24.31 | $30.62 | $31.32 | $34.76 | $29.23 | $23.90 | $0.72 | $0.71 |
 | `2026_06_eu_shadow_fleet_package` | Post-2025 | -0.70 | $19.64 | $18.07 | $18.86 | $15.50 | $14.60 | $29.71 | $22.80 | $23.68 | $0.77 | $1.33 |
 | `2026_09_us_sanctioning_ru_iran_act` | Post-2025 | -1.50 | $17.25 | $5.18 | $16.92 | $10.64 | $12.24 | $14.61 | $12.35 | $21.68 | $1.94 | $2.13 |
+
+## 1G. Robustness, Ex-Outlier Sensitivity & Paired Statistical Significance (`EMWM v2` vs. Baselines)
+
+- **Ex-Outlier Split:** `16/18` events (excluding `2020_03_opec_price_war, 2026_03_opec_resume_unwind`).
+- **Paired Δ RMSE:** `EMWM v2 − Baseline` (negative favors EMWM v2); 95% CI from 2,000-draw paired bootstrap; two-sided sign-flip permutation p-value (4,000 draws).
+
+| Comparison (`EMWM v2` vs. Baseline) | Base WTI Mean / Med / Ex-Out | WTI Win % | WTI Paired Δ [95% CI] | WTI p | Base Crack Mean / Med / Ex-Out | Crack Win % | Crack Paired Δ [95% CI] | Crack p |
+| :--- | :--- | ---: | :--- | ---: | :--- | ---: | :--- | ---: |
+| **`EMWM v2` Reference** | `$10.04` / `$7.71` / `$7.97` | — | — | — | `$12.18` / `$7.42` / `$11.01` | — | — | — |
+| vs. Direct LLM (Ensemble) | `$8.30` / `$6.04` / `$5.98` | 22.2% | `+1.74 [+0.80, +2.75]` | `0.0042` | `$11.12` / `$6.57` / `$10.27` | 50.0% | `+1.07 [-0.78, +3.10]` | `0.3287` |
+| vs. Classical ARX/GARCH (Expanding) | `$8.20` / `$5.36` / `$5.89` | 22.2% | `+1.84 [+0.58, +3.01]` | `0.0125` | `$11.12` / `$6.13` / `$10.46` | 55.6% | `+1.06 [-0.88, +3.10]` | `0.3452` |
+| vs. Classical ARX/GARCH (Frozen 2010–2021) | `$8.44` / `$5.33` / `$6.24` | 22.2% | `+1.60 [+0.68, +2.48]` | `0.0047` | `$10.75` / `$6.43` / `$9.88` | 50.0% | `+1.43 [-0.00, +3.01]` | `0.0960` |
+| vs. Chronos TSFM (`chronos_fallback:local_damped`) | `$8.15` / `$5.01` / `$5.50` | 33.3% | `+1.88 [+0.39, +3.56]` | `0.0362` | `$11.58` / `$8.29` / `$10.84` | 50.0% | `+0.60 [-0.84, +2.20]` | `0.4704` |
+| vs. Neural Latent State (ESN-MLP 2010–2021) | `$9.28` / `$5.81` / `$7.14` | 33.3% | `+0.75 [-0.97, +2.19]` | `0.3892` | `$12.91` / `$6.06` / `$12.02` | 72.2% | `-0.73 [-1.88, +0.48]` | `0.2712` |
+
+## 1H. Shock-Direction Symmetry Breakdown (Supply Cuts `shock < 0`, N=11 vs. Supply Expansions `shock > 0`, N=7)
+
+| Model Family | Shock Direction | N | WTI RMSE | WTI Median RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Mean Corr |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Full EMWM v2 (Ensemble)** | Supply Cut / Embargo (`< 0`) | 11 | $8.35 | $6.27 | $11.46 | 47.7% | 27.3% | +0.002 |
+| **Full EMWM v2 (Ensemble)** | Supply Expansion / Unwind (`> 0`) | 7 | $12.69 | $7.85 | $13.32 | 57.1% | 71.4% | -0.090 |
+| Direct LLM (Ensemble) | Supply Cut / Embargo (`< 0`) | 11 | $6.20 | $5.32 | $11.18 | 46.6% | 27.3% | n/a |
+| Direct LLM (Ensemble) | Supply Expansion / Unwind (`> 0`) | 7 | $11.59 | $6.41 | $11.02 | 57.1% | 85.7% | n/a |
+| Classical ARX/GARCH (Expanding) | Supply Cut / Embargo (`< 0`) | 11 | $5.96 | $3.99 | $11.43 | 51.1% | 54.5% | +0.115 |
+| Classical ARX/GARCH (Expanding) | Supply Expansion / Unwind (`> 0`) | 7 | $11.72 | $6.38 | $10.63 | 51.8% | 71.4% | -0.070 |
+| Chronos TSFM (`chronos_fallback:local_damped`) | Supply Cut / Embargo (`< 0`) | 11 | $5.13 | $4.29 | $12.02 | 45.5% | 45.5% | n/a |
+| Chronos TSFM (`chronos_fallback:local_damped`) | Supply Expansion / Unwind (`> 0`) | 7 | $12.90 | $6.81 | $10.89 | 53.6% | 57.1% | n/a |
+| Neural Latent State (ESN-MLP 2010–2021) | Supply Cut / Embargo (`< 0`) | 11 | $6.15 | $3.67 | $12.95 | 55.7% | 27.3% | +0.034 |
+| Neural Latent State (ESN-MLP 2010–2021) | Supply Expansion / Unwind (`> 0`) | 7 | $14.21 | $11.68 | $12.85 | 42.9% | 28.6% | -0.061 |

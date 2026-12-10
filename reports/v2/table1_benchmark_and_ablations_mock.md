@@ -1,6 +1,6 @@
 # Table 1 (v2): 5-Family Benchmark, Memorization Audit, Ablations & v1→v2 Progression (`mock`)
 
-- **Generated (UTC):** `2026-12-10T07:19:19.536865+00:00`
+- **Generated (UTC):** `2026-12-10T07:27:18.503245+00:00`
 - **Core Models:** `mock, mock-alt, mock-third` | **Scale Model:** `mock-alt` | **Seeds:** `[0, 1, 2]` | **Horizon:** `8` weeks
 - **Golden Events:** `18` total (`10` pre-2025 dev + `8` strictly post-cutoff 2025–2026)
 - **Chronos Backend:** `chronos_fallback:local_damped`
@@ -128,3 +128,32 @@
 | `2026_03_opec_resume_unwind` | Post-2025 | +0.21 | $27.47 | $30.50 | $24.31 | $30.62 | $31.32 | $34.76 | $29.23 | $23.90 | $0.72 | $0.71 |
 | `2026_06_eu_shadow_fleet_package` | Post-2025 | -0.70 | $19.64 | $18.07 | $18.86 | $15.50 | $14.60 | $29.71 | $22.80 | $23.68 | $0.77 | $1.33 |
 | `2026_09_us_sanctioning_ru_iran_act` | Post-2025 | -1.50 | $17.25 | $5.18 | $16.92 | $10.64 | $12.24 | $14.61 | $12.35 | $21.68 | $1.94 | $2.13 |
+
+## 1G. Robustness, Ex-Outlier Sensitivity & Paired Statistical Significance (`EMWM v2` vs. Baselines)
+
+- **Ex-Outlier Split:** `16/18` events (excluding `2020_03_opec_price_war, 2026_03_opec_resume_unwind`).
+- **Paired Δ RMSE:** `EMWM v2 − Baseline` (negative favors EMWM v2); 95% CI from 2,000-draw paired bootstrap; two-sided sign-flip permutation p-value (4,000 draws).
+
+| Comparison (`EMWM v2` vs. Baseline) | Base WTI Mean / Med / Ex-Out | WTI Win % | WTI Paired Δ [95% CI] | WTI p | Base Crack Mean / Med / Ex-Out | Crack Win % | Crack Paired Δ [95% CI] | Crack p |
+| :--- | :--- | ---: | :--- | ---: | :--- | ---: | :--- | ---: |
+| **`EMWM v2` Reference** | `$10.04` / `$7.71` / `$7.97` | — | — | — | `$12.18` / `$7.42` / `$11.01` | — | — | — |
+| vs. Direct LLM (Ensemble) | `$8.30` / `$6.04` / `$5.98` | 22.2% | `+1.74 [+0.80, +2.75]` | `0.0042` | `$11.12` / `$6.57` / `$10.27` | 50.0% | `+1.07 [-0.78, +3.10]` | `0.3287` |
+| vs. Classical ARX/GARCH (Expanding) | `$8.20` / `$5.36` / `$5.89` | 22.2% | `+1.84 [+0.58, +3.01]` | `0.0125` | `$11.12` / `$6.13` / `$10.46` | 55.6% | `+1.06 [-0.88, +3.10]` | `0.3452` |
+| vs. Classical ARX/GARCH (Frozen 2010–2021) | `$8.44` / `$5.33` / `$6.24` | 22.2% | `+1.60 [+0.68, +2.48]` | `0.0047` | `$10.75` / `$6.43` / `$9.88` | 50.0% | `+1.43 [-0.00, +3.01]` | `0.0960` |
+| vs. Chronos TSFM (`chronos_fallback:local_damped`) | `$8.15` / `$5.01` / `$5.50` | 33.3% | `+1.88 [+0.39, +3.56]` | `0.0362` | `$11.58` / `$8.29` / `$10.84` | 50.0% | `+0.60 [-0.84, +2.20]` | `0.4704` |
+| vs. Neural Latent State (ESN-MLP 2010–2021) | `$9.28` / `$5.81` / `$7.14` | 33.3% | `+0.75 [-0.97, +2.19]` | `0.3892` | `$12.91` / `$6.06` / `$12.02` | 72.2% | `-0.73 [-1.88, +0.48]` | `0.2712` |
+
+## 1H. Shock-Direction Symmetry Breakdown (Supply Cuts `shock < 0`, N=11 vs. Supply Expansions `shock > 0`, N=7)
+
+| Model Family | Shock Direction | N | WTI RMSE | WTI Median RMSE | Crack RMSE | WTI 1w Dir | WTI 8w Dir | COT Mean Corr |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Full EMWM v2 (Ensemble)** | Supply Cut / Embargo (`< 0`) | 11 | $8.35 | $6.27 | $11.46 | 47.7% | 27.3% | +0.002 |
+| **Full EMWM v2 (Ensemble)** | Supply Expansion / Unwind (`> 0`) | 7 | $12.69 | $7.85 | $13.32 | 57.1% | 71.4% | -0.090 |
+| Direct LLM (Ensemble) | Supply Cut / Embargo (`< 0`) | 11 | $6.20 | $5.32 | $11.18 | 46.6% | 27.3% | n/a |
+| Direct LLM (Ensemble) | Supply Expansion / Unwind (`> 0`) | 7 | $11.59 | $6.41 | $11.02 | 57.1% | 85.7% | n/a |
+| Classical ARX/GARCH (Expanding) | Supply Cut / Embargo (`< 0`) | 11 | $5.96 | $3.99 | $11.43 | 51.1% | 54.5% | +0.115 |
+| Classical ARX/GARCH (Expanding) | Supply Expansion / Unwind (`> 0`) | 7 | $11.72 | $6.38 | $10.63 | 51.8% | 71.4% | -0.070 |
+| Chronos TSFM (`chronos_fallback:local_damped`) | Supply Cut / Embargo (`< 0`) | 11 | $5.13 | $4.29 | $12.02 | 45.5% | 45.5% | n/a |
+| Chronos TSFM (`chronos_fallback:local_damped`) | Supply Expansion / Unwind (`> 0`) | 7 | $12.90 | $6.81 | $10.89 | 53.6% | 57.1% | n/a |
+| Neural Latent State (ESN-MLP 2010–2021) | Supply Cut / Embargo (`< 0`) | 11 | $6.15 | $3.67 | $12.95 | 55.7% | 27.3% | +0.034 |
+| Neural Latent State (ESN-MLP 2010–2021) | Supply Expansion / Unwind (`> 0`) | 7 | $14.21 | $11.68 | $12.85 | 42.9% | 28.6% | -0.061 |

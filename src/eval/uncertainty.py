@@ -76,9 +76,67 @@ class UncertaintyDecomposition:
     weekly_crack_mean: list[float] = field(default_factory=list)
     weekly_crack_stat_std: list[float] = field(default_factory=list)
     weekly_crack_epistemic_std: list[float] = field(default_factory=list)
-    # Optional OOS error when ground truth is provided
+    # Optional OOS error & probabilistic calibration when ground truth is provided
     ensemble_wti_rmse_usd: float | None = None
     ensemble_crack_rmse_usd: float | None = None
+    wti_cov_1sigma: float | None = None
+    wti_cov_2sigma: float | None = None
+    wti_mean_crps: float | None = None
+    wti_mean_nll: float | None = None
+    crack_cov_1sigma: float | None = None
+    crack_cov_2sigma: float | None = None
+    crack_mean_crps: float | None = None
+    crack_mean_nll: float | None = None
+
+
+def _gaussian_crps(y: np.ndarray | float, mu: np.ndarray | float, sigma: np.ndarray | float) -> float:
+    """Closed-form mean Continuous Ranked Probability Score for Normal(mu, sigma^2)."""
+    y_arr = np.atleast_1d(np.asarray(y, dtype=float))
+    mu_arr = np.atleast_1d(np.asarray(mu, dtype=float))
+    s = np.maximum(np.atleast_1d(np.asarray(sigma, dtype=float)), 1e-4)
+    z = (y_arr - mu_arr) / s
+    # Standard normal PDF and CDF via math.erf (zero extra dependency)
+    inv_sqrt_2pi = 1.0 / math.sqrt(2.0 * math.pi)
+    inv_sqrt_pi = 1.0 / math.sqrt(math.pi)
+    sqrt_2 = math.sqrt(2.0)
+    pdf = np.exp(-0.5 * z ** 2) * inv_sqrt_2pi
+    cdf = np.array([0.5 * (1.0 + math.erf(float(zi) / sqrt_2)) for zi in z.ravel()], dtype=float).reshape(z.shape)
+    crps = s * (z * (2.0 * cdf - 1.0) + 2.0 * pdf - inv_sqrt_pi)
+    return float(np.mean(crps))
+
+
+def _gaussian_nll(y: np.ndarray | float, mu: np.ndarray | float, sigma: np.ndarray | float) -> float:
+    """Mean Gaussian Negative Log-Likelihood with floor sigma >= 0.25 $/bbl to avoid -inf spikes."""
+    y_arr = np.atleast_1d(np.asarray(y, dtype=float))
+    mu_arr = np.atleast_1d(np.asarray(mu, dtype=float))
+    s = np.maximum(np.atleast_1d(np.asarray(sigma, dtype=float)), 0.25)
+    nll = 0.5 * np.log(2.0 * math.pi * (s ** 2)) + 0.5 * (((y_arr - mu_arr) / s) ** 2)
+    return float(np.mean(nll))
+
+
+def _spearman_corr(a: np.ndarray, b: np.ndarray) -> float | None:
+    """Compute Spearman rank correlation with average-rank tie handling (pure numpy)."""
+    if len(a) < 2 or np.std(a) < 1e-9 or np.std(b) < 1e-9:
+        return None
+
+    def _rank(x: np.ndarray) -> np.ndarray:
+        order = np.argsort(x, kind="mergesort")
+        ranks = np.empty(len(x), dtype=float)
+        i = 0
+        while i < len(x):
+            j = i
+            while j + 1 < len(x) and x[order[j + 1]] == x[order[i]]:
+                j += 1
+            avg_rank = 0.5 * (i + j) + 1.0
+            ranks[order[i : j + 1]] = avg_rank
+            i = j + 1
+        return ranks
+
+    ra, rb = _rank(a), _rank(b)
+    if np.std(ra) < 1e-9 or np.std(rb) < 1e-9:
+        return None
+    val = float(np.corrcoef(ra, rb)[0, 1])
+    return round(val, 4) if math.isfinite(val) else None
 
 
 def _decompose_2d(values_by_model: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -137,11 +195,34 @@ def decompose_rollout_uncertainty(
 
     ens_wti_rmse: float | None = None
     ens_crk_rmse: float | None = None
+    wti_cov_1s: float | None = None
+    wti_cov_2s: float | None = None
+    wti_crps: float | None = None
+    wti_nll: float | None = None
+    crk_cov_1s: float | None = None
+    crk_cov_2s: float | None = None
+    crk_crps: float | None = None
+    crk_nll: float | None = None
     if actual_states is not None and len(actual_states) >= n_steps:
         act_wti = np.array([s.wti_price for s in actual_states[:n_steps]], dtype=float)
         act_crk = np.array([s.crack_spread for s in actual_states[:n_steps]], dtype=float)
+        wti_tot_arr = np.sqrt(wti_stat[1:] ** 2 + wti_epist[1:] ** 2)
+        crk_tot_arr = np.sqrt(crk_stat[1:] ** 2 + crk_epist[1:] ** 2)
+
         ens_wti_rmse = round(float(np.sqrt(np.mean((wti_mean[1:] - act_wti[1:]) ** 2))), 3)
         ens_crk_rmse = round(float(np.sqrt(np.mean((crk_mean[1:] - act_crk[1:]) ** 2))), 3)
+
+        wti_abs_err = np.abs(act_wti[1:] - wti_mean[1:])
+        crk_abs_err = np.abs(act_crk[1:] - crk_mean[1:])
+        wti_cov_1s = round(float(np.mean(wti_abs_err <= wti_tot_arr)), 4)
+        wti_cov_2s = round(float(np.mean(wti_abs_err <= 2.0 * wti_tot_arr)), 4)
+        wti_crps = round(_gaussian_crps(act_wti[1:], wti_mean[1:], wti_tot_arr), 4)
+        wti_nll = round(_gaussian_nll(act_wti[1:], wti_mean[1:], wti_tot_arr), 4)
+
+        crk_cov_1s = round(float(np.mean(crk_abs_err <= crk_tot_arr)), 4)
+        crk_cov_2s = round(float(np.mean(crk_abs_err <= 2.0 * crk_tot_arr)), 4)
+        crk_crps = round(_gaussian_crps(act_crk[1:], crk_mean[1:], crk_tot_arr), 4)
+        crk_nll = round(_gaussian_nll(act_crk[1:], crk_mean[1:], crk_tot_arr), 4)
 
     return UncertaintyDecomposition(
         event_id=sample.event_id,
@@ -171,46 +252,97 @@ def decompose_rollout_uncertainty(
         weekly_crack_epistemic_std=[round(float(v), 4) for v in crk_epist],
         ensemble_wti_rmse_usd=ens_wti_rmse,
         ensemble_crack_rmse_usd=ens_crk_rmse,
+        wti_cov_1sigma=wti_cov_1s,
+        wti_cov_2sigma=wti_cov_2s,
+        wti_mean_crps=wti_crps,
+        wti_mean_nll=wti_nll,
+        crack_cov_1sigma=crk_cov_1s,
+        crack_cov_2sigma=crk_cov_2s,
+        crack_mean_crps=crk_crps,
+        crack_mean_nll=crk_nll,
     )
 
 
 def compute_uncertainty_calibration(
     decompositions: Sequence[UncertaintyDecomposition],
 ) -> dict[str, float | int | None]:
-    """Measure correlation between predicted epistemic/total uncertainty and realized OOS RMSE."""
+    """Measure Pearson/Spearman calibration, CRPS, NLL, and ±1σ/±2σ coverage for WTI & Crack."""
     paired = [d for d in decompositions if d.ensemble_wti_rmse_usd is not None]
+
+    def _mean_opt(vals: Sequence[float | None]) -> float | None:
+        clean = [float(v) for v in vals if v is not None and math.isfinite(float(v))]
+        return round(float(np.mean(clean)), 4) if clean else None
+
     if len(paired) < 2:
         return {
             "n_events": len(paired),
             "epistemic_vs_wti_rmse_corr": None,
+            "epistemic_vs_wti_rmse_spearman": None,
             "total_unc_vs_wti_rmse_corr": None,
-            "mean_epistemic_std_wti": round(float(np.mean([d.wti_path_mean_epistemic_std for d in decompositions])), 4)
-            if decompositions
-            else None,
-            "mean_stat_std_wti": round(float(np.mean([d.wti_path_mean_stat_std for d in decompositions])), 4)
-            if decompositions
-            else None,
+            "total_unc_vs_wti_rmse_spearman": None,
+            "epistemic_vs_crack_rmse_corr": None,
+            "epistemic_vs_crack_rmse_spearman": None,
+            "total_unc_vs_crack_rmse_corr": None,
+            "total_unc_vs_crack_rmse_spearman": None,
+            "mean_epistemic_std_wti": _mean_opt([d.wti_path_mean_epistemic_std for d in decompositions]),
+            "mean_stat_std_wti": _mean_opt([d.wti_path_mean_stat_std for d in decompositions]),
+            "mean_epistemic_std_crack": _mean_opt([d.crack_path_mean_epistemic_std for d in decompositions]),
+            "mean_stat_std_crack": _mean_opt([d.crack_path_mean_stat_std for d in decompositions]),
+            "wti_cov_1sigma": _mean_opt([d.wti_cov_1sigma for d in paired]),
+            "wti_cov_2sigma": _mean_opt([d.wti_cov_2sigma for d in paired]),
+            "wti_mean_crps": _mean_opt([d.wti_mean_crps for d in paired]),
+            "wti_mean_nll": _mean_opt([d.wti_mean_nll for d in paired]),
+            "crack_cov_1sigma": _mean_opt([d.crack_cov_1sigma for d in paired]),
+            "crack_cov_2sigma": _mean_opt([d.crack_cov_2sigma for d in paired]),
+            "crack_mean_crps": _mean_opt([d.crack_mean_crps for d in paired]),
+            "crack_mean_nll": _mean_opt([d.crack_mean_nll for d in paired]),
         }
 
-    epist = np.array([d.wti_path_mean_epistemic_std for d in paired], dtype=float)
-    total = np.array(
+    epist_wti = np.array([d.wti_path_mean_epistemic_std for d in paired], dtype=float)
+    total_wti = np.array(
         [math.sqrt(d.wti_path_mean_stat_std ** 2 + d.wti_path_mean_epistemic_std ** 2) for d in paired],
         dtype=float,
     )
-    errs = np.array([float(d.ensemble_wti_rmse_usd) for d in paired], dtype=float)
+    errs_wti = np.array([float(d.ensemble_wti_rmse_usd) for d in paired], dtype=float)
+
+    epist_crk = np.array([d.crack_path_mean_epistemic_std for d in paired], dtype=float)
+    total_crk = np.array(
+        [math.sqrt(d.crack_path_mean_stat_std ** 2 + d.crack_path_mean_epistemic_std ** 2) for d in paired],
+        dtype=float,
+    )
+    errs_crk = np.array(
+        [float(d.ensemble_crack_rmse_usd) for d in paired if d.ensemble_crack_rmse_usd is not None],
+        dtype=float,
+    )
 
     def _corr(a: np.ndarray, b: np.ndarray) -> float | None:
-        if np.std(a) < 1e-9 or np.std(b) < 1e-9:
+        if len(a) < 2 or len(a) != len(b) or np.std(a) < 1e-9 or np.std(b) < 1e-9:
             return None
         val = float(np.corrcoef(a, b)[0, 1])
         return round(val, 4) if math.isfinite(val) else None
 
     return {
         "n_events": len(paired),
-        "epistemic_vs_wti_rmse_corr": _corr(epist, errs),
-        "total_unc_vs_wti_rmse_corr": _corr(total, errs),
-        "mean_epistemic_std_wti": round(float(np.mean(epist)), 4),
+        "epistemic_vs_wti_rmse_corr": _corr(epist_wti, errs_wti),
+        "epistemic_vs_wti_rmse_spearman": _spearman_corr(epist_wti, errs_wti),
+        "total_unc_vs_wti_rmse_corr": _corr(total_wti, errs_wti),
+        "total_unc_vs_wti_rmse_spearman": _spearman_corr(total_wti, errs_wti),
+        "epistemic_vs_crack_rmse_corr": _corr(epist_crk, errs_crk) if len(errs_crk) == len(paired) else None,
+        "epistemic_vs_crack_rmse_spearman": _spearman_corr(epist_crk, errs_crk) if len(errs_crk) == len(paired) else None,
+        "total_unc_vs_crack_rmse_corr": _corr(total_crk, errs_crk) if len(errs_crk) == len(paired) else None,
+        "total_unc_vs_crack_rmse_spearman": _spearman_corr(total_crk, errs_crk) if len(errs_crk) == len(paired) else None,
+        "mean_epistemic_std_wti": round(float(np.mean(epist_wti)), 4),
         "mean_stat_std_wti": round(float(np.mean([d.wti_path_mean_stat_std for d in paired])), 4),
+        "mean_epistemic_std_crack": round(float(np.mean(epist_crk)), 4),
+        "mean_stat_std_crack": round(float(np.mean([d.crack_path_mean_stat_std for d in paired])), 4),
+        "wti_cov_1sigma": _mean_opt([d.wti_cov_1sigma for d in paired]),
+        "wti_cov_2sigma": _mean_opt([d.wti_cov_2sigma for d in paired]),
+        "wti_mean_crps": _mean_opt([d.wti_mean_crps for d in paired]),
+        "wti_mean_nll": _mean_opt([d.wti_mean_nll for d in paired]),
+        "crack_cov_1sigma": _mean_opt([d.crack_cov_1sigma for d in paired]),
+        "crack_cov_2sigma": _mean_opt([d.crack_cov_2sigma for d in paired]),
+        "crack_mean_crps": _mean_opt([d.crack_mean_crps for d in paired]),
+        "crack_mean_nll": _mean_opt([d.crack_mean_nll for d in paired]),
     }
 
 

@@ -527,13 +527,22 @@ def build_ucb_report_from_evals(
     # 2. Random Selection (averaged across n_mc_baseline Monte Carlo draws)
     rng = np.random.default_rng(42)
     all_ids = [s.scenario_id for s in grid]
+    upside_ranked = [e for e in ranked if e.shock_mbd < 0.0]
+    downside_ranked = [e for e in ranked if e.shock_mbd > 0.0]
+    top_up_ids = {e.scenario_id for e in upside_ranked[:2]}
+    top_dn_ids = {e.scenario_id for e in downside_ranked[:2]}
+    k8 = min(8, budget)
+
     rand_bests = np.zeros((n_mc_baseline, budget), dtype=float)
     rand_recalls = np.zeros((n_mc_baseline, budget), dtype=float)
+    rand_dn_at_8 = np.zeros(n_mc_baseline, dtype=float)
     for m in range(n_mc_baseline):
         perm = list(rng.permutation(all_ids))
         b_c, r_c = _compute_discovery_curve(perm, eval_by_id, top_k_ids, budget)
         rand_bests[m] = b_c
         rand_recalls[m] = r_c
+        if top_dn_ids:
+            rand_dn_at_8[m] = len(set(perm[:k8]) & top_dn_ids) / len(top_dn_ids)
 
     # 3. Naive Largest-Shock Selection (ranks purely by |shock_mbd| descending, random tie-breaks)
     by_shock: dict[float, list[str]] = {}
@@ -543,6 +552,7 @@ def build_ucb_report_from_evals(
 
     naive_bests = np.zeros((n_mc_baseline, budget), dtype=float)
     naive_recalls = np.zeros((n_mc_baseline, budget), dtype=float)
+    naive_dn_at_8 = np.zeros(n_mc_baseline, dtype=float)
     for m in range(n_mc_baseline):
         order: list[str] = []
         for tier in shock_tiers:
@@ -550,6 +560,8 @@ def build_ucb_report_from_evals(
         b_c, r_c = _compute_discovery_curve(order, eval_by_id, top_k_ids, budget)
         naive_bests[m] = b_c
         naive_recalls[m] = r_c
+        if top_dn_ids:
+            naive_dn_at_8[m] = len(set(order[:k8]) & top_dn_ids) / len(top_dn_ids)
 
     curves = {
         "ucb": {
@@ -566,26 +578,39 @@ def build_ucb_report_from_evals(
         },
     }
 
-    # Two-sided upside & downside discovery tracking
+    # Two-sided upside & downside discovery tracking (at full budget AND early budget @8)
     ucb_set = set(ucb_order[:budget])
-    upside_ranked = [e for e in ranked if e.shock_mbd < 0.0]
-    downside_ranked = [e for e in ranked if e.shock_mbd > 0.0]
-    top_up_ids = {e.scenario_id for e in upside_ranked[:2]}
-    top_dn_ids = {e.scenario_id for e in downside_ranked[:2]}
+    ucb_set_8 = set(ucb_order[:k8])
     up_found = len(ucb_set & top_up_ids)
     dn_found = len(ucb_set & top_dn_ids)
+    ucb_dn_rec_8 = (len(ucb_set_8 & top_dn_ids) / len(top_dn_ids)) if top_dn_ids else 0.0
+
+    idx4 = min(3, budget - 1)
+    idx8 = min(7, budget - 1)
+    idx12 = min(11, budget - 1)
+    rand_mean_rec = rand_recalls.mean(axis=0)
+    naive_mean_rec = naive_recalls.mean(axis=0)
 
     summary_metrics = {
         "oracle_max_tail_impact": round(ranked[0].tail_impact, 4),
-        "ucb_recall_at_8": round(float(ucb_recall[min(7, budget - 1)]), 4),
-        "random_recall_at_8": round(float(rand_recalls.mean(axis=0)[min(7, budget - 1)]), 4),
-        "naive_recall_at_8": round(float(naive_recalls.mean(axis=0)[min(7, budget - 1)]), 4),
+        "ucb_recall_at_4": round(float(ucb_recall[idx4]), 4),
+        "random_recall_at_4": round(float(rand_mean_rec[idx4]), 4),
+        "naive_recall_at_4": round(float(naive_mean_rec[idx4]), 4),
+        "ucb_recall_at_8": round(float(ucb_recall[idx8]), 4),
+        "random_recall_at_8": round(float(rand_mean_rec[idx8]), 4),
+        "naive_recall_at_8": round(float(naive_mean_rec[idx8]), 4),
+        "ucb_recall_at_12": round(float(ucb_recall[idx12]), 4),
+        "random_recall_at_12": round(float(rand_mean_rec[idx12]), 4),
+        "naive_recall_at_12": round(float(naive_mean_rec[idx12]), 4),
         "ucb_recall_at_budget": round(float(ucb_recall[-1]), 4),
-        "random_recall_at_budget": round(float(rand_recalls.mean(axis=0)[-1]), 4),
-        "naive_recall_at_budget": round(float(naive_recalls.mean(axis=0)[-1]), 4),
+        "random_recall_at_budget": round(float(rand_mean_rec[-1]), 4),
+        "naive_recall_at_budget": round(float(naive_mean_rec[-1]), 4),
         "ucb_auc_recall": round(float(np.mean(ucb_recall)), 4),
-        "random_auc_recall": round(float(np.mean(rand_recalls.mean(axis=0))), 4),
-        "naive_auc_recall": round(float(np.mean(naive_recalls.mean(axis=0))), 4),
+        "random_auc_recall": round(float(np.mean(rand_mean_rec)), 4),
+        "naive_auc_recall": round(float(np.mean(naive_mean_rec)), 4),
+        "ucb_downside_recall_at_8": round(float(ucb_dn_rec_8), 4),
+        "naive_downside_recall_at_8": round(float(naive_dn_at_8.mean()), 4),
+        "random_downside_recall_at_8": round(float(rand_dn_at_8.mean()), 4),
         "ucb_upside_top2_found": float(up_found),
         "ucb_downside_top2_found": float(dn_found),
         "ucb_both_sides_discovered": float(1.0 if (up_found > 0 and (not top_dn_ids or dn_found > 0)) else 0.0),
@@ -730,11 +755,11 @@ def save_ucb_artifacts(
         "",
         "## Discovery Efficiency (UCB vs. Random vs. Naive Largest-Shock)",
         "",
-        f"| Strategy | Top-{report.top_k_target} Recall @ {min(8, report.budget)} | Top-{report.top_k_target} Recall @ {report.budget} | Mean Recall AUC |",
-        "| :--- | ---: | ---: | ---: |",
-        f"| **UCB (GP Surrogate)** | **{sm['ucb_recall_at_8']*100:.1f}%** | **{sm['ucb_recall_at_budget']*100:.1f}%** | **{sm['ucb_auc_recall']:.3f}** |",
-        f"| Naive Largest-Shock | {sm['naive_recall_at_8']*100:.1f}% | {sm['naive_recall_at_budget']*100:.1f}% | {sm['naive_auc_recall']:.3f} |",
-        f"| Random Selection | {sm['random_recall_at_8']*100:.1f}% | {sm['random_recall_at_budget']*100:.1f}% | {sm['random_auc_recall']:.3f} |",
+        f"| Strategy | Top-{report.top_k_target} Recall @ {min(4, report.budget)} | Top-{report.top_k_target} Recall @ {min(8, report.budget)} | Top-{report.top_k_target} Recall @ {min(12, report.budget)} | Top-{report.top_k_target} Recall @ {report.budget} | Downside Top-2 @ 8 | Mean Recall AUC |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| **UCB (GP Surrogate)** | **{sm['ucb_recall_at_4']*100:.1f}%** | **{sm['ucb_recall_at_8']*100:.1f}%** | **{sm['ucb_recall_at_12']*100:.1f}%** | **{sm['ucb_recall_at_budget']*100:.1f}%** | **{sm['ucb_downside_recall_at_8']*100:.1f}%** | **{sm['ucb_auc_recall']:.3f}** |",
+        f"| Naive Largest-Shock | {sm['naive_recall_at_4']*100:.1f}% | {sm['naive_recall_at_8']*100:.1f}% | {sm['naive_recall_at_12']*100:.1f}% | {sm['naive_recall_at_budget']*100:.1f}% | {sm['naive_downside_recall_at_8']*100:.1f}% | {sm['naive_auc_recall']:.3f} |",
+        f"| Random Selection | {sm['random_recall_at_4']*100:.1f}% | {sm['random_recall_at_8']*100:.1f}% | {sm['random_recall_at_12']*100:.1f}% | {sm['random_recall_at_budget']*100:.1f}% | {sm['random_downside_recall_at_8']*100:.1f}% | {sm['random_auc_recall']:.3f} |",
         "",
         "## Top-5 Discovered Fragility Regimes",
         "",

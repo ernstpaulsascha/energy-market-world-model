@@ -69,7 +69,7 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 - **`src/engine/`:** Explicit Layer 1 v2 market engine with 52-week seasonal norms (`configs/seasonal_norms.yaml`), exact weekly US distillate mass conservation, crack-elastic exports, Working-curve crack ECM, hard refinery/storage bounds, and 99% VaR forced-liquidation stops (strictly calibrated on `2010–2021`; standalone `2022–2024` OOS: **75.5%** 1w WTI dir acc, `0.254` 1w crack corr, `<0.02σ` zero-shock seasonal drift across Q1–Q4).
 - **`src/agents/` & `src/simulation/`:** Grounded 6-actor Layer 2A National Champions (positive-shock symmetry, fiscal breakeven gap, peer public stances, `export_redirect_intent`, anonymized index-100 framing), COT-initialized 6-persona Layer 2B Traders (4-week rolling state/action/PnL memory, VaR stop feedback, macro/term-structure cues), and the coupled rollout loop with `--no-dossiers`, `--no-constraints`, and `--no-seasonality` ablation switches.
 - **`src/baselines/`:** Four competing baseline families returning the identical frozen `RolloutResult` contract: `arx_garch.py` (expanding + frozen 2010–2021), `direct_llm.py`, `chronos_baseline.py` (zero-shot `amazon/chronos-bolt-base` with `[p10, p50, p90]` quantiles in `data/cache/chronos_cache.json`), and `rssm_baseline.py` (compact action-conditioned ESN-MLP neural latent-state model trained strictly on `2010–2021`).
-- **`src/exploration/` & `src/eval/`:** 40-scenario two-sided Layer 3 GP-UCB search (`ucb_search.py`), 4 automated Lucas-critique sanity checks (`sanity_checks.py`), 3-family Law-of-Total-Variance uncertainty decomposition (`uncertainty.py`), and shared 5-family evaluation harness (`metrics.py`).
+- **`src/exploration/` & `src/eval/`:** 40-scenario two-sided Layer 3 GP-UCB search (`ucb_search.py`), 5 automated Lucas-critique sanity checks (`sanity_checks.py`), 3-family Law-of-Total-Variance uncertainty decomposition with CRPS/NLL/Spearman/empirical coverage (`uncertainty.py`), and shared 5-family evaluation harness (`metrics.py`).
 - **`scripts/run_v2.py`:** End-to-end Day 14 benchmark & paper-figure pipeline with hardware presets (`--preset 5090`, `--preset 5090-fast`, `--preset local`, `--backend mock`), automatic v1 → v2 comparison against frozen `reports/v1/v1_summary_v1.json`, and strict `<10s` `--from-cache` reproducibility.
 
 ---
@@ -79,13 +79,13 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
 | Stage | Status | Highlights |
 | :--- | :---: | :--- |
 | **Days 1–7 (v1):** Panel (`2010–2026`), Layer 1/2/3, 9 Events, 2 Models, `run_v1.py` | Done | Frozen v1 checkpoint in `reports/v1/` & `data/cache/llm_cache.sqlite` |
-| **Day 8:** Within-Week Concurrency, Thread-Safe WAL Cache, v2 & RTX 5090 Profiles | Done | `ThreadPoolExecutor` in Layer 2A/2B, `max_tokens=160` v2 profile (`llm_cache_v2.sqlite`), RTX 5090 presets |
+| **Day 8:** Within-Week Concurrency, Thread-Safe WAL Cache, v2 & RTX 5090 Profiles | Done | `ThreadPoolExecutor` in Layer 2A/2B, `max_tokens=220` / `num_ctx=4096` v2 profile (`llm_cache_v2.sqlite`), RTX 5090 presets |
 | **Day 9:** Layer 1 v2: 52-Week Seasonality, Elastic Exports & Working-Curve Crack ECM | Done | `75.5%` 1w WTI dir acc, `0.254` 1w crack corr (vs. `0.026` v1), `<0.02σ` zero-shock drift across Q1–Q4 |
 | **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, `4/4 PASS` live `qwen2.5-7b-v2` sanity checks (`0` repairs) |
 | **Day 11:** Layer 2A v2: JODI-Oil Say–Do Ground Truth & 6-Actor Champion Roster | Done | `download_jodi.py`, `champion_realized_deltas.yaml` (18 events × 6 actors), `eu_iea_bloc` & `india_asian_refiners` dossiers |
 | **Day 12:** 3rd Model Family, 32B/70B Scale Profiles & Two-Sided 40-Scenario Layer 3 UCB | Done | `gemma2`/`mistral`/`qwen2.5-32b`/`llama3.3-70b` profiles; 40-scenario two-sided GP-UCB discovers upside squeezes & downside VaR crashes |
 | **Day 13:** Chronos TSFM + Compact RSSM Baselines & 18 Golden Events | Done | `chronos_baseline.py` (disk-cached TSFM + fallback), `rssm_baseline.py` (`2010–2021` neural latent-state), 18 Golden Events (`10` pre-2025 + `8` post-cutoff) |
-| **Day 14:** Full v2 Benchmark Pipeline (`run_v2.py`), Paper Figures & `<10s` Cache Replay | Done | `scripts/run_v2.py` + `--preset 5090`, Figs 1–3 + Table 1 (5 families, 3 ablations, v1→v2, 32B scale), **67/67 tests green**, `<2s` `--from-cache` replay |
+| **Day 14:** Full v2 Benchmark Pipeline (`run_v2.py`), Paper Figures & `<10s` Cache Replay | Done | `scripts/run_v2.py` + `--preset 5090`, Figs 1–3 + Table 1 (1A–1H: 5 families, 3 ablations, v1→v2, 32B scale, paired bootstrap/permutation significance, shock symmetry), CRPS/NLL/Spearman calibration, **68/68 tests green**, `<2s` `--from-cache` replay |
 
 ---
 
@@ -122,7 +122,7 @@ Everything needed to run the full v2 benchmark (including `data/processed/weekly
    uv sync --extra tsfm
    ```
    > **Note on RTX 5090 (Blackwell `sm_120`) + PyTorch:** `chronos_baseline.py` automatically runs `amazon/chronos-bolt-base` on CUDA if supported and cleanly falls back to CPU if the installed PyTorch wheel predates CUDA 12.8 (`sm_120`). Even on CPU, forecasting all 18 events takes only ~20–30 seconds, so no custom PyTorch build is required.
-3. Verify the offline test suite passes (should take ~8–15 seconds, **67/67 passed**):
+3. Verify the offline test suite passes (should take ~8–15 seconds, **68/68 passed**):
    ```bash
    uv run pytest -v
    ```

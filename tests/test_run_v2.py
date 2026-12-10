@@ -117,7 +117,7 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     ens_ev = mv["emwm_ensemble"]["2023_09_ru_diesel_ban"]
     assert ens_ev["say_do_realized_error"] is not None
 
-    # Table 1 markdown includes all v2 sections (1A-1F)
+    # Table 1 markdown includes all v2 sections (1A-1H)
     t1_text = (out_dir / "table1_benchmark_and_ablations_ci.md").read_text(encoding="utf-8")
     assert "## 1A. Main 5-Family Model Benchmark" in t1_text
     assert "## 1B. Named vs. Anonymized Memorization Audit" in t1_text
@@ -125,6 +125,35 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     assert "--no-seasonality" in t1_text
     assert "## 1E. Model-Scale Comparison" in t1_text
     assert "## 1F. Per-Event WTI & ULSD Crack-Spread" in t1_text
+    assert "## 1G. Robustness, Ex-Outlier Sensitivity & Paired Statistical Significance" in t1_text
+    assert "## 1H. Shock-Direction Symmetry Breakdown" in t1_text
+
+    # Table 1 CSV uses clean delta_wti_rmse/delta_crack_rmse columns for 1B (not stuffed into wti_mae)
+    import csv as _csv
+
+    with (out_dir / "table1_benchmark_and_ablations_ci.csv").open("r", encoding="utf-8") as fh:
+        csv_rows = list(_csv.DictReader(fh))
+    mem_rows = [r for r in csv_rows if r["section"] == "1B_memorization_audit"]
+    assert len(mem_rows) >= 2
+    assert "delta_wti_rmse" in mem_rows[0] and mem_rows[0]["delta_wti_rmse"] != ""
+    assert "delta_crack_rmse" in mem_rows[0] and mem_rows[0]["delta_crack_rmse"] != ""
+    assert mem_rows[0].get("wti_mae", "") == ""
+    assert any(r["section"] == "1G_significance" for r in csv_rows)
+    assert any(r["section"] == "1H_shock_direction" for r in csv_rows)
+
+    # Significance summary stored in JSON for all 5 baseline comparisons
+    sig = first_summary.get("significance_summary")
+    assert sig is not None
+    for b_key in ("direct_ensemble", "arx_garch", "arx_garch_frozen_2021", "chronos", "rssm"):
+        assert b_key in sig["pairwise"]
+        assert sig["pairwise"][b_key]["n_pairs"] == 2
+
+    # Report markdown includes CRPS, Spearman, early-budget UCB, and 4-baseline post-cutoff scorecard
+    rep_text = (out_dir / "v2_report_ci.md").read_text(encoding="utf-8")
+    assert "CRPS" in rep_text and "Spearman" in rep_text
+    assert "Recall @ 4 / @ 8 / @ 12" in rep_text
+    assert "Downside Top-2 Recall @ 8" in rep_text
+    assert "/4` WTI" in rep_text
 
     # 2. Day 14 Gate: bare --from-cache replays from manifest in <10s with 0 misses & 0 API calls
     t0 = time.monotonic()
