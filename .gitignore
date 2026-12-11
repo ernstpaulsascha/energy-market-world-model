@@ -27,5 +27,16 @@ data/cache/*
 !data/cache/.gitkeep
 !data/cache/chronos_cache.json
 
-# Large mock raw rollout dumps (keep real reports/v2/rollouts_v2.json tracked)
-reports/*/rollouts_mock.json
+# Mock run outputs (keep real v1/v2 artifacts tracked)
+reports/*/*_mock*
+
+# LaTeX paper/poster build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc

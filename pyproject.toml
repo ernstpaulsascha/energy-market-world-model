@@ -1,7 +1,7 @@
 [project]
 name = "energy-market-world-model"
-version = "0.1.0"
-description = "v1 World Model for Energy Markets"
+version = "2.0.0"
+description = "Action-conditioned socio-physical World Model for global energy markets"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
