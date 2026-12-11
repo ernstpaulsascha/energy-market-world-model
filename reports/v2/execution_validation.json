@@ -1,0 +1,111 @@
+{
+  "generated_at_utc": "2026-12-11T02:43:12Z",
+  "benchmark_complete": true,
+  "behavioral_checks": {
+    "qwen2.5-7b-5090": {
+      "passed": 5,
+      "total": 5,
+      "failed_checks": [],
+      "report": "sanity_checks_v2_5090_qwen2.5-7b-5090.json"
+    },
+    "llama3.1-8b-5090": {
+      "passed": 5,
+      "total": 5,
+      "failed_checks": [],
+      "report": "sanity_checks_v2_5090_llama3.1-8b-5090.json"
+    },
+    "gemma2-9b-5090": {
+      "passed": 5,
+      "total": 5,
+      "failed_checks": [],
+      "report": "sanity_checks_v2_5090_gemma2-9b-5090.json"
+    },
+    "qwen2.5-32b-5090": {
+      "passed": 4,
+      "total": 5,
+      "failed_checks": [
+        "var_cascade"
+      ],
+      "report": "sanity_checks_v2_5090_qwen2.5-32b-5090.json"
+    }
+  },
+  "cache_replay": {
+    "elapsed_seconds": 5.6,
+    "within_readme_10s_target": true,
+    "client_stats": {
+      "qwen2.5-7b-5090": {
+        "cache_hits": 9802,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "llama3.1-8b-5090": {
+        "cache_hits": 6508,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "gemma2-9b-5090": {
+        "cache_hits": 6400,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "qwen2.5-32b-5090": {
+        "cache_hits": 1494,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      }
+    }
+  },
+  "pytest": {
+    "passed": 68,
+    "log": "validation_logs/final_pytest.log"
+  },
+  "warnings": [
+    "qwen2.5-32b-5090: failed behavioral checks: var_cascade"
+  ],
+  "gpu_placement": {
+    "models": [
+      {
+        "name": "qwen2.5:32b",
+        "model": "qwen2.5:32b",
+        "size": 22126400634,
+        "digest": "9f13ba1299afea09d9a956fc6a85becc99115a6d596fae201a5487a03bdc4368",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen2",
+          "families": [
+            "qwen2"
+          ],
+          "parameter_size": "32.8B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-12-11T10:52:17.3608939+08:00",
+        "size_vram": 22126400634,
+        "context_length": 4096,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "diagnostic_supplement": {
+    "report": "var_cascade_32b_diagnostic.md",
+    "raw_trace": "var_cascade_32b_diagnostic.json",
+    "trader_ledger": "var_cascade_32b_trader_ledger.csv",
+    "cache_only": true,
+    "extra_api_calls": 0,
+    "original_check_passed": false,
+    "matched_action_var_only_price_effect_usd": -0.11190000000000566
+  },
+  "logs": {
+    "benchmark": "validation_logs/final_benchmark.log",
+    "cache_replay": "validation_logs/final_cache_replay.log",
+    "pytest": "validation_logs/final_pytest.log"
+  }
+}

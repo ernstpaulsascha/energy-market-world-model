@@ -1,0 +1,37 @@
+﻿case,week,persona_id,cot_group,prior_position,effective_prior_position,requested_delta,desired_position,var_cap,realized_position,position_bound_effect,forced_var_contracts,net_contract_flow,rationale
+crowded_var,1,hedger_producer_1,producer,-0.4,-0.36000000000000004,0.16000000000000003,-0.2,0.70851484854571,-0.2,0.0,0.0,5680.0,Crude weakness signals favor covering short hedges.
+crowded_var,1,hedger_refiner_1,producer,-0.3,-0.27,0.24,-0.030000000000000027,0.6642326705116032,-0.030000000000000027,0.0,0.0,7667.999999999999,Diesel crack compressing; supply additions favor lifting short hedges.
+crowded_var,1,swap_dealer_1,swap_dealer,-0.35,-0.35,0.26249999999999996,-0.08750000000000002,0.4428217803410688,-0.08750000000000002,0.0,0.0,8945.999999999998,Market volatility and strategic reserve release justify neutral stance.
+crowded_var,1,mm_trend_cta_1,managed_money,0.95,0.95,-0.95,0.0,0.2656930682046412,0.0,0.0,0.0,-40470.0,"Volatility spike triggers VaR stop, deleverage."
+crowded_var,1,mm_fundamental_1,managed_money,0.85,0.85,-0.3825,0.46749999999999997,0.48710395837517567,0.46749999999999997,0.0,0.0,-15208.2,Bearish supply expansion; fading longs in contango.
+crowded_var,1,mm_macro_1,managed_money,0.8,0.8,-0.34,0.46,0.3985396023069619,0.3985396023069619,0.0,-2094.5703533787396,-13681.77035337874,Bearish supply expansion; unwind longs.
+crowded_var,2,hedger_producer_1,producer,-0.2,-0.18000000000000002,0.24,0.05999999999999997,0.7228794968327727,0.05999999999999997,0.0,0.0,7384.0,WTI drop and crude weakness signal covering short hedges.
+crowded_var,2,hedger_refiner_1,producer,-0.030000000000000027,-0.027000000000000024,0.24,0.21299999999999997,0.6776995282807244,0.21299999999999997,0.0,0.0,6901.2,Diesel crack compressing; supply additions favor lifting short hedges.
+crowded_var,2,swap_dealer_1,swap_dealer,-0.08750000000000002,-0.08750000000000002,0.255,0.16749999999999998,0.451799685520483,0.16749999999999998,0.0,0.0,8690.4,Absorb selling as a buyer; crowded shorts unwind.
+crowded_var,2,mm_trend_cta_1,managed_money,0.0,0.0,-0.0,0.0,0.27107981131228975,0.0,0.0,0.0,0.0,"Volatility spike triggers VaR stop, deleverage."
+crowded_var,2,mm_fundamental_1,managed_money,0.46749999999999997,0.46749999999999997,-0.3825,0.08499999999999996,0.49697965407253125,0.08499999999999996,0.0,0.0,-15208.2,Bearish supply expansion; fading longs in contango.
+crowded_var,2,mm_macro_1,managed_money,0.3985396023069619,0.3985396023069619,-0.34,0.05853960230696187,0.40661971696843463,0.05853960230696187,0.0,0.0,-11587.2,Bearish supply expansion; unwind longs.
+crowded_no_constraints,1,hedger_producer_1,producer,-0.4,-0.36000000000000004,0.16000000000000003,-0.2,,-0.2,0.0,0.0,5680.0,Crude weakness signals favor covering short hedges.
+crowded_no_constraints,1,hedger_refiner_1,producer,-0.3,-0.27,0.24,-0.030000000000000027,,-0.030000000000000027,0.0,0.0,7667.999999999999,Diesel crack compressing; supply additions favor lifting short hedges.
+crowded_no_constraints,1,swap_dealer_1,swap_dealer,-0.35,-0.35,0.26249999999999996,-0.08750000000000002,,-0.08750000000000002,0.0,0.0,8945.999999999998,Market volatility and strategic reserve release justify neutral stance.
+crowded_no_constraints,1,mm_trend_cta_1,managed_money,0.95,0.95,-0.95,0.0,,0.0,0.0,0.0,-40470.0,"Volatility spike triggers VaR stop, deleverage."
+crowded_no_constraints,1,mm_fundamental_1,managed_money,0.85,0.85,-0.3825,0.46749999999999997,,0.46749999999999997,0.0,0.0,-15208.2,Bearish supply expansion; fading longs in contango.
+crowded_no_constraints,1,mm_macro_1,managed_money,0.8,0.8,-0.34,0.46,,0.46,0.0,0.0,-11587.2,Bearish supply expansion; unwind longs.
+crowded_no_constraints,2,hedger_producer_1,producer,-0.2,-0.18000000000000002,0.255,0.07499999999999998,,0.07499999999999998,0.0,0.0,7810.000000000001,"WTI drops <-1.5%, cover short hedges."
+crowded_no_constraints,2,hedger_refiner_1,producer,-0.030000000000000027,-0.027000000000000024,0.24,0.21299999999999997,,0.21299999999999997,0.0,0.0,6901.2,Diesel crack compressing; supply additions favor lifting short hedges.
+crowded_no_constraints,2,swap_dealer_1,swap_dealer,-0.08750000000000002,-0.08750000000000002,0.255,0.16749999999999998,,0.16749999999999998,0.0,0.0,8690.4,Absorb selling as a buyer; crowded shorts unwind.
+crowded_no_constraints,2,mm_trend_cta_1,managed_money,0.0,0.0,-0.0,0.0,,0.0,0.0,0.0,0.0,"Volatility spike triggers VaR stop, deleverage."
+crowded_no_constraints,2,mm_fundamental_1,managed_money,0.46749999999999997,0.46749999999999997,-0.3825,0.08499999999999996,,0.08499999999999996,0.0,0.0,-15208.2,Bearish supply expansion; fading longs in contango.
+crowded_no_constraints,2,mm_macro_1,managed_money,0.46,0.46,-0.34,0.12,,0.12,0.0,0.0,-11587.2,Bearish supply expansion; unwind longs.
+flat_var,1,hedger_producer_1,producer,0.0,0.0,0.06999999999999999,0.06999999999999999,0.70851484854571,0.06999999999999999,0.0,0.0,1987.9999999999998,Crude weakness signals favor covering short hedges.
+flat_var,1,hedger_refiner_1,producer,0.0,0.0,0.16000000000000003,0.16000000000000003,0.6642326705116032,0.16000000000000003,0.0,0.0,4544.000000000001,Diesel crack compressing; supply additions favor lifting short hedges.
+flat_var,1,swap_dealer_1,swap_dealer,0.0,0.0,0.0,0.0,0.4428217803410688,0.0,0.0,0.0,0.0,Balanced OTC flows and initial shock week; neutral stance.
+flat_var,1,mm_trend_cta_1,managed_money,0.0,0.0,-0.0,0.0,0.2656930682046412,0.0,0.0,0.0,0.0,"Volatility spike triggers VaR stop, deleverage."
+flat_var,1,mm_fundamental_1,managed_money,0.0,0.0,-0.3825,-0.3825,0.48710395837517567,-0.3825,0.0,0.0,-15208.2,Bearish supply expansion and contango justify short position.
+flat_var,1,mm_macro_1,managed_money,0.0,0.0,-0.17,-0.17,0.3985396023069619,-0.17,0.0,0.0,-5793.6,Bearish supply expansion; establish tactical short.
+flat_var,2,hedger_producer_1,producer,0.06999999999999999,0.063,0.06999999999999999,0.133,0.7292033904519615,0.133,0.0,0.0,1789.2000000000005,WTI drop and crude weakness signal covering short hedges.
+flat_var,2,hedger_refiner_1,producer,0.16000000000000003,0.14400000000000004,0.192,0.3360000000000001,0.6836281785487138,0.3360000000000001,0.0,0.0,4998.4000000000015,Diesel crack compressing; supply additions favor lifting short hedges.
+flat_var,2,swap_dealer_1,swap_dealer,0.0,0.0,0.15000000000000002,0.15000000000000002,0.4557521190324759,0.15000000000000002,0.0,0.0,5112.000000000001,Absorb selling as buyer; crowded shorts unwind.
+flat_var,2,mm_trend_cta_1,managed_money,0.0,0.0,-0.0,0.0,0.27345127141948555,0.0,0.0,0.0,0.0,"Volatility spike triggers VaR stop, deleverage."
+flat_var,2,mm_fundamental_1,managed_money,-0.3825,-0.3825,-0.12,-0.5025,0.5013273309357235,-0.5013273309357235,0.0,46.625321995633165,-4724.574678004365,Bearish supply expansion and contango; short position warranted.
+flat_var,2,mm_macro_1,managed_money,-0.17,-0.17,-0.17,-0.34,0.4101769071292283,-0.34,0.0,0.0,-5793.6,Bearish supply expansion; reinforce tactical short.

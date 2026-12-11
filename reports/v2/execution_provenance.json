@@ -1,0 +1,100 @@
+{
+  "generated_at_utc": "2026-12-11T05:44:37.030868+00:00",
+  "core_models_execution": {
+    "elapsed_seconds": 6877.7,
+    "client_stats": {
+      "qwen2.5-7b-5090": {
+        "cache_hits": 432,
+        "cache_misses": 9370,
+        "api_calls": 9370,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "llama3.1-8b-5090": {
+        "cache_hits": 0,
+        "cache_misses": 6508,
+        "api_calls": 6542,
+        "repairs_attempted": 34,
+        "repairs_succeeded": 34
+      },
+      "gemma2-9b-5090": {
+        "cache_hits": 0,
+        "cache_misses": 6400,
+        "api_calls": 6400,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      }
+    }
+  },
+  "full_preset_with_32b_scale": {
+    "elapsed_seconds": 1231.23,
+    "client_stats": {
+      "qwen2.5-7b-5090": {
+        "cache_hits": 9802,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "llama3.1-8b-5090": {
+        "cache_hits": 6508,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "gemma2-9b-5090": {
+        "cache_hits": 6400,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "qwen2.5-32b-5090": {
+        "cache_hits": 0,
+        "cache_misses": 1494,
+        "api_calls": 1494,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      }
+    }
+  },
+  "cache_only_replay": {
+    "elapsed_seconds": 5.6,
+    "client_stats": {
+      "qwen2.5-7b-5090": {
+        "cache_hits": 9802,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "llama3.1-8b-5090": {
+        "cache_hits": 6508,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "gemma2-9b-5090": {
+        "cache_hits": 6400,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      },
+      "qwen2.5-32b-5090": {
+        "cache_hits": 1494,
+        "cache_misses": 0,
+        "api_calls": 0,
+        "repairs_attempted": 0,
+        "repairs_succeeded": 0
+      }
+    }
+  },
+  "note": "Final summary/report cache statistics refer to the cache-only replay. The real inference counts are retained here and in the validation logs.",
+  "local_compatibility_fix": {
+    "path": "src/baselines/chronos_baseline.py",
+    "description": "Chronos predict_quantiles input is passed positionally to support the locked Chronos 3.0 API. No model calibration parameters or behavioral thresholds were changed."
+  }
+}
