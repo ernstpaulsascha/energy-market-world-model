@@ -1,29 +1,34 @@
-# Energy Market World Model (v2)
+# Energy Market World Model
 
-An action-conditioned **World Model for Energy Markets** that simulates how geopolitical and energy policy shocks propagate across **WTI Crude Oil** and **NY Harbor ULSD (Diesel / Crack Spread)** over multi-week horizons.
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
+[![Pydantic v2](https://img.shields.io/badge/contracts-Pydantic%20v2-E92063.svg)](https://docs.pydantic.dev/)
+[![Tests](https://img.shields.io/badge/pytest-68%2F68%20passing-brightgreen.svg)](tests/)
+[![Models](https://img.shields.io/badge/LLMs-Qwen2.5%20%7C%20Llama3.1%20%7C%20Gemma2-7C3AED.svg)](configs/models.yaml)
+[![TSFM](https://img.shields.io/badge/baseline-Chronos%20Bolt-0EA5E9.svg)](src/baselines/chronos_baseline.py)
 
-Rather than treating oil markets as a black-box time series, the model couples **grounded LLM strategic agents** (6 national energy champions and 6 CFTC futures trader archetypes) with an **explicit, seasonally calibrated physical & financial market engine**, evaluated across **18 historical & post-cutoff Golden Events** against 4 competing baseline families (`Direct LLM`, `ARX/GARCH`, `Chronos TSFM`, and `Compact RSSM`) under strict anti-leakage and anti-memorization protocols.
+An **action-conditioned socio-physical World Model for Global Energy Markets** that simulates how geopolitical supply shocks, sanctions, and OPEC+ policy shifts propagate across **WTI Crude Oil**, **NY Harbor ULSD (Diesel) Crack Spreads**, **US Distillate Inventories**, and **CFTC Futures Positioning** over multi-week horizons.
 
----
+Rather than forecasting prices as a black-box time series, the system couples **grounded LLM strategic agents** (6 national energy champions and 6 heterogeneous futures trader archetypes) with an **explicit, seasonally calibrated physical & financial market engine**, paired with a **GP-UCB active exploration layer** that discovers tail-risk fragility regimes.
 
-## Project Goal
-
-Classical econometric models (`ARX/GARCH`) fail under structural policy shifts (Lucas critique), while naive single-prompt LLMs suffer from memorization, lack of physical conservation constraints, and poor numerical calibration.
-
-This project builds and benchmarks a **multi-layer agentic world model** that:
-1. **Captures quantitative "Say–Do" gaps** among 6 major state/energy actors (Saudi Arabia/OPEC+, Russia, US Producers/SPR, China SOEs, EU/IEA Bloc, India/Asian Refiners), scored against JODI-Oil / IEA realized physical production & export deltas.
-2. **Models heterogeneous trader positioning** across real CFTC Disaggregated Commitments of Traders (COT) groups (Producers/Refiners, Swap Dealers, Managed Money), initialized from pre-event COT net-position z-scores with rolling commercial hedge decay.
-3. **Enforces physical & risk constraints** (52-week seasonal distillate inventory balance with exact mass conservation, crack-elastic exports, refinery utilization bounds, and 99% VaR volatility-stop deleveraging).
-4. **Proves genuine generalization without memorization** using:
-   - **Pre-2025 Named vs. Anonymized** event pairs (10 events, masked entities/dates, indexed prices).
-   - **Strictly post-cutoff 2025–2026** events (8 events) with zero future-dated facts.
-5. **Quantifies uncertainty & discovers two-sided fragility regimes** via multi-seed statistical variance, 3-family cross-model epistemic disagreement (`Qwen2.5-7B`, `Llama-3.1-8B`, `Gemma2-9B` + `Qwen2.5-32B` scale test), and a 40-scenario two-sided Layer 3 GP-UCB counterfactual search (upside supply squeezes + downside crowded-long VaR crashes).
+> **Highlights from the full 18-event benchmark (`24,204` live LLM calls across 4 local models, `0` JSON repairs, `68/68` tests passing):**
+> - **Lowest Median WTI RMSE of all 5 model families (`$5.09`)** and **strongest performance on supply unwinds (`$10.37` vs. `$12.91–$14.34` for Direct LLM, Chronos, and Neural Latent)**, with `71.4%` 8-week directional accuracy.
+> - **Mechanistic Trader Flow Realism:** Achieves **`+0.245`** Managed Money and **`+0.220`** Producer/Hedger correlation with real weekly CFTC COT flows (vs. `-0.036` / `-0.033` for ARX/GARCH and `-0.066` / `-0.134` for Neural Latent).
+> - **Zero Historical Memorization:** Stripping all country names, dates, and dollar levels shifts WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`, identical `70%` 8w directional accuracy), whereas Direct LLM directional accuracy collapses from `60% → 30%`.
+> - **Active Two-Sided Fragility Discovery:** Layer 3 GP-UCB finds **100% of Top-2 Downside VaR-Cascade crashes within 8 rollouts** (vs. **0%** for naive largest-shock stress testing; Recall AUC **`0.500`** vs. `0.405` Naive / `0.182` Random).
 
 ---
 
-## Architecture Overview
+## Motivation: Why a World Model for Energy Markets?
 
-Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Layer 2A → Layer 2B → Layer 1 → Metrics`):
+Classical econometric models (`ARX/GARCH`) break down under structural policy shifts (**Lucas critique**) because reduced-form parameters cannot adapt when state actors retaliate, reroute sanctioned cargoes, or trigger leveraged fund liquidations. Conversely, zero-shot time-series foundation models (`Chronos`) and single-prompt LLMs (`Direct LLM`) cannot explain *who* moves the market, suffer from pre-training memorization, violate physical mass conservation, and cannot support counterfactual policy stress testing.
+
+This project investigates whether decomposing energy market dynamics into **explicit physical laws + strategic multi-agent behavior + active counterfactual exploration** produces a more faithful, interpretable, and stress-testable world model.
+
+---
+
+## 3-Layer World Model Architecture
+
+Each 8-week simulation rollout runs a closed-loop weekly transition (`PolicyEvent → Layer 2A → Layer 2B → Layer 1 → MarketState`):
 
 ```text
                        PolicyEvent (t = 0)
@@ -31,322 +36,221 @@ Each 8-week simulation rollout runs a coupled weekly loop (`PolicyEvent → Laye
                                 ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Layer 2A: National Champions (src/agents/champions.py)      │
-│  6 actors: Saudi/OPEC+, Russia, US/SPR, China SOEs,          │
-│            EU/IEA Bloc, India/Asian Refiners                 │
+│  6 state/energy actors: Saudi Arabia/OPEC+, Russia, US/SPR,  │
+│  China SOEs, EU/IEA Bloc, India/Asian Refiners               │
 │  • Triggered at t=0, t=4, or >10% cumulative WTI move        │
 │  • Grounded in time-stamped dossiers (as_of_date < event)    │
-│  • Outputs Public Stance ("Say") vs. Actual Supply ("Do")    │
-│  • Scored quantitatively against JODI/IEA realized deltas    │
+│  • Outputs Public Stance ("Say") vs. Supply Delta ("Do")     │
+│  • Scored quantitatively against JODI-Oil / IEA ground truth │
 └───────────────────────────────┬──────────────────────────────┘
                                 │ Net physical supply shock (mb/d)
                                 ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Layer 2B: CFTC COT Traders (src/agents/traders.py)          │
-│  6 personas across Producer/Refiner, Swap Dealer,            │
-│  and Managed Money (Trend/CTA, Fundamental, Macro)           │
-│  • Pre-event COT z-score initialized books ([-0.85, +0.85])  │
-│  • Weekly decisions with 4-week rolling memory & macro cues  │
+│  6 personas across Producer/Refiner, Swap Dealer, and        │
+│  Managed Money (Trend/CTA, Fundamental, Macro)               │
+│  • Books initialized from pre-event CFTC COT z-scores        │
+│  • Weekly decisions with 4-week rolling PnL & VaR feedback   │
 │  • Anti-saturation delta hedgers + 10%/wk hedge roll-off     │
 └───────────────────────────────┬──────────────────────────────┘
-                                │ Desired group flows (Δq_t)
+                                │ Desired trader group flows (Δq_t)
                                 ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Layer 1: Explicit Market Engine (src/engine/)               │
-│  • 52-week seasonal distillate norms & exact conservation    │
+│  • 52-week seasonal distillate norms & exact mass balance    │
 │  • Crack-elastic distillate exports & Working-curve ECM      │
-│  • VaR volatility stops (forced liquidation on vol spikes)   │
+│  • Hard refinery utilization & storage capacity bounds       │
+│  • 99% VaR volatility stops (forced crowded-long liquidation)│
 │  • Calibrated strictly on 2010–2021 (configs/engine_v2.yaml) │
 └───────────────────────────────┬──────────────────────────────┘
                                 │ Next weekly MarketState (s_{t+1})
                                 ▼
-   5-Family Evaluation (EMWM v2, Direct LLM, ARX, Chronos, RSSM)
-           & 40-Scenario Two-Sided Layer 3 GP-UCB Search
+┌──────────────────────────────────────────────────────────────┐
+│  Layer 3: Active Fragility Discovery (src/exploration/)      │
+│  • Two-sided 40-scenario grid (supply cuts + unwinds)        │
+│  • GP-UCB surrogate actively selects high-impact regimes     │
+│  • Discovers both upside squeezes & downside VaR crashes     │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-### Key Components
-- **`src/schemas.py` (Frozen Contracts):** Strict Pydantic v2 models (`MarketState`, `PolicyEvent`, `ChampionAction`, `TraderAction`, `RolloutResult`, `ChampionDossier`, `TraderPersonaConfig`) shared by every layer.
-- **`src/llm/`:** Local Ollama / OpenAI-compatible client with within-week `ThreadPoolExecutor` concurrency, automatic 2-try Pydantic JSON repair, deterministic `--backend mock` mode, and a thread-safe WAL-mode SQLite disk cache (`data/cache/llm_cache_v2.sqlite` for v2; `llm_cache.sqlite` frozen for v1) with automatic `PRAGMA wal_checkpoint(TRUNCATE)` on close.
-- **`src/engine/`:** Explicit Layer 1 v2 market engine with 52-week seasonal norms (`configs/seasonal_norms.yaml`), exact weekly US distillate mass conservation, crack-elastic exports, Working-curve crack ECM, hard refinery/storage bounds, and 99% VaR forced-liquidation stops (strictly calibrated on `2010–2021`; standalone `2022–2024` OOS: **75.5%** 1w WTI dir acc, `0.254` 1w crack corr, `<0.02σ` zero-shock seasonal drift across Q1–Q4).
-- **`src/agents/` & `src/simulation/`:** Grounded 6-actor Layer 2A National Champions (positive-shock symmetry, fiscal breakeven gap, peer public stances, `export_redirect_intent`, anonymized index-100 framing), COT-initialized 6-persona Layer 2B Traders (4-week rolling state/action/PnL memory, VaR stop feedback, macro/term-structure cues), and the coupled rollout loop with `--no-dossiers`, `--no-constraints`, and `--no-seasonality` ablation switches.
-- **`src/baselines/`:** Four competing baseline families returning the identical frozen `RolloutResult` contract: `arx_garch.py` (expanding + frozen 2010–2021), `direct_llm.py`, `chronos_baseline.py` (zero-shot `amazon/chronos-bolt-base` with `[p10, p50, p90]` quantiles in `data/cache/chronos_cache.json`), and `rssm_baseline.py` (compact action-conditioned ESN-MLP neural latent-state model trained strictly on `2010–2021`).
-- **`src/exploration/` & `src/eval/`:** 40-scenario two-sided Layer 3 GP-UCB search (`ucb_search.py`), 5 automated Lucas-critique sanity checks (`sanity_checks.py`), 3-family Law-of-Total-Variance uncertainty decomposition with CRPS/NLL/Spearman/empirical coverage (`uncertainty.py`), and shared 5-family evaluation harness (`metrics.py`).
-- **`scripts/run_v2.py`:** End-to-end Day 14 benchmark & paper-figure pipeline with hardware presets (`--preset 5090`, `--preset 5090-fast`, `--preset local`, `--backend mock`), automatic v1 → v2 comparison against frozen `reports/v1/v1_summary_v1.json`, and strict `<10s` `--from-cache` reproducibility.
+### Layer Breakdown
+1. **Layer 1 — Explicit Physical & Financial Market Engine (`src/engine/`):**
+   Enforces exact weekly US distillate inventory mass conservation against 52-week seasonal norms (`configs/seasonal_norms.yaml`), crack-elastic net exports, a Working-curve crack-spread error-correction mechanism (ECM), nonlinear low-inventory convexity, hard refinery utilization bounds, and a **99% VaR volatility-stop** that triggers forced Managed Money deleveraging when volatility spikes into crowded positioning. All parameters (`configs/engine_v2.yaml`) are calibrated strictly on `2010–2021` (`75.5%` standalone 1-week WTI directional accuracy on `2022–2024` OOS; `<0.02σ` zero-shock seasonal drift across Q1–Q4).
+2. **Layer 2A — Grounded National Champions (`src/agents/champions.py`):**
+   Six strategic state/energy actors conditioned on strictly pre-event dossiers (`data/dossiers/`), fiscal breakeven gaps, spare capacity, and peer public stances. Explicitly models the **"Say–Do" gap** between public rhetoric (`public_stance`) and physical action (`actual_supply_delta_pct_spare`, `export_redirect_intent`), with incremental supply accounting so primary headline shocks are never double-counted.
+3. **Layer 2B — Heterogeneous CFTC Futures Traders (`src/agents/traders.py`):**
+   Six personas mapped 1-to-1 onto CFTC Disaggregated Commitments of Traders (COT) categories (`Producer/Merchant`, `Swap Dealer`, `Managed Money`). Positions initialize from real pre-event COT net-position z-scores, incorporate a `2010–2021`-fitted Working-curve storage proxy when futures curve data are unavailable post-April 2024, and track 4-week rolling PnL and VaR-stop triggers.
+4. **Layer 3 — Two-Sided GP-UCB Counterfactual Exploration (`src/exploration/ucb_search.py`):**
+   Treats the coupled world model as an expensive black-box simulator over a 40-scenario grid (`shock ∈ {-3.0, -1.5, -0.5, +1.0, +2.0} mb/d × framing × inventory tightness × COT crowding`). A Gaussian Process UCB surrogate explores the scenario space under a 16-rollout budget to surface both **upside supply squeezes** and **downside crowded-long VaR cascades**.
 
 ---
 
-## Current Build Status
+## Scientific Rigor & Anti-Leakage Protocol
 
-| Stage | Status | Highlights |
-| :--- | :---: | :--- |
-| **Days 1–7 (v1):** Panel (`2010–2026`), Layer 1/2/3, 9 Events, 2 Models, `run_v1.py` | Done | Frozen v1 checkpoint in `reports/v1/` & `data/cache/llm_cache.sqlite` |
-| **Day 8:** Within-Week Concurrency, Thread-Safe WAL Cache, v2 & RTX 5090 Profiles | Done | `ThreadPoolExecutor` in Layer 2A/2B, `max_tokens=220` / `num_ctx=4096` v2 profile (`llm_cache_v2.sqlite`), RTX 5090 presets |
-| **Day 9:** Layer 1 v2: 52-Week Seasonality, Elastic Exports & Working-Curve Crack ECM | Done | `75.5%` 1w WTI dir acc, `0.254` 1w crack corr (vs. `0.026` v1), `<0.02σ` zero-shock drift across Q1–Q4 |
-| **Day 10:** Layer 2B v2: COT-Initialized Books, Anti-Saturation Hedgers, Positive-Shock Symmetry | Done | `infer_initial_trader_positions`, 10%/wk hedge roll-off, `traders_v2.yaml`, `4/4 PASS` live `qwen2.5-7b-v2` sanity checks (`0` repairs) |
-| **Day 11:** Layer 2A v2: JODI-Oil Say–Do Ground Truth & 6-Actor Champion Roster | Done | `download_jodi.py`, `champion_realized_deltas.yaml` (18 events × 6 actors), `eu_iea_bloc` & `india_asian_refiners` dossiers |
-| **Day 12:** 3rd Model Family, 32B/70B Scale Profiles & Two-Sided 40-Scenario Layer 3 UCB | Done | `gemma2`/`mistral`/`qwen2.5-32b`/`llama3.3-70b` profiles; 40-scenario two-sided GP-UCB discovers upside squeezes & downside VaR crashes |
-| **Day 13:** Chronos TSFM + Compact RSSM Baselines & 18 Golden Events | Done | `chronos_baseline.py` (disk-cached TSFM + fallback), `rssm_baseline.py` (`2010–2021` neural latent-state), 18 Golden Events (`10` pre-2025 + `8` post-cutoff) |
-| **Day 14:** Full v2 Benchmark Pipeline (`run_v2.py`), Paper Figures & `<10s` Cache Replay | Done | `scripts/run_v2.py` + `--preset 5090`, Figs 1–3 + Table 1 (1A–1H: 5 families, 3 ablations, v1→v2, 32B scale, paired bootstrap/permutation significance, shock symmetry), CRPS/NLL/Spearman calibration, **68/68 tests green**, `<2s` `--from-cache` replay |
+Every stage of the data, calibration, and evaluation pipeline enforces strict zero-lookahead guarantees (verified automatically by [`tests/test_no_leakage.py`](tests/test_no_leakage.py)):
+
+- **Publication-Lag Aligned Panel (`data/processed/weekly_panel.parquet`):** 860 weekly observations (`2010–2026`) aligning EIA Weekly Petroleum Status Reports (5-day lag to Wednesday release) and CFTC Disaggregated COT data (3-day lag to Friday afternoon release), with causal expanding seasonal z-scores.
+- **Strict Temporal Separation:**
+  - `2010–2021`: Layer 1 engine calibration, Working-curve storage proxy, Frozen ARX/GARCH, and Neural Latent State (`ESN-MLP`) training.
+  - `2018–2023` (`10` events): Pre-2025 development split (evaluated in both **Named** and **Anonymized** modes).
+  - `2025–2026` (`8` events): **Strictly post-cutoff test split** (untouched during calibration and prompt design, post-dating all 7B–32B model knowledge cutoffs).
+- **Zero Future-Dated Dossiers:** Every champion dossier fact carries an `as_of_date` strictly prior to `event.announcement_date`.
+- **Named vs. Anonymized Memorization Audit:** Anonymized rollouts mask all countries, dates, and dollar prices (indexed to `100.0`) and hide raw historical COT contract scales so LLMs cannot rely on pre-trained event recall.
+- **5 Automated Lucas-Critique Behavioral Sanity Checks (`src/eval/sanity_checks.py`):** Verify shock monotonicity, VaR-cascade liquidation amplification, tight-inventory convexity, persistent-vs-temporary framing divergence, and positive-shock symmetry across all models.
 
 ---
 
-## Step-by-Step Tutorial: Running the Full v2 Benchmark on an RTX 5090 (32 GB VRAM)
+## Experimental Results
 
-Everything needed to run the full v2 benchmark (including `data/processed/weekly_panel.parquet`, calibrated `configs/engine_v2.yaml`, dossiers, all 18 Golden Events, and JODI realized deltas) is **already committed in this repository**. You do **not** need an EIA API key or to re-download any market data.
+Full benchmark tables, paired statistical tests, and deep error analysis are available in [`reports/v2/table1_benchmark_and_ablations_v2.md`](reports/v2/table1_benchmark_and_ablations_v2.md), [`reports/v2/table_say_do_v2.md`](reports/v2/table_say_do_v2.md), [`reports/v2/ucb_exploration_v2.md`](reports/v2/ucb_exploration_v2.md), and [`reports/v2/v2_results_analysis.md`](reports/v2/v2_results_analysis.md).
 
-**What `--preset 5090` runs:**
-- **18 Golden Events** (`10` pre-2025 Named + Anonymized + `8` strictly post-cutoff `2025–2026`)
-- **3 local LLM families × 3 seeds** (`qwen2.5:7b`, `llama3.1:8b`, `gemma2:9b` with `max_workers=6`)
-- **32B scale-test spot check** (`qwen2.5:32b` on all 8 post-cutoff `2025–2026` events)
-- **All 3 v2 ablations** (`--no-dossiers`, `--no-constraints`, `--no-seasonality`)
-- **All 5 model families** (`EMWM v2`, `Direct LLM`, `ARX/GARCH`, pretrained `Chronos TSFM`, `Compact RSSM`)
-- **40-scenario two-sided Layer 3 GP-UCB** counterfactual fragility benchmark
-- **Estimated total runtime on RTX 5090:** **~45–65 minutes** (or **~20–25 minutes** with `--preset 5090-fast` for 1 seed).
-- **Disk space needed:** ~32 GB for the 4 Ollama models + ~200 MB for Chronos + ~50 MB for the SQLite cache.
-- **Safe to pause & resume:** Every single LLM call is written immediately to `data/cache/llm_cache_v2.sqlite` and Chronos forecasts to `data/cache/chronos_cache.json`. If you hit `Ctrl+C`, simply re-run the exact same command and it will pick up where it left off with zero wasted compute.
+### 1. Five-Family Benchmark & Shock-Direction Symmetry (18 Golden Events)
 
-### Step 1: Clone / Pull the Repo & Sync Python Dependencies (`uv` + Chronos TSFM)
+| Model Family | WTI Mean RMSE | WTI Median RMSE | WTI Ex-Outlier (16/18) | Supply Unwinds (`>0`, N=7) WTI | Crack RMSE | WTI 1w Dir | COT MM Corr | COT Mean Corr | JODI Say–Do MAE |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Full EMWM v2 (3-Model Ensemble)** | **$8.51** | **$5.09** | **$6.15** | **$10.37** *(71.4% 8w dir)* | $12.94 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
+| Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $12.91 *(28.6% 8w dir)* | $10.94 | 47.2% | n/a | n/a | n/a |
+| Classical ARX/GARCH (Expanding) | $8.20 | $5.36 | $5.89 | $11.72 *(71.4% 8w dir)* | $11.12 | 51.4% | -0.036 | +0.043 | n/a |
+| Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | — | $10.75 | 47.9% | -0.048 | +0.036 | n/a |
+| Chronos TSFM (`chronos-bolt-base`) | $8.77 | $5.96 | $6.36 | $13.96 *(28.6% 8w dir)* | $11.59 | 48.6% | n/a | n/a | n/a |
+| Neural Latent State (`ESN-MLP 2010–21`) | $9.34 | $5.96 | $7.29 | $14.34 *(28.6% 8w dir)* | $12.98 | 52.1% | -0.066 | -0.025 | n/a |
 
-1. Install [`uv`](https://docs.astral.sh/uv/getting-started/installation/) if you don't have it yet:
-   - **Linux / WSL:**
-     ```bash
-     curl -LsSf https://astral.sh/uv/install.sh | sh
-     ```
-   - **Windows (PowerShell):**
-     ```powershell
-     powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-     ```
-2. Pull the latest code and install all dependencies **including PyTorch + Chronos (`--extra tsfm`)**:
-   ```bash
-   git pull origin main
-   cd energy_market_world_model
-   uv sync --extra tsfm
-   ```
-   > **Note on RTX 5090 (Blackwell `sm_120`) + PyTorch:** `chronos_baseline.py` automatically runs `amazon/chronos-bolt-base` on CUDA if supported and cleanly falls back to CPU if the installed PyTorch wheel predates CUDA 12.8 (`sm_120`). Even on CPU, forecasting all 18 events takes only ~20–30 seconds, so no custom PyTorch build is required.
-3. Verify the offline test suite passes (should take ~8–15 seconds, **68/68 passed**):
-   ```bash
-   uv run pytest -v
-   ```
+*Paired 2,000-draw bootstrap 95% CIs and 4,000-draw sign-flip permutation tests (`Table 1G`) show WTI mean differences are statistically indistinguishable across `N=18` (`p = 0.50–0.91`), while EMWM v2 leads on median WTI RMSE (`$5.09`), post-cutoff 2025 WTI RMSE (`$4.11` across all 5 events in 2025), and supply-unwind trajectories.*
 
-### Step 2: Install & Start Ollama Configured for the RTX 5090
+![Fig 1: 8-Week WTI & ULSD Crack Trajectories vs. All Baselines](reports/v2/fig1_trajectories_v2.png)
 
-1. Install [Ollama](https://ollama.com/download) if not already installed.
-2. **Stop any existing background Ollama process** so our 4-slot parallel settings take effect:
-   - **Linux:** `sudo systemctl stop ollama 2>/dev/null || pkill ollama || true`
-   - **Windows:** Quit the Ollama icon in the system tray (bottom-right taskbar).
-3. Start Ollama in **Terminal 1** with **4 parallel request slots**, **4096 context length**, and quantized KV cache (leaves plenty of VRAM for 7B–9B at 4× parallel AND guarantees `qwen2.5:32b` stays **100% in 32 GB VRAM** with zero CPU offloading):
-   - **Linux / WSL / macOS:**
-     ```bash
-     OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
-     ```
-   - **Windows (PowerShell):**
-     ```powershell
-     $env:OLLAMA_NUM_PARALLEL="4"
-     $env:OLLAMA_CONTEXT_LENGTH="4096"
-     $env:OLLAMA_FLASH_ATTENTION="1"
-     $env:OLLAMA_KV_CACHE_TYPE="q8_0"
-     ollama serve
-     ```
-   Leave **Terminal 1** running and open a **second terminal** (`Terminal 2`) in `energy_market_world_model/` for Steps 3–7.
+### 2. Heterogeneous COT Flows, JODI Say–Do Grounding & Zero Memorization
 
-### Step 3: Pull the 4 Required Ollama Models
+- **CFTC COT Realism:** EMWM v2 tracks real weekly positioning flows for both Managed Money (`+0.245`) and Producers/Hedgers (`+0.220`), maintaining strong post-cutoff correlation (`+0.224` MM, `+0.165` mean across `2025–2026`).
+- **JODI-Oil / IEA Physical Ground Truth:** Across 6 national champions × 18 events, the 3-model ensemble achieves **`0.192` MAE** (`0.164` strictly post-cutoff), capturing Russian export rerouting (`50.6%` High Redirect intent; `0.008` error on `2023_09_ru_diesel_ban`).
+- **Memorization Audit (`Table 1B`):** On pre-2025 events, EMWM v2 shows virtually no degradation when anonymized (`$6.38 → $6.57` WTI, `+$0.19`; `70.0% → 70.0%` 8w directional accuracy), whereas Direct LLM drops from `60.0% → 30.0%`.
 
-In **Terminal 2**:
+![Fig 2: CFTC COT Heterogeneous Flows & Quantitative JODI Say-Do Validation](reports/v2/fig2_cot_flows_and_say_do_v2.png)
+
+### 3. Epistemic Calibration, 32B Scaling & Two-Sided GP-UCB Fragility Discovery
+
+- **3-Model Epistemic Calibration (`Fig 3A`):** Cross-model disagreement across `Qwen2.5-7B`, `Llama-3.1-8B`, and `Gemma2-9B` correlates positively with realized out-of-sample error (**`r = +0.25`** on WTI; **`r = +0.34`, Spearman `ρ = +0.64`** on Crack Spread), spiking to `$4.38/bbl` (highest of all 18 events) on the anomalous `Sep'26` macro selloff.
+- **Positive Scaling with Model Size (`Table 1E`):** Scaling `qwen2.5:7b → 32b` on the 8 post-cutoff events improves WTI RMSE (`$11.88 → $11.00`), Crack RMSE (`$15.60 → $13.21`), COT correlation (`+0.177 → +0.184`), and JODI Say–Do MAE (`0.277 → 0.231`), whereas Direct LLM degrades when scaled to 32B (`$10.19 → $11.15` WTI, `62.5% → 12.5%` 8w dir).
+- **Two-Sided 40-Grid UCB Exploration (`Fig 3B–C`):** Within 16 rollouts, GP-UCB achieves **Recall AUC `0.500`** (vs. `0.405` Naive Largest-Shock, `0.182` Random), hits **75% Top-4 Recall @ 8** (vs. `25%` Naive), and discovers **100% of Top-2 Downside VaR-Cascade crashes @ 8 vs. 0% for Naive**.
+
+![Fig 3: 3-Model Epistemic Uncertainty Calibration & Two-Sided Active Fragility Discovery](reports/v2/fig3_uncertainty_and_ucb_v2.png)
+
+---
+
+## Honest Limitations & Error Analysis
+
+1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM v2 achieves **`$4.11` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
+2. **Under-Dispersed Uncertainty Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`):** Epistemic disagreement ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.33/bbl`) is narrower than realized 8-week price moves because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand residual variance.
+3. **Single-Seed Dossier Over-Reaction vs. Ensemble Stability (`Table 1C`, `Fig 2D`):** On single-seed `qwen2.5-7b`, `--no-dossiers` had slightly lower JODI MAE (`0.295` vs. `0.329`) because dossiers caused 7B to over-react for EU/IEA and India while improving Saudi Arabia (`0.29` vs. `0.35`). Ensembling all 3 model families resolved this variance, lowering JODI MAE to **`0.192`**.
+4. **Swap Dealer Dynamics (`-0.10` COT Corr):** EMWM v2 strongly captures Managed Money (`+0.245`) and Producers (`+0.220`), but a single rule-prompted swap-dealer persona only approximates dynamic OTC dealer hedging books (`ARX +0.20`).
+
+---
+
+## Engineering & Systems Highlights
+
+- **Strict Frozen Contracts (`src/schemas.py`):** Pydantic v2 schemas (`MarketState`, `PolicyEvent`, `ChampionAction`, `TraderAction`, `RolloutResult`) shared identically across the world model and all 4 baseline families.
+- **High-Throughput Local LLM Client (`src/llm/`):** Within-week `ThreadPoolExecutor` concurrency, automatic 2-try Pydantic JSON repair (`0` failures across `24,204` live Ollama calls), and a thread-safe WAL-mode SQLite disk cache with `PRAGMA wal_checkpoint(TRUNCATE)`.
+- **Fast Deterministic Reproducibility:** Full 18-event cache replay completes in **`5.60s`** with `0` API calls and `0` cache misses; offline mock mode runs the entire pipeline end-to-end in `<10s` with zero GPU or API keys.
+- **Comprehensive Test Suite (`tests/`):** **68/68** unit and integration tests covering physical mass conservation, zero-lookahead leakage guards, schema bounds, concurrency safety, uncertainty decomposition, UCB discovery, and end-to-end cache replay.
+
+---
+
+## Quickstart & Reproducibility
+
+All processed market data (`data/processed/weekly_panel.parquet`), calibrated Layer 1 parameters (`configs/engine_v2.yaml`), dossiers, 18 Golden Events, JODI ground truth, and real Chronos forecasts (`data/cache/chronos_cache.json`) are committed in this repository — **no API keys are required.**
+
+### Option A: Instant Offline Verification (No GPU / No Ollama Required)
 ```bash
+git clone https://github.com/ernstpaulsascha/energy_market_world_model.git
+cd energy_market_world_model
+uv sync
+
+# 1. Run full 68-test suite (schemas, physics, anti-leakage, baselines, e2e replay; ~15s)
+uv run pytest -v
+
+# 2. Run the full 18-event v2 pipeline + 40-grid UCB in deterministic mock mode (~5s)
+uv run python scripts/run_v2.py --backend mock
+```
+
+### Option B: Full Local GPU Reproduction (Ollama + Pretrained Chronos TSFM)
+Tested on a single RTX 5090 (32 GB VRAM, ~55 min full 3-seed + 32B sweep) and Apple Silicon (`--preset local`):
+
+```bash
+# 1. Install PyTorch + Chronos TSFM extra
+uv sync --extra tsfm
+
+# 2. Start Ollama with 4 parallel slots & 4096 context (keeps qwen2.5:32b 100% in 32 GB VRAM)
+OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+
+# 3. Pull the 4 local models (in a second terminal)
 ollama pull qwen2.5:7b
 ollama pull llama3.1:8b
 ollama pull gemma2:9b
 ollama pull qwen2.5:32b
-```
-Verify all 4 models are listed:
-```bash
-ollama list
-```
 
-### Step 4: Quick 2–3 Minute All-4-Models Smoke Test (Before the Full Sweep)
+# 4. Run the 5 Lucas-critique behavioral sanity checks across all 4 models
+uv run python -m src.eval.sanity_checks \
+  --models qwen2.5-7b-5090 llama3.1-8b-5090 gemma2-9b-5090 qwen2.5-32b-5090 \
+  --v2 --horizon 2 --stem sanity_checks_v2_5090
 
-Before running the ~55–75 minute sweep, confirm parallel Ollama throughput, strict JSON compliance (especially `gemma2:9b`), **`100% GPU`** placement for `qwen2.5:32b`, and all **5 v2 Lucas-critique behavioral sanity checks** (including `positive_shock_symmetry` with all 6 champions + `traders_v2.yaml`) across **all 4 models**:
-```bash
-# 1. Parallel throughput & schema-compliance check (~15s on RTX 5090)
-uv run python scripts/benchmark_throughput.py --v2-model qwen2.5-7b-5090 --horizon 4 --skip-baseline --save-to-v2-cache
-
-# 2. All 5 v2 Lucas-critique sanity checks across ALL 4 models (~2-3 min on RTX 5090; expect 5/5 PASS & 0 repairs each)
-uv run python -m src.eval.sanity_checks --models qwen2.5-7b-5090 llama3.1-8b-5090 gemma2-9b-5090 qwen2.5-32b-5090 --v2 --horizon 2 --stem sanity_checks_v2_5090
-
-# 3. Immediately after the command above finishes (while qwen2.5:32b is still loaded), confirm 100% GPU VRAM (0% CPU):
-ollama ps
-```
-Confirm every model shows `Overall: PASS (5/5)` with `0` (or near-zero) repairs and `ollama ps` lists `100% GPU` for `qwen2.5:32b`. If `qwen2.5:32b` shows any CPU split, lower `OLLAMA_NUM_PARALLEL=2` in Terminal 1 and restart Ollama.
-
-### Step 5: Run the Full v2 Benchmark Sweep
-
-Run the full paper preset (strictly batched model-outer so each model loads into VRAM once; Chronos runs first in the opening ~20s so any HuggingFace/PyTorch issue surfaces immediately):
-```bash
+# 5. Run the full v2 benchmark sweep (automatically checkpoints every call to SQLite)
 uv run python scripts/run_v2.py --preset 5090
-```
-*(Optional faster fallback if short on time — single seed instead of 3 seeds, ~20–25 minutes:)*
-```bash
-uv run python scripts/run_v2.py --preset 5090-fast
-```
+# (or --preset 5090-fast for 1 seed, or --preset local for 16 GB laptops without 32B)
 
-Watch the logs — you will see:
-1. `=== Step 1: Non-LLM baselines (ARX/GARCH, Compact RSSM, Chronos) ===` — verify it prints `Chronos resolved backend: chronos:amazon/chronos-bolt-base` (not `chronos_fallback`).
-2. `=== Model batch 1/4: qwen2.5-7b-5090 ===` (events + memorization audit + 3 ablations + 40-scenario UCB)
-3. `=== Model batch 2/4: llama3.1-8b-5090 ===` (events + 40-scenario UCB)
-4. `=== Model batch 3/4: gemma2-9b-5090 ===` (events + 40-scenario UCB)
-5. `=== Model batch 4/4 (Scale Spot-Check): qwen2.5-32b-5090 ===` (8 post-cutoff `2025–2026` events)
-6. Generation of all paper figures & tables in `reports/v2/` + automatic SQLite WAL checkpoint on exit.
-
-### Step 6: Verify the Reproducibility Gate (`--from-cache`, `<10s`, `0` API Calls)
-
-Immediately after Step 5 finishes, run the strict cache-only replay check:
-```bash
+# 6. Verify strict <10s zero-API-call cache replay
 uv run python scripts/run_v2.py --from-cache
 ```
-Verify all 4 checks in the printed summary:
-1. `Total elapsed` is **`<10s`** (typically `~2–5s`).
-2. Every model in `LLM Cache Stats` has **`api_calls: 0`** and **`cache_misses: 0`**.
-3. `Chronos Backend` in `reports/v2/v2_report_v2.md` is **`chronos:amazon/chronos-bolt-base`**.
-4. `uv run pytest -v` still passes **68/68**.
 
-### Step 7: What to Commit & Push to the Repo (and How to Hand Off the SQLite Cache)
-
-#### A. Files to Commit & Push via Git
-Commit **all generated v2 reports/figures** and the **tiny Chronos forecast cache** (already whitelisted in `.gitignore`):
-- `reports/v2/` — specifically:
-  - `fig1_trajectories_v2.png`
-  - `fig2_cot_flows_and_say_do_v2.png`
-  - `fig3_uncertainty_and_ucb_v2.png`
-  - `ucb_discovery_curve_v2.png`
-  - `table1_benchmark_and_ablations_v2.md` & `table1_benchmark_and_ablations_v2.csv`
-  - `table_say_do_v2.md`
-  - `ucb_exploration_v2.md` & `ucb_exploration_v2.json`
-  - `v2_summary_v2.json`
-  - `rollouts_v2.json` (full raw weekly trajectories + champion reflections & trader rationales)
-  - `v2_report_v2.md`
-  - `last_run_manifest.json`
-  - `sanity_checks_v2_5090_*.md` & `sanity_checks_v2_5090_*.json`
-- `data/cache/chronos_cache.json` (~15 KB — lets laptops without PyTorch replay the exact real Chronos forecasts via `--from-cache`)
-
-Run:
+### Option C: Rebuild Raw Market Data & Layer 1 Calibration (Optional)
+Requires a free [EIA Open Data API key](https://www.eia.gov/opendata/register.php) in `.env`:
 ```bash
-git status
-git add reports/v2/ data/cache/chronos_cache.json
-git commit -m "Add RTX 5090 v2 benchmark results, paper figures, and Chronos cache"
-git push origin main
-```
-
-#### B. Files NOT to Commit (Already Gitignored)
-- `data/cache/llm_cache_v2.sqlite` (and any `*-wal`, `*-shm`, or `*_mock*` files) — stays out of git because full 3-seed SQLite caches are ~35–55 MB.
-- `.venv/`, `.env`, `data/raw/`.
-
-#### C. Handing Off `data/cache/llm_cache_v2.sqlite` (So Any Laptop Can Run `--from-cache`)
-Because `run_v2.py` automatically runs `PRAGMA wal_checkpoint(TRUNCATE)` on exit, `data/cache/llm_cache_v2.sqlite` is completely self-contained (you do **not** need to send `-wal` or `-shm` sidecar files). JSON inside SQLite compresses ~5–8× (~45 MB → ~7–10 MB):
-- **Linux / macOS:**
-  ```bash
-  ls -lh data/cache/llm_cache_v2.sqlite
-  gzip -k data/cache/llm_cache_v2.sqlite
-  # Share: data/cache/llm_cache_v2.sqlite.gz (Google Drive / Discord / AirDrop / SCP)
-  ```
-- **Windows (PowerShell):**
-  ```powershell
-  Compress-Archive -Path data/cache/llm_cache_v2.sqlite -DestinationPath llm_cache_v2.sqlite.zip
-  # Share: llm_cache_v2.sqlite.zip
-  ```
-
-**On the receiving Mac/laptop afterward:**
-```bash
-git pull origin main
-gunzip -c llm_cache_v2.sqlite.gz > data/cache/llm_cache_v2.sqlite   # or unzip into data/cache/
-uv run python scripts/run_v2.py --from-cache                       # regenerates all v2 figures & tables in <5s, 0 API calls!
+echo 'EIA_API_KEY="your_key_here"' > .env
+uv run python scripts/download_eia.py
+uv run python scripts/download_cftc.py
+uv run python scripts/download_jodi.py --source jodi
+uv run python scripts/build_panel.py
+uv run python -m src.engine.calibrate --v2
 ```
 
 ---
 
-## Repository Layout
+## Repository Structure
 
 ```text
 energy_market_world_model/
-├── pyproject.toml                  # uv project & dependencies (+ optional [tsfm] extra)
+├── pyproject.toml                  # uv project dependencies (+ optional [tsfm] extra)
 ├── configs/
 │   ├── models.yaml                 # Local Ollama (v1, v2, 5090, 32B) + API + mock profiles
-│   ├── engine.yaml                 # Frozen v1 Layer 1 parameters
-│   ├── engine_v2.yaml              # Calibrated v2 Layer 1 parameters (2010–2021)
+│   ├── engine_v2.yaml              # Calibrated v2 Layer 1 parameters (strictly 2010–2021)
 │   ├── seasonal_norms.yaml         # 52-week smoothed seasonal reference profiles (2010–2021)
-│   ├── traders.yaml                # Frozen v1 6-persona COT trader specs
-│   └── traders_v2.yaml             # v2 anti-saturation COT trader specs
+│   └── traders_v2.yaml             # v2 anti-saturation CFTC COT trader specifications
 ├── data/
-│   ├── raw/                        # Untouched EIA / CFTC downloads (gitignored)
 │   ├── cache/
-│   │   ├── chronos_cache.json      # Committed zero-shot Chronos forecast cache (~15 KB)
-│   │   ├── llm_cache.sqlite        # Frozen v1 SQLite LLM cache (gitignored)
-│   │   └── llm_cache_v2.sqlite     # v2 SQLite LLM cache (gitignored; hand off compressed)
+│   │   └── chronos_cache.json      # Committed zero-shot Chronos-Bolt forecast cache
 │   ├── processed/
-│   │   ├── weekly_panel.parquet    # 2010–2026 zero-lookahead weekly market panel (860 rows)
-│   │   └── champion_realized_deltas.yaml # Post-event JODI/IEA ground truth (evaluation-only)
+│   │   ├── weekly_panel.parquet    # 2010–2026 publication-lagged weekly panel (860 rows)
+│   │   └── champion_realized_deltas.yaml  # JODI-Oil / IEA evaluation-only ground truth
 │   ├── events/
 │   │   └── golden_events.yaml      # 18 curated events (10 pre-2025 + 8 post-cutoff 2025–2026)
 │   └── dossiers/                   # Time-stamped pre-event dossiers for 6 National Champions
 ├── scripts/
 │   ├── download_eia.py             # EIA weekly petroleum API v2 / XLS downloader
 │   ├── download_cftc.py            # CFTC Disaggregated COT annual ZIP downloader
-│   ├── download_jodi.py            # JODI-Oil / audited realized Say-Do delta builder
+│   ├── download_jodi.py            # JODI-Oil realized supply delta builder
 │   ├── build_panel.py              # Zero-lookahead panel builder & schema verifier
-│   ├── benchmark_throughput.py     # Within-week parallel Ollama throughput verifier
-│   ├── run_v1.py                   # Frozen v1 end-to-end benchmark & figure generator
-│   └── run_v2.py                   # Full v2 5-family benchmark, presets & paper-figure generator
+│   ├── run_v1.py                   # Frozen v1 baseline benchmark script
+│   └── run_v2.py                   # Full v2 5-family benchmark, presets & figure generator
 ├── src/
-│   ├── schemas.py                  # FROZEN Pydantic contracts
-│   ├── llm/                        # client.py + thread-safe WAL cache.py
-│   ├── engine/                     # market_engine.py + calibrate.py
-│   ├── agents/                     # champions.py + traders.py
-│   ├── simulation/                 # rollout.py
-│   ├── baselines/                  # arx_garch.py + direct_llm.py + chronos_baseline.py + rssm_baseline.py
-│   ├── exploration/                # ucb_search.py (24-grid v1 & 40-grid two-sided v2)
-│   └── eval/                       # metrics.py + sanity_checks.py + uncertainty.py
-├── tests/                          # 68 pytest tests (schemas, data, llm, engine, leakage, v1/v2 e2e)
+│   ├── schemas.py                  # Frozen Pydantic v2 data contracts
+│   ├── llm/                        # Concurrent Ollama/OpenAI client & WAL SQLite cache
+│   ├── engine/                     # Layer 1 physical/VaR market engine & 2010–2021 calibration
+│   ├── agents/                     # Layer 2A National Champions & Layer 2B COT Traders
+│   ├── simulation/                 # Coupled weekly rollout loop & ablation switches
+│   ├── baselines/                  # ARX/GARCH, Direct LLM, Chronos TSFM, Neural Latent (ESN-MLP)
+│   ├── exploration/                # Layer 3 two-sided 40-scenario GP-UCB fragility search
+│   └── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
+├── tests/                          # 68 pytest unit & integration tests
 └── reports/
-    ├── v1/                         # Frozen v1 figures, tables & v1_summary_v1.json
-    └── v2/                         # v2 paper figures, tables, reports & last_run_manifest.json
+    ├── v1/                         # Frozen v1 benchmark checkpoint
+    └── v2/                         # Final v2 paper figures, tables, summaries & analysis
 ```
-
----
-
-## Local Dev Quickstart (Data Rebuild, Calibration & Spot Checks)
-
-Most contributors do **not** need to rebuild the market panel since `data/processed/weekly_panel.parquet` is committed. If you want to refresh raw EIA/CFTC data or run targeted local spot checks:
-
-### 1. Rebuild the weekly market panel (optional — requires free EIA API key)
-Get a free instant API key from [eia.gov/opendata/register.php](https://www.eia.gov/opendata/register.php) and put it in `.env` (gitignored):
-```bash
-echo 'EIA_API_KEY="your_key_here"' > .env
-uv run python scripts/download_eia.py
-uv run python scripts/download_cftc.py
-uv run python scripts/build_panel.py
-```
-This enforces strict publication-lag alignment (EIA Weekly Petroleum Status Report lagged 5 days to Wednesday release; CFTC Tuesday positions lagged 3 days to Friday afternoon release).
-
-### 2. Run Calibration, Single-Event Rollouts & Mock v2 Sweep
-```bash
-# Re-calibrate Layer 1 v2 strictly on 2010–2021
-uv run python -m src.engine.calibrate --v2
-
-# Fast deterministic 3-family mock v2 sweep across all 18 events (<15s, no Ollama needed)
-uv run python scripts/run_v2.py --backend mock
-
-# Single-event 5-family comparison (EMWM v2, Direct LLM, ARX/GARCH, Chronos, RSSM)
-uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --backend mock --v2
-uv run python -m src.eval.metrics --event-id 2025_06_israel_iran_hormuz_risk --model qwen2.5-7b-v2 --v2
-
-# Local Apple M4 16GB Ollama server (3 parallel slots)
-OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
-uv run python scripts/run_v2.py --preset local
-```
-
----
-
-## Engineering & Scientific Ground Rules
-
-1. **Do not modify `src/schemas.py` without coordinating** — all layers and tests depend on these frozen Pydantic contracts.
-2. **Strict anti-leakage:** Never tune prompts, dossiers, or Layer 1 parameters by looking at **2025–2026** test outcomes. All calibration and prompt tuning happens strictly on `2010–2021` (Layer 1) and balanced pre-2025 `dev_pre2025` events.
-3. **Keep large/local files out of git:** `data/raw/`, `data/cache/*.sqlite`, and `.env` are gitignored; `data/cache/chronos_cache.json` and `reports/v2/` are committed.
-4. **Always run `uv run pytest -v` before opening a PR or pushing.**

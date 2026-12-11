@@ -1583,7 +1583,13 @@ def generate_fig3_uncertainty_and_ucb_v2(bundle: dict[str, Any], out_path: Path)
 
     all_x = np.array(xs_dev + xs_post, dtype=float)
     all_y = np.array(ys_dev + ys_post, dtype=float)
-    # Annotate selectively so 18-event scatter stays readable without label collisions
+    slope, intercept = (None, None)
+    if len(all_x) >= 2 and np.std(all_x) > 1e-9:
+        slope, intercept = np.polyfit(all_x, all_y, 1)
+        x_line = np.linspace(float(np.min(all_x)), float(np.max(all_x)), 40)
+        ax0.plot(x_line, slope * x_line + intercept, color="#4B5563", linestyle="--", linewidth=1.4, label="OLS Fit", zorder=2)
+
+    # Annotate selectively with generous collision spacing & clean white pill backgrounds
     pts = sorted(
         zip(xs_dev + xs_post, ys_dev + ys_post, lbls_dev + lbls_post),
         key=lambda item: item[1],
@@ -1595,19 +1601,30 @@ def generate_fig3_uncertainty_and_ucb_v2(bundle: dict[str, Any], out_path: Path)
     placed: list[tuple[float, float]] = []
     for xv, yv, txt in pts:
         # Skip dense interior annotations if too close to already-placed higher-RMSE points
-        if any(abs(xv - px) < 0.20 * x_span and abs(yv - py) < 0.12 * y_span for px, py in placed):
+        if any(abs(xv - px) < 0.24 * x_span and abs(yv - py) < 0.18 * y_span for px, py in placed):
             continue
         near_right = (x_max - xv) < 0.28 * x_span
-        dx = -6 if near_right else 6
+        dx = -7 if near_right else 7
         ha = "right" if near_right else "left"
-        ax0.annotate(txt, (xv, yv), xytext=(dx, 4), textcoords="offset points", ha=ha, fontsize=7.2, alpha=0.92)
+        # Place labels cleanly away from the OLS fit line
+        if slope is not None and intercept is not None and yv < (slope * xv + intercept):
+            dy, va = -10, "top"
+        else:
+            dy, va = 5, "bottom"
+        ax0.annotate(
+            txt,
+            (xv, yv),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            ha=ha,
+            va=va,
+            fontsize=7.3,
+            alpha=0.95,
+            bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "edgecolor": "none", "alpha": 0.78},
+            zorder=4,
+        )
         placed.append((xv, yv))
-    ax0.margins(x=0.14, y=0.14)
-
-    if len(all_x) >= 2 and np.std(all_x) > 1e-9:
-        slope, intercept = np.polyfit(all_x, all_y, 1)
-        x_line = np.linspace(float(np.min(all_x)), float(np.max(all_x)), 40)
-        ax0.plot(x_line, slope * x_line + intercept, color="#4B5563", linestyle="--", linewidth=1.4, label="OLS Fit")
+    ax0.margins(x=0.14, y=0.16)
 
     r_epist = cal.get("epistemic_vs_wti_rmse_corr")
     rho_epist = cal.get("epistemic_vs_wti_rmse_spearman")
