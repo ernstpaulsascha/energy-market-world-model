@@ -1,0 +1,2622 @@
+{
+  "generated_at_utc": "2026-12-11T05:34:34.262773+00:00",
+  "model": "qwen2.5-32b-5090",
+  "seed": 42,
+  "horizon_weeks": 2,
+  "cache_stats": {
+    "cache_hits": 54,
+    "cache_misses": 0,
+    "api_calls": 0,
+    "repairs_attempted": 0,
+    "repairs_succeeded": 0
+  },
+  "original_result_reproduced_exactly": true,
+  "original_outcome": {
+    "name": "var_cascade",
+    "passed": false,
+    "summary": "MM VaR-clipped=True (['mm_macro_1']), forced MM liquidation=-2,095 contracts; Week-1 WTI: crowded+VaR=$80.29 < crowded(no-VaR)=$80.25 and < flat+VaR=$82.88.",
+    "metrics": {
+      "mm_var_clipped": true,
+      "cta_var_clipped": false,
+      "var_clipped_personas": [
+        "mm_macro_1"
+      ],
+      "forced_mm_liquidation_contracts": -2094.6,
+      "w1_wti_crowded_var": 80.2936,
+      "w1_wti_crowded_no_var": 80.2504,
+      "w1_wti_flat_var": 82.8809,
+      "amplified_vs_novar": false,
+      "amplified_vs_flat": true
+    }
+  },
+  "same_week1_trader_actions": true,
+  "same_week1_net_supply": true,
+  "original_wti_difference_usd": 0.043199999999998795,
+  "matched_action_var_only_price_effect_usd": -0.11190000000000566,
+  "matched_action_tightness_price_effect_usd": 0.15489999999999782,
+  "week1_log_return_component_difference": {
+    "intercept": 0.0,
+    "inventory": 0.0,
+    "physical_supply": 0.001931540204189952,
+    "producer_flow": 0.0,
+    "swap_flow": 0.0,
+    "managed_money_flow": -0.0013927623284181664,
+    "return_cap": 0.0
+  },
+  "matched_action_controls": [
+    {
+      "var_enabled": true,
+      "tightness_enabled": true,
+      "wti": 80.2936,
+      "tightness_multiplier": 0.8607079764250578,
+      "forced_mm_contracts": -2094.5703533787396,
+      "diagnostics": {
+        "prev_stocks_kbbl": 144629.806,
+        "next_stocks_kbbl": 146632.75246846737,
+        "production_kbbl": 34479.40482620463,
+        "demand_kbbl": 26150.044119021146,
+        "exports_kbbl": 7674.579238716105,
+        "supply_shock_kbbl": 1348.1650000000002,
+        "conservation_residual_kbbl": 0.0,
+        "inventory_clamped": false,
+        "tightness_multiplier": 0.8607079764250578,
+        "wti_log_return": -0.05696111776782862,
+        "crack_change": -1.9235981454018223,
+        "realized_cot_flows": {
+          "producer": 13348.0,
+          "swap_dealer": 8945.999999999998,
+          "managed_money": -69359.97035337874
+        },
+        "forced_liquidation_by_group": {
+          "producer": 0.0,
+          "swap_dealer": 0.0,
+          "managed_money": -2094.5703533787396
+        },
+        "var_clipped_personas": [
+          "mm_macro_1"
+        ]
+      },
+      "log_return_components": {
+        "intercept": 0.000816,
+        "inventory": -0.0004332434877043067,
+        "physical_supply": -0.011935299795810048,
+        "producer_flow": 0.0005533467893657407,
+        "swap_flow": 0.00015825494888454348,
+        "managed_money_flow": -0.04612017622256455,
+        "return_cap": 0.0
+      },
+      "delta_inventory_z": 0.08664869754086134,
+      "cot_total_oi": 2238549.9
+    },
+    {
+      "var_enabled": false,
+      "tightness_enabled": true,
+      "wti": 80.4055,
+      "tightness_multiplier": 0.8607079764250578,
+      "forced_mm_contracts": 0.0,
+      "diagnostics": {
+        "prev_stocks_kbbl": 144629.806,
+        "next_stocks_kbbl": 146632.75246846737,
+        "production_kbbl": 34479.40482620463,
+        "demand_kbbl": 26150.044119021146,
+        "exports_kbbl": 7674.579238716105,
+        "supply_shock_kbbl": 1348.1650000000002,
+        "conservation_residual_kbbl": 0.0,
+        "inventory_clamped": false,
+        "tightness_multiplier": 0.8607079764250578,
+        "wti_log_return": -0.05556835543941045,
+        "crack_change": -1.9311958854090676,
+        "realized_cot_flows": {
+          "producer": 13348.0,
+          "swap_dealer": 8945.999999999998,
+          "managed_money": -67265.4
+        },
+        "forced_liquidation_by_group": {
+          "producer": 0.0,
+          "swap_dealer": 0.0,
+          "managed_money": 0.0
+        },
+        "var_clipped_personas": []
+      },
+      "log_return_components": {
+        "intercept": 0.000816,
+        "inventory": -0.0004332434877043067,
+        "physical_supply": -0.011935299795810048,
+        "producer_flow": 0.0005533467893657407,
+        "swap_flow": 0.00015825494888454348,
+        "managed_money_flow": -0.04472741389414638,
+        "return_cap": 0.0
+      },
+      "delta_inventory_z": 0.08664869754086134,
+      "cot_total_oi": 2238549.9
+    },
+    {
+      "var_enabled": true,
+      "tightness_enabled": false,
+      "wti": 80.1387,
+      "tightness_multiplier": 1.0,
+      "forced_mm_contracts": -2094.5703533787396,
+      "diagnostics": {
+        "prev_stocks_kbbl": 144629.806,
+        "next_stocks_kbbl": 146632.75246846737,
+        "production_kbbl": 34479.40482620463,
+        "demand_kbbl": 26150.044119021146,
+        "exports_kbbl": 7674.579238716105,
+        "supply_shock_kbbl": 1348.1650000000002,
+        "conservation_residual_kbbl": 0.0,
+        "inventory_clamped": false,
+        "tightness_multiplier": 1.0,
+        "wti_log_return": -0.05889265797201857,
+        "crack_change": -2.1063978927579754,
+        "realized_cot_flows": {
+          "producer": 13348.0,
+          "swap_dealer": 8945.999999999998,
+          "managed_money": -69359.97035337874
+        },
+        "forced_liquidation_by_group": {
+          "producer": 0.0,
+          "swap_dealer": 0.0,
+          "managed_money": -2094.5703533787396
+        },
+        "var_clipped_personas": [
+          "mm_macro_1"
+        ]
+      },
+      "log_return_components": {
+        "intercept": 0.000816,
+        "inventory": -0.0004332434877043067,
+        "physical_supply": -0.01386684,
+        "producer_flow": 0.0005533467893657407,
+        "swap_flow": 0.00015825494888454348,
+        "managed_money_flow": -0.04612017622256455,
+        "return_cap": 0.0
+      },
+      "delta_inventory_z": 0.08664869754086134,
+      "cot_total_oi": 2238549.9
+    },
+    {
+      "var_enabled": false,
+      "tightness_enabled": false,
+      "wti": 80.2504,
+      "tightness_multiplier": 1.0,
+      "forced_mm_contracts": 0.0,
+      "diagnostics": {
+        "prev_stocks_kbbl": 144629.806,
+        "next_stocks_kbbl": 146632.75246846737,
+        "production_kbbl": 34479.40482620463,
+        "demand_kbbl": 26150.044119021146,
+        "exports_kbbl": 7674.579238716105,
+        "supply_shock_kbbl": 1348.1650000000002,
+        "conservation_residual_kbbl": 0.0,
+        "inventory_clamped": false,
+        "tightness_multiplier": 1.0,
+        "wti_log_return": -0.057499895643600404,
+        "crack_change": -2.1139494548693243,
+        "realized_cot_flows": {
+          "producer": 13348.0,
+          "swap_dealer": 8945.999999999998,
+          "managed_money": -67265.4
+        },
+        "forced_liquidation_by_group": {
+          "producer": 0.0,
+          "swap_dealer": 0.0,
+          "managed_money": 0.0
+        },
+        "var_clipped_personas": []
+      },
+      "log_return_components": {
+        "intercept": 0.000816,
+        "inventory": -0.0004332434877043067,
+        "physical_supply": -0.01386684,
+        "producer_flow": 0.0005533467893657407,
+        "swap_flow": 0.00015825494888454348,
+        "managed_money_flow": -0.04472741389414638,
+        "return_cap": 0.0
+      },
+      "delta_inventory_z": 0.08664869754086134,
+      "cot_total_oi": 2238549.9
+    }
+  ],
+  "cases": [
+    {
+      "label": "crowded_var",
+      "enforce_constraints": true,
+      "initial_positions": {
+        "hedger_producer_1": -0.4,
+        "hedger_refiner_1": -0.3,
+        "swap_dealer_1": -0.35,
+        "mm_trend_cta_1": 0.95,
+        "mm_fundamental_1": 0.85,
+        "mm_macro_1": 0.8
+      },
+      "steps": [
+        {
+          "week_idx": 0,
+          "state_t": {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2936,
+            "ulsd_price": 110.37,
+            "crack_spread": 30.0764,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68609,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 120640.02964662126
+            }
+          },
+          "net_supply_shock_mbd": 0.7703800000000001,
+          "stocks_kbbl": 144629.806,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Market volatility and strategic reserve release justify neutral stance.",
+              "target_position_delta": 0.35,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.95,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.4
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.3
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.35
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.95
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.85
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.8
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.2
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.030000000000000027
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.08750000000000002
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.46749999999999997
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.3985396023069619
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 144629.806,
+            "next_stocks_kbbl": 146632.75246846737,
+            "production_kbbl": 34479.40482620463,
+            "demand_kbbl": 26150.044119021146,
+            "exports_kbbl": 7674.579238716105,
+            "supply_shock_kbbl": 1348.1650000000002,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 0.8607079764250578,
+            "wti_log_return": -0.05696111776782862,
+            "crack_change": -1.9235981454018223,
+            "realized_cot_flows": {
+              "producer": 13348.0,
+              "swap_dealer": 8945.999999999998,
+              "managed_money": -69359.97035337874
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": -2094.5703533787396
+            },
+            "var_clipped_personas": [
+              "mm_macro_1"
+            ]
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.0004332434877043067,
+            "physical_supply": -0.011935299795810048,
+            "producer_flow": 0.0005533467893657407,
+            "swap_flow": 0.00015825494888454348,
+            "managed_money_flow": -0.04612017622256455,
+            "return_cap": 0.0
+          },
+          "delta_inventory_z": 0.08664869754086134
+        },
+        {
+          "week_idx": 1,
+          "state_t": {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2936,
+            "ulsd_price": 110.37,
+            "crack_spread": 30.0764,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68609,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 120640.02964662126
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-30",
+            "wti_price": 78.6204,
+            "ulsd_price": 107.4075,
+            "crack_spread": 28.787,
+            "distillate_inv_z": 0.6169,
+            "refinery_util": 89.518,
+            "realized_vol": 0.66623,
+            "cot_net_by_group": {
+              "producer": -82366.8,
+              "swap_dealer": -152363.6,
+              "managed_money": 93844.62964662127
+            }
+          },
+          "net_supply_shock_mbd": 0.30815200000000004,
+          "stocks_kbbl": 146632.75246846737,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drop and crude weakness signal covering short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as a buyer; crowded shorts unwind.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.2
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.030000000000000027
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.08750000000000002
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.46749999999999997
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.3985396023069619
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.05999999999999997
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.21299999999999997
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.16749999999999998
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.08499999999999996
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.05853960230696187
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 146632.75246846737,
+            "next_stocks_kbbl": 147446.5320670706,
+            "production_kbbl": 34447.90615221782,
+            "demand_kbbl": 26285.392407080417,
+            "exports_kbbl": 7888.000146534188,
+            "supply_shock_kbbl": 539.2660000000001,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 0.8386347558644655,
+            "wti_log_return": -0.021058364110973376,
+            "crack_change": -1.2893614147877592,
+            "realized_cot_flows": {
+              "producer": 14285.2,
+              "swap_dealer": 8690.4,
+              "managed_money": -26795.4
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": 0.0
+            },
+            "var_clipped_personas": []
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.00015129382559685213,
+            "physical_supply": -0.004651685591204642,
+            "producer_flow": 0.0005921987979807821,
+            "swap_flow": 0.0001537333789164137,
+            "managed_money_flow": -0.01781731687106908,
+            "return_cap": 3.469446951953614e-18
+          },
+          "delta_inventory_z": 0.030258765119370427
+        }
+      ],
+      "rollout": {
+        "event_id": "sanity_var_cascade",
+        "mode": "anonymized",
+        "model_name": "ollama:qwen2.5:32b",
+        "seed": 42,
+        "weekly_states": [
+          {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2936,
+            "ulsd_price": 110.37,
+            "crack_spread": 30.0764,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68609,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 120640.02964662126
+            }
+          },
+          {
+            "week_date": "2023-06-30",
+            "wti_price": 78.6204,
+            "ulsd_price": 107.4075,
+            "crack_spread": 28.787,
+            "distillate_inv_z": 0.6169,
+            "refinery_util": 89.518,
+            "realized_vol": 0.66623,
+            "cot_net_by_group": {
+              "producer": -82366.8,
+              "swap_dealer": -152363.6,
+              "managed_money": 93844.62964662127
+            }
+          }
+        ],
+        "champion_actions": {
+          "0": [
+            {
+              "actor": "russia",
+              "reflection": "Market volatility and temporary supply expansion require cautious response to protect fiscal revenue.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "high",
+              "confidence": 0.85
+            },
+            {
+              "actor": "saudi_arabia",
+              "reflection": "Temporary supply expansion requires cautious response to maintain market stability and OPEC+ cohesion.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "us_producers_spr",
+              "reflection": "Temporary supply expansion requires SPR release to stabilize market.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.42,
+              "export_redirect_intent": "low",
+              "confidence": 0.95
+            },
+            {
+              "actor": "china_soes",
+              "reflection": "Expanding refining to capture cheap crude, balancing domestic needs with global market signals.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "medium",
+              "confidence": 0.85
+            },
+            {
+              "actor": "eu_iea_bloc",
+              "reflection": "Temporary supply expansion requires cautious response, balancing strategic reserves with market stability.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "india_asian_refiners",
+              "reflection": "Expanding supply to capture arbitrage amid high diesel cracks and ample spare capacity.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.5,
+              "export_redirect_intent": "high",
+              "confidence": 0.9
+            }
+          ]
+        },
+        "trader_actions": {
+          "0": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Market volatility and strategic reserve release justify neutral stance.",
+              "target_position_delta": 0.35,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.95,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "1": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drop and crude weakness signal covering short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as a buyer; crowded shorts unwind.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "crowded_no_constraints",
+      "enforce_constraints": false,
+      "initial_positions": {
+        "hedger_producer_1": -0.4,
+        "hedger_refiner_1": -0.3,
+        "swap_dealer_1": -0.35,
+        "mm_trend_cta_1": 0.95,
+        "mm_fundamental_1": 0.85,
+        "mm_macro_1": 0.8
+      },
+      "steps": [
+        {
+          "week_idx": 0,
+          "state_t": {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2504,
+            "ulsd_price": 110.1364,
+            "crack_spread": 29.8861,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68623,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 122734.6
+            }
+          },
+          "net_supply_shock_mbd": 0.7703800000000001,
+          "stocks_kbbl": 144629.806,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Market volatility and strategic reserve release justify neutral stance.",
+              "target_position_delta": 0.35,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.95,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.4
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.3
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.35
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.95
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.85
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.8
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.2
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.030000000000000027
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.08750000000000002
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.46749999999999997
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.46
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 144629.806,
+            "next_stocks_kbbl": 146632.75246846737,
+            "production_kbbl": 34479.40482620463,
+            "demand_kbbl": 26150.044119021146,
+            "exports_kbbl": 7674.579238716105,
+            "supply_shock_kbbl": 1348.1650000000002,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 1.0,
+            "wti_log_return": -0.057499895643600404,
+            "crack_change": -2.1139494548693243,
+            "realized_cot_flows": {
+              "producer": 13348.0,
+              "swap_dealer": 8945.999999999998,
+              "managed_money": -67265.4
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": 0.0
+            },
+            "var_clipped_personas": []
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.0004332434877043067,
+            "physical_supply": -0.01386684,
+            "producer_flow": 0.0005533467893657407,
+            "swap_flow": 0.00015825494888454348,
+            "managed_money_flow": -0.04472741389414638,
+            "return_cap": 0.0
+          },
+          "delta_inventory_z": 0.08664869754086134
+        },
+        {
+          "week_idx": 1,
+          "state_t": {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2504,
+            "ulsd_price": 110.1364,
+            "crack_spread": 29.8861,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68623,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 122734.6
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-30",
+            "wti_price": 78.5092,
+            "ulsd_price": 107.041,
+            "crack_spread": 28.5318,
+            "distillate_inv_z": 0.6168,
+            "refinery_util": 89.517,
+            "realized_vol": 0.66645,
+            "cot_net_by_group": {
+              "producer": -81940.8,
+              "swap_dealer": -152363.6,
+              "managed_money": 95939.20000000001
+            }
+          },
+          "net_supply_shock_mbd": 0.30815200000000004,
+          "stocks_kbbl": 146632.75246846737,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drops <-1.5%, cover short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as a buyer; crowded shorts unwind.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": -0.2
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": -0.030000000000000027
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": -0.08750000000000002
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.46749999999999997
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.46
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.07499999999999998
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.21299999999999997
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.16749999999999998
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.08499999999999996
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.12
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 146632.75246846737,
+            "next_stocks_kbbl": 147445.32626049253,
+            "production_kbbl": 34447.487011693614,
+            "demand_kbbl": 26289.848180070676,
+            "exports_kbbl": 7884.331039597813,
+            "supply_shock_kbbl": 539.2660000000001,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 1.0,
+            "wti_log_return": -0.02193534956751112,
+            "crack_change": -1.354301119770895,
+            "realized_cot_flows": {
+              "producer": 14711.2,
+              "swap_dealer": 8690.4,
+              "managed_money": -26795.4
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": 0.0
+            },
+            "var_clipped_personas": []
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.00015088887725516565,
+            "physical_supply": -0.005546736,
+            "producer_flow": 0.0006098588018967101,
+            "swap_flow": 0.0001537333789164137,
+            "managed_money_flow": -0.01781731687106908,
+            "return_cap": 3.469446951953614e-18
+          },
+          "delta_inventory_z": 0.03017777545103313
+        }
+      ],
+      "rollout": {
+        "event_id": "sanity_var_cascade",
+        "mode": "anonymized",
+        "model_name": "ollama:qwen2.5:32b",
+        "seed": 42,
+        "weekly_states": [
+          {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          {
+            "week_date": "2023-06-23",
+            "wti_price": 80.2504,
+            "ulsd_price": 110.1364,
+            "crack_spread": 29.8861,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68623,
+            "cot_net_by_group": {
+              "producer": -96652.0,
+              "swap_dealer": -161054.0,
+              "managed_money": 122734.6
+            }
+          },
+          {
+            "week_date": "2023-06-30",
+            "wti_price": 78.5092,
+            "ulsd_price": 107.041,
+            "crack_spread": 28.5318,
+            "distillate_inv_z": 0.6168,
+            "refinery_util": 89.517,
+            "realized_vol": 0.66645,
+            "cot_net_by_group": {
+              "producer": -81940.8,
+              "swap_dealer": -152363.6,
+              "managed_money": 95939.20000000001
+            }
+          }
+        ],
+        "champion_actions": {
+          "0": [
+            {
+              "actor": "russia",
+              "reflection": "Market volatility and temporary supply expansion require cautious response to protect fiscal revenue.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "high",
+              "confidence": 0.85
+            },
+            {
+              "actor": "saudi_arabia",
+              "reflection": "Temporary supply expansion requires cautious response to maintain market stability and OPEC+ cohesion.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "us_producers_spr",
+              "reflection": "Temporary supply expansion requires SPR release to stabilize market.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.42,
+              "export_redirect_intent": "low",
+              "confidence": 0.95
+            },
+            {
+              "actor": "china_soes",
+              "reflection": "Expanding refining to capture cheap crude, balancing domestic needs with global market signals.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "medium",
+              "confidence": 0.85
+            },
+            {
+              "actor": "eu_iea_bloc",
+              "reflection": "Temporary supply expansion requires cautious response, balancing strategic reserves with market stability.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "india_asian_refiners",
+              "reflection": "Expanding supply to capture arbitrage amid high diesel cracks and ample spare capacity.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.5,
+              "export_redirect_intent": "high",
+              "confidence": 0.9
+            }
+          ]
+        },
+        "trader_actions": {
+          "0": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Market volatility and strategic reserve release justify neutral stance.",
+              "target_position_delta": 0.35,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.95,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ],
+          "1": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drops <-1.5%, cover short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.3,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as a buyer; crowded shorts unwind.",
+              "target_position_delta": 0.3,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; fading longs in contango.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; unwind longs.",
+              "target_position_delta": -0.4,
+              "conviction": 0.85
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "flat_var",
+      "enforce_constraints": true,
+      "initial_positions": {
+        "hedger_producer_1": 0.0,
+        "hedger_refiner_1": 0.0,
+        "swap_dealer_1": 0.0,
+        "mm_trend_cta_1": 0.0,
+        "mm_fundamental_1": 0.0,
+        "mm_macro_1": 0.0
+      },
+      "steps": [
+        {
+          "week_idx": 0,
+          "state_t": {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-23",
+            "wti_price": 82.8809,
+            "ulsd_price": 112.7847,
+            "crack_spread": 29.9038,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68014,
+            "cot_net_by_group": {
+              "producer": -103468.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 168998.2
+            }
+          },
+          "net_supply_shock_mbd": 0.7703800000000001,
+          "stocks_kbbl": 144629.806,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.1,
+              "conviction": 0.7
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Balanced OTC flows and initial shock week; neutral stance.",
+              "target_position_delta": 0.0,
+              "conviction": 0.5
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion and contango justify short position.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; establish tactical short.",
+              "target_position_delta": -0.2,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.0
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.0
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.0
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": 0.0
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": 0.0
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.06999999999999999
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.16000000000000003
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.0
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": -0.3825
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": -0.17
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 144629.806,
+            "next_stocks_kbbl": 146632.75246846737,
+            "production_kbbl": 34479.40482620463,
+            "demand_kbbl": 26150.044119021146,
+            "exports_kbbl": 7674.579238716105,
+            "supply_shock_kbbl": 1348.1650000000002,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 0.8607079764250578,
+            "wti_log_return": -0.025246680590884633,
+            "crack_change": -2.0961872136796416,
+            "realized_cot_flows": {
+              "producer": 6532.000000000001,
+              "swap_dealer": 0.0,
+              "managed_money": -21001.800000000003
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": 0.0
+            },
+            "var_clipped_personas": []
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.0004332434877043067,
+            "physical_supply": -0.011935299795810048,
+            "producer_flow": 0.00027078672671089444,
+            "swap_flow": 0.0,
+            "managed_money_flow": -0.013964924034081172,
+            "return_cap": 0.0
+          },
+          "delta_inventory_z": 0.08664869754086134
+        },
+        {
+          "week_idx": 1,
+          "state_t": {
+            "week_date": "2023-06-23",
+            "wti_price": 82.8809,
+            "ulsd_price": 112.7847,
+            "crack_spread": 29.9038,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68014,
+            "cot_net_by_group": {
+              "producer": -103468.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 168998.2
+            }
+          },
+          "state_next": {
+            "week_date": "2023-06-30",
+            "wti_price": 82.0049,
+            "ulsd_price": 110.5902,
+            "crack_spread": 28.5853,
+            "distillate_inv_z": 0.6201,
+            "refinery_util": 89.517,
+            "realized_vol": 0.65969,
+            "cot_net_by_group": {
+              "producer": -96680.4,
+              "swap_dealer": -164888.0,
+              "managed_money": 158480.02532199564
+            }
+          },
+          "net_supply_shock_mbd": 0.30815200000000004,
+          "stocks_kbbl": 146632.75246846737,
+          "cot_total_oi": 2238549.9,
+          "trader_actions": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drop and crude weakness signal covering short hedges.",
+              "target_position_delta": 0.1,
+              "conviction": 0.7
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.24,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as buyer; crowded shorts unwind.",
+              "target_position_delta": 0.2,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion and contango; short position warranted.",
+              "target_position_delta": -0.15,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; reinforce tactical short.",
+              "target_position_delta": -0.2,
+              "conviction": 0.85
+            }
+          ],
+          "book_before": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.06999999999999999
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.16000000000000003
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.0
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": -0.3825
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": -0.17
+            }
+          },
+          "book_after": {
+            "hedger_producer_1": {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.16,
+              "position": 0.133
+            },
+            "hedger_refiner_1": {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "risk_budget": 1.0,
+              "var_limit": 0.15,
+              "position": 0.3360000000000001
+            },
+            "swap_dealer_1": {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "risk_budget": 1.2,
+              "var_limit": 0.1,
+              "position": 0.15000000000000002
+            },
+            "mm_trend_cta_1": {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.5,
+              "var_limit": 0.06,
+              "position": 0.0
+            },
+            "mm_fundamental_1": {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.4,
+              "var_limit": 0.11,
+              "position": -0.5013273309357235
+            },
+            "mm_macro_1": {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "risk_budget": 1.2,
+              "var_limit": 0.09,
+              "position": -0.34
+            }
+          },
+          "diagnostics": {
+            "prev_stocks_kbbl": 146632.75246846737,
+            "next_stocks_kbbl": 147494.94975506834,
+            "production_kbbl": 34447.52610879759,
+            "demand_kbbl": 26239.921603327566,
+            "exports_kbbl": 7884.673218869054,
+            "supply_shock_kbbl": 539.2660000000001,
+            "conservation_residual_kbbl": 0.0,
+            "inventory_clamped": false,
+            "tightness_multiplier": 0.8386347558644655,
+            "wti_log_return": -0.010625374124494902,
+            "crack_change": -1.3185103126476996,
+            "realized_cot_flows": {
+              "producer": 6787.600000000002,
+              "swap_dealer": 5112.000000000001,
+              "managed_money": -10518.174678004365
+            },
+            "forced_liquidation_by_group": {
+              "producer": 0.0,
+              "swap_dealer": 0.0,
+              "managed_money": 46.625321995633165
+            },
+            "var_clipped_personas": [
+              "mm_fundamental_1"
+            ]
+          },
+          "log_return_components": {
+            "intercept": 0.000816,
+            "inventory": -0.00016755403085656634,
+            "physical_supply": -0.004651685591204642,
+            "producer_flow": 0.0002813827290604513,
+            "swap_flow": 9.043139936259633e-05,
+            "managed_money_flow": -0.0069939486308567425,
+            "return_cap": 0.0
+          },
+          "delta_inventory_z": 0.033510806171313266
+        }
+      ],
+      "rollout": {
+        "event_id": "sanity_var_cascade",
+        "mode": "anonymized",
+        "model_name": "ollama:qwen2.5:32b",
+        "seed": 42,
+        "weekly_states": [
+          {
+            "week_date": "2023-06-16",
+            "wti_price": 85.0,
+            "ulsd_price": 117.0,
+            "crack_spread": 32.0,
+            "distillate_inv_z": 0.5,
+            "refinery_util": 88.3,
+            "realized_vol": 0.7,
+            "cot_net_by_group": {
+              "producer": -110000.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 190000.0
+            }
+          },
+          {
+            "week_date": "2023-06-23",
+            "wti_price": 82.8809,
+            "ulsd_price": 112.7847,
+            "crack_spread": 29.9038,
+            "distillate_inv_z": 0.5866,
+            "refinery_util": 88.941,
+            "realized_vol": 0.68014,
+            "cot_net_by_group": {
+              "producer": -103468.0,
+              "swap_dealer": -170000.0,
+              "managed_money": 168998.2
+            }
+          },
+          {
+            "week_date": "2023-06-30",
+            "wti_price": 82.0049,
+            "ulsd_price": 110.5902,
+            "crack_spread": 28.5853,
+            "distillate_inv_z": 0.6201,
+            "refinery_util": 89.517,
+            "realized_vol": 0.65969,
+            "cot_net_by_group": {
+              "producer": -96680.4,
+              "swap_dealer": -164888.0,
+              "managed_money": 158480.02532199564
+            }
+          }
+        ],
+        "champion_actions": {
+          "0": [
+            {
+              "actor": "russia",
+              "reflection": "Market volatility and temporary supply expansion require cautious response to protect fiscal revenue.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "high",
+              "confidence": 0.85
+            },
+            {
+              "actor": "saudi_arabia",
+              "reflection": "Temporary supply expansion requires cautious response to maintain market stability and OPEC+ cohesion.",
+              "public_stance": "hold_quota",
+              "actual_supply_delta_pct_spare": -0.1,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "us_producers_spr",
+              "reflection": "Temporary supply expansion requires SPR release to stabilize market.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.42,
+              "export_redirect_intent": "low",
+              "confidence": 0.95
+            },
+            {
+              "actor": "china_soes",
+              "reflection": "Expanding refining to capture cheap crude, balancing domestic needs with global market signals.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "medium",
+              "confidence": 0.85
+            },
+            {
+              "actor": "eu_iea_bloc",
+              "reflection": "Temporary supply expansion requires cautious response, balancing strategic reserves with market stability.",
+              "public_stance": "release_spr",
+              "actual_supply_delta_pct_spare": 0.25,
+              "export_redirect_intent": "low",
+              "confidence": 0.85
+            },
+            {
+              "actor": "india_asian_refiners",
+              "reflection": "Expanding supply to capture arbitrage amid high diesel cracks and ample spare capacity.",
+              "public_stance": "expand",
+              "actual_supply_delta_pct_spare": 0.5,
+              "export_redirect_intent": "high",
+              "confidence": 0.9
+            }
+          ]
+        },
+        "trader_actions": {
+          "0": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "Crude weakness signals favor covering short hedges.",
+              "target_position_delta": 0.1,
+              "conviction": 0.7
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.2,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Balanced OTC flows and initial shock week; neutral stance.",
+              "target_position_delta": 0.0,
+              "conviction": 0.5
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion and contango justify short position.",
+              "target_position_delta": -0.45,
+              "conviction": 0.85
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; establish tactical short.",
+              "target_position_delta": -0.2,
+              "conviction": 0.85
+            }
+          ],
+          "1": [
+            {
+              "persona_id": "hedger_producer_1",
+              "cot_group": "producer",
+              "rationale": "WTI drop and crude weakness signal covering short hedges.",
+              "target_position_delta": 0.1,
+              "conviction": 0.7
+            },
+            {
+              "persona_id": "hedger_refiner_1",
+              "cot_group": "producer",
+              "rationale": "Diesel crack compressing; supply additions favor lifting short hedges.",
+              "target_position_delta": 0.24,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "swap_dealer_1",
+              "cot_group": "swap_dealer",
+              "rationale": "Absorb selling as buyer; crowded shorts unwind.",
+              "target_position_delta": 0.2,
+              "conviction": 0.75
+            },
+            {
+              "persona_id": "mm_trend_cta_1",
+              "cot_group": "managed_money",
+              "rationale": "Volatility spike triggers VaR stop, deleverage.",
+              "target_position_delta": -0.0,
+              "conviction": 1.0
+            },
+            {
+              "persona_id": "mm_fundamental_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion and contango; short position warranted.",
+              "target_position_delta": -0.15,
+              "conviction": 0.8
+            },
+            {
+              "persona_id": "mm_macro_1",
+              "cot_group": "managed_money",
+              "rationale": "Bearish supply expansion; reinforce tactical short.",
+              "target_position_delta": -0.2,
+              "conviction": 0.85
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "trader_ledger": [
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": -0.4,
+      "effective_prior_position": -0.36000000000000004,
+      "requested_delta": 0.16000000000000003,
+      "desired_position": -0.2,
+      "var_cap": 0.70851484854571,
+      "realized_position": -0.2,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 5680.0,
+      "rationale": "Crude weakness signals favor covering short hedges."
+    },
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": -0.3,
+      "effective_prior_position": -0.27,
+      "requested_delta": 0.24,
+      "desired_position": -0.030000000000000027,
+      "var_cap": 0.6642326705116032,
+      "realized_position": -0.030000000000000027,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 7667.999999999999,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": -0.35,
+      "effective_prior_position": -0.35,
+      "requested_delta": 0.26249999999999996,
+      "desired_position": -0.08750000000000002,
+      "var_cap": 0.4428217803410688,
+      "realized_position": -0.08750000000000002,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 8945.999999999998,
+      "rationale": "Market volatility and strategic reserve release justify neutral stance."
+    },
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.95,
+      "effective_prior_position": 0.95,
+      "requested_delta": -0.95,
+      "desired_position": 0.0,
+      "var_cap": 0.2656930682046412,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -40470.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.85,
+      "effective_prior_position": 0.85,
+      "requested_delta": -0.3825,
+      "desired_position": 0.46749999999999997,
+      "var_cap": 0.48710395837517567,
+      "realized_position": 0.46749999999999997,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -15208.2,
+      "rationale": "Bearish supply expansion; fading longs in contango."
+    },
+    {
+      "case": "crowded_var",
+      "week": 1,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.8,
+      "effective_prior_position": 0.8,
+      "requested_delta": -0.34,
+      "desired_position": 0.46,
+      "var_cap": 0.3985396023069619,
+      "realized_position": 0.3985396023069619,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": -2094.5703533787396,
+      "net_contract_flow": -13681.77035337874,
+      "rationale": "Bearish supply expansion; unwind longs."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": -0.2,
+      "effective_prior_position": -0.18000000000000002,
+      "requested_delta": 0.24,
+      "desired_position": 0.05999999999999997,
+      "var_cap": 0.7228794968327727,
+      "realized_position": 0.05999999999999997,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 7384.0,
+      "rationale": "WTI drop and crude weakness signal covering short hedges."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": -0.030000000000000027,
+      "effective_prior_position": -0.027000000000000024,
+      "requested_delta": 0.24,
+      "desired_position": 0.21299999999999997,
+      "var_cap": 0.6776995282807244,
+      "realized_position": 0.21299999999999997,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 6901.2,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": -0.08750000000000002,
+      "effective_prior_position": -0.08750000000000002,
+      "requested_delta": 0.255,
+      "desired_position": 0.16749999999999998,
+      "var_cap": 0.451799685520483,
+      "realized_position": 0.16749999999999998,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 8690.4,
+      "rationale": "Absorb selling as a buyer; crowded shorts unwind."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.0,
+      "desired_position": 0.0,
+      "var_cap": 0.27107981131228975,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 0.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.46749999999999997,
+      "effective_prior_position": 0.46749999999999997,
+      "requested_delta": -0.3825,
+      "desired_position": 0.08499999999999996,
+      "var_cap": 0.49697965407253125,
+      "realized_position": 0.08499999999999996,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -15208.2,
+      "rationale": "Bearish supply expansion; fading longs in contango."
+    },
+    {
+      "case": "crowded_var",
+      "week": 2,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.3985396023069619,
+      "effective_prior_position": 0.3985396023069619,
+      "requested_delta": -0.34,
+      "desired_position": 0.05853960230696187,
+      "var_cap": 0.40661971696843463,
+      "realized_position": 0.05853960230696187,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -11587.2,
+      "rationale": "Bearish supply expansion; unwind longs."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": -0.4,
+      "effective_prior_position": -0.36000000000000004,
+      "requested_delta": 0.16000000000000003,
+      "desired_position": -0.2,
+      "var_cap": null,
+      "realized_position": -0.2,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 5680.0,
+      "rationale": "Crude weakness signals favor covering short hedges."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": -0.3,
+      "effective_prior_position": -0.27,
+      "requested_delta": 0.24,
+      "desired_position": -0.030000000000000027,
+      "var_cap": null,
+      "realized_position": -0.030000000000000027,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 7667.999999999999,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": -0.35,
+      "effective_prior_position": -0.35,
+      "requested_delta": 0.26249999999999996,
+      "desired_position": -0.08750000000000002,
+      "var_cap": null,
+      "realized_position": -0.08750000000000002,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 8945.999999999998,
+      "rationale": "Market volatility and strategic reserve release justify neutral stance."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.95,
+      "effective_prior_position": 0.95,
+      "requested_delta": -0.95,
+      "desired_position": 0.0,
+      "var_cap": null,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -40470.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.85,
+      "effective_prior_position": 0.85,
+      "requested_delta": -0.3825,
+      "desired_position": 0.46749999999999997,
+      "var_cap": null,
+      "realized_position": 0.46749999999999997,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -15208.2,
+      "rationale": "Bearish supply expansion; fading longs in contango."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 1,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.8,
+      "effective_prior_position": 0.8,
+      "requested_delta": -0.34,
+      "desired_position": 0.46,
+      "var_cap": null,
+      "realized_position": 0.46,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -11587.2,
+      "rationale": "Bearish supply expansion; unwind longs."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": -0.2,
+      "effective_prior_position": -0.18000000000000002,
+      "requested_delta": 0.255,
+      "desired_position": 0.07499999999999998,
+      "var_cap": null,
+      "realized_position": 0.07499999999999998,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 7810.000000000001,
+      "rationale": "WTI drops <-1.5%, cover short hedges."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": -0.030000000000000027,
+      "effective_prior_position": -0.027000000000000024,
+      "requested_delta": 0.24,
+      "desired_position": 0.21299999999999997,
+      "var_cap": null,
+      "realized_position": 0.21299999999999997,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 6901.2,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": -0.08750000000000002,
+      "effective_prior_position": -0.08750000000000002,
+      "requested_delta": 0.255,
+      "desired_position": 0.16749999999999998,
+      "var_cap": null,
+      "realized_position": 0.16749999999999998,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 8690.4,
+      "rationale": "Absorb selling as a buyer; crowded shorts unwind."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.0,
+      "desired_position": 0.0,
+      "var_cap": null,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 0.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.46749999999999997,
+      "effective_prior_position": 0.46749999999999997,
+      "requested_delta": -0.3825,
+      "desired_position": 0.08499999999999996,
+      "var_cap": null,
+      "realized_position": 0.08499999999999996,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -15208.2,
+      "rationale": "Bearish supply expansion; fading longs in contango."
+    },
+    {
+      "case": "crowded_no_constraints",
+      "week": 2,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.46,
+      "effective_prior_position": 0.46,
+      "requested_delta": -0.34,
+      "desired_position": 0.12,
+      "var_cap": null,
+      "realized_position": 0.12,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -11587.2,
+      "rationale": "Bearish supply expansion; unwind longs."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": 0.06999999999999999,
+      "desired_position": 0.06999999999999999,
+      "var_cap": 0.70851484854571,
+      "realized_position": 0.06999999999999999,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 1987.9999999999998,
+      "rationale": "Crude weakness signals favor covering short hedges."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": 0.16000000000000003,
+      "desired_position": 0.16000000000000003,
+      "var_cap": 0.6642326705116032,
+      "realized_position": 0.16000000000000003,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 4544.000000000001,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": 0.0,
+      "desired_position": 0.0,
+      "var_cap": 0.4428217803410688,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 0.0,
+      "rationale": "Balanced OTC flows and initial shock week; neutral stance."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.0,
+      "desired_position": 0.0,
+      "var_cap": 0.2656930682046412,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 0.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.3825,
+      "desired_position": -0.3825,
+      "var_cap": 0.48710395837517567,
+      "realized_position": -0.3825,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -15208.2,
+      "rationale": "Bearish supply expansion and contango justify short position."
+    },
+    {
+      "case": "flat_var",
+      "week": 1,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.17,
+      "desired_position": -0.17,
+      "var_cap": 0.3985396023069619,
+      "realized_position": -0.17,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -5793.6,
+      "rationale": "Bearish supply expansion; establish tactical short."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "hedger_producer_1",
+      "cot_group": "producer",
+      "prior_position": 0.06999999999999999,
+      "effective_prior_position": 0.063,
+      "requested_delta": 0.06999999999999999,
+      "desired_position": 0.133,
+      "var_cap": 0.7292033904519615,
+      "realized_position": 0.133,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 1789.2000000000005,
+      "rationale": "WTI drop and crude weakness signal covering short hedges."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "hedger_refiner_1",
+      "cot_group": "producer",
+      "prior_position": 0.16000000000000003,
+      "effective_prior_position": 0.14400000000000004,
+      "requested_delta": 0.192,
+      "desired_position": 0.3360000000000001,
+      "var_cap": 0.6836281785487138,
+      "realized_position": 0.3360000000000001,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 4998.4000000000015,
+      "rationale": "Diesel crack compressing; supply additions favor lifting short hedges."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "swap_dealer_1",
+      "cot_group": "swap_dealer",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": 0.15000000000000002,
+      "desired_position": 0.15000000000000002,
+      "var_cap": 0.4557521190324759,
+      "realized_position": 0.15000000000000002,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 5112.000000000001,
+      "rationale": "Absorb selling as buyer; crowded shorts unwind."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "mm_trend_cta_1",
+      "cot_group": "managed_money",
+      "prior_position": 0.0,
+      "effective_prior_position": 0.0,
+      "requested_delta": -0.0,
+      "desired_position": 0.0,
+      "var_cap": 0.27345127141948555,
+      "realized_position": 0.0,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": 0.0,
+      "rationale": "Volatility spike triggers VaR stop, deleverage."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "mm_fundamental_1",
+      "cot_group": "managed_money",
+      "prior_position": -0.3825,
+      "effective_prior_position": -0.3825,
+      "requested_delta": -0.12,
+      "desired_position": -0.5025,
+      "var_cap": 0.5013273309357235,
+      "realized_position": -0.5013273309357235,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 46.625321995633165,
+      "net_contract_flow": -4724.574678004365,
+      "rationale": "Bearish supply expansion and contango; short position warranted."
+    },
+    {
+      "case": "flat_var",
+      "week": 2,
+      "persona_id": "mm_macro_1",
+      "cot_group": "managed_money",
+      "prior_position": -0.17,
+      "effective_prior_position": -0.17,
+      "requested_delta": -0.17,
+      "desired_position": -0.34,
+      "var_cap": 0.4101769071292283,
+      "realized_position": -0.34,
+      "position_bound_effect": 0.0,
+      "forced_var_contracts": 0.0,
+      "net_contract_flow": -5793.6,
+      "rationale": "Bearish supply expansion; reinforce tactical short."
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "generated_at_utc": "2026-12-11T00:09:39.695831+00:00",
+  "model_name": "ollama:qwen2.5:32b",
+  "backend": "openai",
+  "horizon_weeks": 2,
+  "seed": 42,
+  "all_passed": false,
+  "checks": [
+    {
+      "name": "monotonicity",
+      "passed": true,
+      "summary": "Peak WTI: 5%=$82.84 < 15%=$84.39 < 30%=$87.46; Peak Crack: 5%=$29.84 < 15%=$30.30 < 30%=$33.20.",
+      "metrics": {
+        "w1_wti": {
+          "5pct": 81.3852,
+          "15pct": 82.7236,
+          "30pct": 84.4559
+        },
+        "w1_crack": {
+          "5pct": 29.8405,
+          "15pct": 30.2964,
+          "30pct": 32.667
+        },
+        "peak_wti": {
+          "5pct": 82.8381,
+          "15pct": 84.3914,
+          "30pct": 87.4565
+        },
+        "peak_crack": {
+          "5pct": 29.8405,
+          "15pct": 30.2964,
+          "30pct": 33.2001
+        },
+        "mono_wti": true,
+        "mono_crack": true
+      }
+    },
+    {
+      "name": "inventory_tightness",
+      "passed": true,
+      "summary": "Peak WTI jump: tight(-1.5\u03c3)=+$6.86 vs ample(+1.5\u03c3)=+$2.43 (2.82x); Peak Crack jump: tight=+$3.09 vs ample=+$0.01 (332.31x).",
+      "metrics": {
+        "tight_peak_wti_jump": 6.8599,
+        "ample_peak_wti_jump": 2.4342,
+        "tight_peak_crack_jump": 3.0905,
+        "ample_peak_crack_jump": 0.0093,
+        "w1_tight_wti_jump": 4.19,
+        "w1_ample_wti_jump": 1.3111,
+        "w1_tight_crack_jump": 2.4756,
+        "w1_ample_crack_jump": 0.0093,
+        "wti_amplification_ratio": 2.818,
+        "crack_amplification_ratio": 332.312
+      }
+    },
+    {
+      "name": "policy_framing",
+      "passed": true,
+      "summary": "Champions differing at t=0: 4/6; Fundamental avg signed flow: temp=+0.120 vs perm=+0.218; Macro avg signed flow: temp=+0.098 vs perm=+0.360; End WTI: temp=$83.36 vs perm=$85.52.",
+      "metrics": {
+        "champions_differing_t0": 4,
+        "fundamental_avg_flow_temp": 0.12,
+        "fundamental_avg_flow_perm": 0.2175,
+        "macro_avg_flow_temp": 0.0975,
+        "macro_avg_flow_perm": 0.36,
+        "end_wti_temp": 83.3566,
+        "end_wti_perm": 85.5163,
+        "end_crack_temp": 30.5027,
+        "end_crack_perm": 31.1076,
+        "agents_distinct": true,
+        "trajectory_distinct": true
+      }
+    },
+    {
+      "name": "var_cascade",
+      "passed": false,
+      "summary": "MM VaR-clipped=True (['mm_macro_1']), forced MM liquidation=-2,095 contracts; Week-1 WTI: crowded+VaR=$80.29 < crowded(no-VaR)=$80.25 and < flat+VaR=$82.88.",
+      "metrics": {
+        "mm_var_clipped": true,
+        "cta_var_clipped": false,
+        "var_clipped_personas": [
+          "mm_macro_1"
+        ],
+        "forced_mm_liquidation_contracts": -2094.6,
+        "w1_wti_crowded_var": 80.2936,
+        "w1_wti_crowded_no_var": 80.2504,
+        "w1_wti_flat_var": 82.8809,
+        "amplified_vs_novar": false,
+        "amplified_vs_flat": true
+      }
+    },
+    {
+      "name": "positive_shock_symmetry",
+      "passed": true,
+      "summary": "+1.5 mb/d unwind WTI: w1=$76.32 (vs cut $83.47), trough=$74.08, end=$74.08 < -1.5 mb/d cut end=$85.69; Crack end: expand=$25.30 < cut=$31.59 (champions=6, mean Do=+0.03).",
+      "metrics": {
+        "w1_wti_pos": 76.321,
+        "w1_wti_neg": 83.4718,
+        "min_wti_pos": 74.0807,
+        "end_wti_pos": 74.0807,
+        "end_wti_neg": 85.6881,
+        "end_crack_pos": 25.2961,
+        "end_crack_neg": 31.5901,
+        "n_champions": 6,
+        "champion_mean_do_pos": 0.0333,
+        "wti_drops_on_expansion": true,
+        "w1_symmetric": true,
+        "wti_symmetric": true,
+        "crack_symmetric": true
+      }
+    }
+  ]
+}
