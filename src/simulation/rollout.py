@@ -23,7 +23,7 @@ from dataclasses import asdict
 from datetime import date
 import math
 from pathlib import Path
-from typing import Any, Literal, Mapping, Sequence
+from typing import Any, Callable, Literal, Mapping, Sequence
 
 import pandas as pd
 import yaml
@@ -34,6 +34,7 @@ from src.agents.champions import (
     ChampionAgentPopulation,
     compute_export_redirect_mitigation,
     compute_incremental_champion_supply_delta_mbd,
+    latest_spare_capacity_mbd,
     load_champion_dossiers,
     should_trigger_champions,
 )
@@ -165,6 +166,7 @@ def run_rollout(
     champion_supply_scale: float | None = None,
     max_workers: int | None = None,
     log_path: Path | str | None = None,
+    on_step: Callable[[dict[str, Any]], None] | None = None,
 ) -> RolloutResult:
     """Execute a coupled multi-week world-model rollout (Layer 2A -> Layer 2B -> Layer 1)."""
     params = engine_params or (
@@ -321,7 +323,15 @@ def run_rollout(
             )
             weekly_states.append(next_state)
 
-            if log_file is not None:
+            if log_file is not None or on_step is not None:
+                champ_payload = []
+                for a in week_champ_actions:
+                    spare_mbd = latest_spare_capacity_mbd(dossiers.get(a.actor))
+                    d = a.model_dump(mode="json")
+                    d["spare_capacity_mbd"] = round(spare_mbd, 3)
+                    d["actual_supply_delta_mbd"] = round(a.actual_supply_delta_pct_spare * spare_mbd, 4)
+                    champ_payload.append(d)
+
                 record: dict[str, Any] = {
                     "event_id": event.event_id,
                     "mode": mode,
@@ -331,14 +341,29 @@ def run_rollout(
                     "use_dossiers": use_dossiers,
                     "enforce_constraints": enforce_constraints,
                     "net_supply_shock_mbd": round(net_supply_shock_mbd, 4),
+                    "policy_impulse_mbd": round(policy_impulse_mbd, 4),
+                    "champion_impulse_mbd": round(champ_impulse_mbd, 4),
+                    "active_redirect_mitigation": round(active_redirect_mitigation, 4),
                     "state_t": current_state.model_dump(mode="json"),
                     "state_next": next_state.model_dump(mode="json"),
-                    "champion_actions": [a.model_dump(mode="json") for a in week_champ_actions],
+                    "champion_actions": champ_payload,
                     "trader_actions": [a.model_dump(mode="json") for a in week_trader_actions],
+                    "trader_positions_prev": {k: round(float(v), 4) for k, v in positions_snapshot.items()},
+                    "trader_positions_next": {
+                        pid: round(float(entry.position), 4) for pid, entry in engine.trader_book.items()
+                    },
                     "diagnostics": asdict(diag),
+                    "llm_stats": {
+                        "api_calls": llm_client.stats.api_calls,
+                        "cache_hits": llm_client.stats.cache_hits,
+                        "cache_misses": llm_client.stats.cache_misses,
+                    },
                 }
-                log_file.write(json.dumps(record) + "\n")
-                log_file.flush()
+                if log_file is not None:
+                    log_file.write(json.dumps(record) + "\n")
+                    log_file.flush()
+                if on_step is not None:
+                    on_step(record)
 
             champ_tag = f" | champions={len(week_champ_actions)}" if week_champ_actions else ""
             logger.info(
