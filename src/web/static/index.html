@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Energy World Model — Simulation Copilot</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M3 17L9 11L13 15L21 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21" cy="6" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <span class="brand-title">Energy World Model</span>
+      </div>
+
+      <div class="topbar-right">
+        <label class="header-select" title="Choose simulation engine">
+          <span class="status-dot" id="modelStatusDot"></span>
+          <select id="modelSelect"></select>
+        </label>
+
+        <label class="header-select" title="Load a historical benchmark or stress test">
+          <select id="presetSelect">
+            <option value="">Historical Events…</option>
+          </select>
+        </label>
+
+        <button type="button" class="btn-subtle" id="ucbModalBtn" title="Top automated stress-test scenarios">
+          Stress Tests
+        </button>
+
+        <label class="anon-toggle" title="Mask country names and index prices to 100">
+          <input type="checkbox" id="anonCheckbox" />
+          <span>Anonymize</span>
+        </label>
+      </div>
+    </header>
+
+    <!-- Clean Split Workspace -->
+    <main class="workspace">
+      <!-- Left: Conversational Copilot -->
+      <section class="chat-pane" aria-label="Scenario Copilot">
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <div class="starter-chips" id="quickPrompts">
+          <button type="button" class="prompt-chip" data-prompt="What happens if OPEC+ permanently unwinds 2.0 mb/d while funds are crowded long?">
+            OPEC+ unwinds 2 mb/d (crowded market)
+          </button>
+          <button type="button" class="prompt-chip" data-prompt="Strait of Hormuz disruption cuts 2.5 mb/d for 4 weeks with tight inventories.">
+            Hormuz disruption (-2.5 mb/d)
+          </button>
+          <button type="button" class="prompt-chip" data-prompt="US and IEA coordinate a temporary 1.0 mb/d strategic reserve release for 6 weeks.">
+            US &amp; IEA reserve release (+1 mb/d)
+          </button>
+        </div>
+
+        <!-- Branch banner (only visible when forking from a week) -->
+        <div class="branch-banner hidden" id="branchBanner">
+          <span id="branchBannerLabel">What-if branch from Week 3</span>
+          <button type="button" class="icon-btn" id="cancelBranchBtn" title="Cancel branch">✕</button>
+        </div>
+
+        <form class="chat-composer" id="chatForm">
+          <div class="composer-box">
+            <textarea
+              id="chatInput"
+              rows="2"
+              placeholder="Ask a what-if scenario (e.g. 'What if OPEC+ cuts 2 mb/d permanently?')…"
+            ></textarea>
+            <button type="submit" class="send-btn" id="sendBtn" title="Simulate">
+              ↑
+            </button>
+          </div>
+          <div class="composer-hint">
+            <span id="liveBaselineHint">Loading latest oil market baseline…</span>
+            <button type="button" class="link-btn" id="clearChatBtn">New chat</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Right: Calm, Spacious Simulation Canvas -->
+      <section class="canvas-pane" aria-label="Simulation Results">
+        <!-- Empty state -->
+        <div class="canvas-empty" id="canvasEmpty">
+          <div class="empty-inner">
+            <h1>Simulate oil &amp; diesel shocks in seconds</h1>
+            <p>
+              Describe any geopolitical event on the left. Six major countries and six trading desks
+              will react week-by-week inside a physical market engine.
+            </p>
+            <div class="empty-steps">
+              <div class="step-item">
+                <span class="step-num">1</span>
+                <div>
+                  <strong>Ask a what-if</strong>
+                  <span>Type a shock or pick a historical event above.</span>
+                </div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">2</span>
+                <div>
+                  <strong>Watch it unfold</strong>
+                  <span>See oil prices, diesel margins, and forced selling live.</span>
+                </div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">3</span>
+                <div>
+                  <strong>Explore &amp; branch</strong>
+                  <span>Click any week to see why actors moved or test a counter-policy.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active simulation view -->
+        <div class="canvas-active hidden" id="canvasActive">
+          <!-- Title + subtle status -->
+          <div class="run-header">
+            <div>
+              <h2 id="runTitle">Scenario</h2>
+              <div class="run-subtitle" id="runSubtitle"></div>
+            </div>
+            <div class="status-pill" id="progressStatus">Ready</div>
+          </div>
+
+          <!-- 3 Clean Headline Metrics -->
+          <div class="metrics-row">
+            <div class="metric-card">
+              <div class="metric-label" id="kpiWtiLabel">Oil Price (WTI)</div>
+              <div class="metric-value" id="kpiWtiVal">—</div>
+              <div class="metric-delta" id="kpiWtiSub">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label" id="kpiCrackLabel">Diesel Margin</div>
+              <div class="metric-value" id="kpiCrackVal">—</div>
+              <div class="metric-delta" id="kpiCrackSub">—</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Market Stress</div>
+              <div class="metric-value" id="kpiStressVal">—</div>
+              <div class="metric-delta" id="kpiStressSub">—</div>
+            </div>
+          </div>
+
+          <!-- Single Spacious Chart Card with Switcher -->
+          <div class="chart-card">
+            <div class="chart-toolbar">
+              <div class="chart-switcher" id="chartSwitcher">
+                <button type="button" class="switch-btn active" data-chart="wti">Oil Price</button>
+                <button type="button" class="switch-btn" data-chart="crack">Diesel Margin</button>
+                <button type="button" class="switch-btn" data-chart="flows">Trader Flows</button>
+              </div>
+              <div class="chart-legend" id="mainChartLegend"></div>
+            </div>
+            <div class="chart-wrap" id="mainChartWrap"></div>
+
+            <!-- Week timeline + Fork button integrated cleanly below chart -->
+            <div class="timeline-row">
+              <div class="week-pills" id="weekPills"></div>
+              <div class="timeline-actions">
+                <button type="button" class="btn-fork" id="forkWeekBtn" disabled>
+                  + Branch from Week 0
+                </button>
+                <button type="button" class="btn-subtle hidden" id="clearBranchOverlayBtn">
+                  Clear branch
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Plain-English Highlights (only shown when notable events happen) -->
+          <div class="highlights-strip hidden" id="calloutStrip"></div>
+
+          <!-- Simplified 2-Tab Actor Breakdown -->
+          <div class="inspector-card">
+            <div class="inspector-head">
+              <div class="inspector-tabs" role="tablist">
+                <button type="button" class="tab-btn active" data-tab="champions" role="tab">
+                  Countries &amp; Producers
+                </button>
+                <button type="button" class="tab-btn" data-tab="traders" role="tab">
+                  Market Traders
+                </button>
+                <button type="button" class="tab-btn" data-tab="engine" role="tab">
+                  Physical Balance
+                </button>
+              </div>
+              <span class="week-caption" id="inspectorWeekBadge">Week 0</span>
+            </div>
+
+            <div class="tab-panel active" id="panelChampions"></div>
+            <div class="tab-panel" id="panelTraders"></div>
+            <div class="tab-panel" id="panelEngine"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Stress Tests Modal -->
+  <div class="modal-backdrop hidden" id="ucbModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Top Stress-Test Scenarios</h3>
+          <p>Highest-impact market regimes discovered by automated search. Click any to simulate.</p>
+        </div>
+        <button type="button" class="icon-btn" id="closeUcbModal">✕</button>
+      </div>
+      <div class="modal-body" id="ucbModalBody"></div>
+    </div>
+  </div>
+
+  <div class="svg-tooltip hidden" id="svgTooltip"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
