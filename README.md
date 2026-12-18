@@ -160,12 +160,42 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 All processed market data (`data/processed/weekly_panel.parquet`), calibrated Layer 1 parameters (`configs/engine_v2.yaml`), dossiers, 18 Golden Events, JODI ground truth, and real Chronos forecasts (`data/cache/chronos_cache.json`) are committed in this repository — **no API keys are required.**
 
-### Option A: Instant Offline Verification (No GPU / No Ollama Required)
+### Prerequisites
+
+1. **`uv`** — installs Python `3.13` (from `.python-version`) and project dependencies automatically:
+   ```bash
+   # macOS / Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   # (or on macOS with Homebrew: brew install uv)
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+2. **Ollama (optional — only needed for live local LLM rollouts):**
+   ```bash
+   # macOS (or download from https://ollama.com/download)
+   brew install ollama
+
+   # Linux
+   curl -fsSL https://ollama.com/install.sh | sh
+
+   # Windows: download installer from https://ollama.com/download
+   ```
+   *Hardware note:* 7B–9B models (`--preset local` and Copilot) run on 16 GB RAM/VRAM (e.g., Apple Silicon); `qwen2.5:32b` (`--preset 5090`) requires ~32 GB VRAM.
+
+### 1. Clone & Install Dependencies
+
 ```bash
 git clone https://github.com/ernstpaulsascha/energy_market_world_model.git
 cd energy_market_world_model
-uv sync
 
+# Creates .venv with Python 3.13 and installs all core dependencies
+uv sync
+```
+
+### Option A: Instant Offline Verification (No GPU / No Ollama Required)
+
+```bash
 # 1. Run full 68-test suite (schemas, physics, anti-leakage, baselines, e2e replay; ~15s)
 uv run pytest -v
 
@@ -173,36 +203,58 @@ uv run pytest -v
 uv run python scripts/run_v2.py --backend mock
 ```
 
-### Option B: Full Local GPU Reproduction (Ollama + Pretrained Chronos TSFM)
-Tested on a single RTX 5090 (32 GB VRAM, ~55 min full 3-seed + 32B sweep) and Apple Silicon (`--preset local`):
+### Option B: Interactive Local Web Copilot (Chat-to-Simulation UI)
+
+Launch the local web app to run custom natural-language energy shock scenarios, inspect champion Say–Do gaps, and branch counterfactual trajectories in your browser:
 
 ```bash
-# 1. Install PyTorch + Chronos TSFM extra
+uv run python scripts/run_copilot.py --port 8080
+```
+
+Then open `http://127.0.0.1:8080`. Select `mock-third` for instant offline simulation, or start Ollama and pull a local model (e.g., `ollama pull qwen2.5:7b`) to run live LLM agents.
+
+### Option C: Full Local LLM Reproduction (Ollama + Optional Chronos TSFM)
+
+Tested on a single RTX 5090 (32 GB VRAM, ~55 min full 3-seed + 32B sweep) and Apple Silicon 16 GB (`--preset local`):
+
+```bash
+# 1. (Optional) Install PyTorch + Chronos TSFM extra only if recomputing Chronos forecasts from scratch
+#    (committed forecasts in data/cache/chronos_cache.json are reused automatically without this)
 uv sync --extra tsfm
 
-# 2. Start Ollama with 4 parallel slots & 4096 context (keeps qwen2.5:32b 100% in 32 GB VRAM)
-OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+# 2. Start the Ollama server (leave this terminal open)
+#    For 16 GB laptops / Apple Silicon (--preset local):
+OLLAMA_NUM_PARALLEL=3 ollama serve
+#    For 32 GB VRAM GPUs (--preset 5090, keeps qwen2.5:32b 100% in VRAM):
+#    OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
 
-# 3. Pull the 4 local models (in a second terminal)
+# 3. Pull the local models (in a second terminal)
 ollama pull qwen2.5:7b
 ollama pull llama3.1:8b
 ollama pull gemma2:9b
+#    Only needed for --preset 5090 / --preset 5090-fast:
 ollama pull qwen2.5:32b
 
-# 4. Run the 5 Lucas-critique behavioral sanity checks across all 4 models
+# 4. Run the 5 Lucas-critique behavioral sanity checks
+#    For 16 GB laptops (7B/8B/9B):
 uv run python -m src.eval.sanity_checks \
-  --models qwen2.5-7b-5090 llama3.1-8b-5090 gemma2-9b-5090 qwen2.5-32b-5090 \
-  --v2 --horizon 2 --stem sanity_checks_v2_5090
+  --models qwen2.5-7b-v2 llama3.1-8b-v2 gemma2-9b-v2 \
+  --v2 --horizon 2 --stem sanity_checks_v2_local
+#    For 32 GB GPUs (all 4 models incl. 32B):
+#    uv run python -m src.eval.sanity_checks \
+#      --models qwen2.5-7b-5090 llama3.1-8b-5090 gemma2-9b-5090 qwen2.5-32b-5090 \
+#      --v2 --horizon 2 --stem sanity_checks_v2_5090
 
-# 5. Run the full v2 benchmark sweep (automatically checkpoints every call to SQLite)
-uv run python scripts/run_v2.py --preset 5090
-# (or --preset 5090-fast for 1 seed, or --preset local for 16 GB laptops without 32B)
+# 5. Run the v2 benchmark sweep (automatically checkpoints every LLM call to data/cache/llm_cache_v2.sqlite)
+uv run python scripts/run_v2.py --preset local
+# (or --preset 5090 for full 3-seed + 32B sweep, or --preset 5090-fast for 1-seed + 32B)
 
-# 6. Verify strict <10s zero-API-call cache replay
+# 6. Verify strict <10s zero-API-call cache replay (replays the SQLite cache populated in Step 5)
 uv run python scripts/run_v2.py --from-cache
 ```
 
-### Option C: Rebuild Raw Market Data & Layer 1 Calibration (Optional)
+### Option D: Rebuild Raw Market Data & Layer 1 Calibration (Optional)
+
 Requires a free [EIA Open Data API key](https://www.eia.gov/opendata/register.php) in `.env`:
 ```bash
 echo 'EIA_API_KEY="your_key_here"' > .env
@@ -239,6 +291,7 @@ energy_market_world_model/
 │   ├── download_cftc.py            # CFTC Disaggregated COT annual ZIP downloader
 │   ├── download_jodi.py            # JODI-Oil realized supply delta builder
 │   ├── build_panel.py              # Zero-lookahead panel builder & schema verifier
+│   ├── run_copilot.py              # Interactive Chat-to-Simulation local web app launcher
 │   ├── run_v1.py                   # Frozen v1 baseline benchmark script
 │   └── run_v2.py                   # Full v2 5-family benchmark, presets & figure generator
 ├── src/
@@ -249,7 +302,8 @@ energy_market_world_model/
 │   ├── simulation/                 # Coupled weekly rollout loop & ablation switches
 │   ├── baselines/                  # ARX/GARCH, Direct LLM, Chronos TSFM, Neural Latent (ESN-MLP)
 │   ├── exploration/                # Layer 3 two-sided 40-scenario GP-UCB fragility search
-│   └── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
+│   ├── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
+│   └── web/                        # Zero-dependency HTTP/SSE backend & static UI for Copilot
 ├── tests/                          # 68 pytest unit & integration tests
 └── reports/
     ├── v1/                         # Frozen v1 benchmark checkpoint
