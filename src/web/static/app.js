@@ -856,7 +856,7 @@
 
     // 2. Diesel Margin (Crack)
     $("cardCrack").className = `metric-card ${pnlCardClass(crkChg, 0.1)}`;
-    $("kpiCrackLabel").textContent = isAnon ? `Diesel Margin Index` : `Diesel Margin (Crack)`;
+    $("kpiCrackLabel").textContent = isAnon ? "Diesel Margin Index" : "Diesel Margin (Crack)";
     $("kpiCrackVal").textContent = isAnon ? `${(st.crack_spread * scale).toFixed(1)}` : `$${st.crack_spread.toFixed(2)}`;
     const crkDeltaStr = isAnon ? `${fmtSigned(crkChg, 2, " idx")}` : `${fmtSignedDollar(crkChg, 2, "/bbl")}`;
     $("kpiCrackSub").textContent = wkIdx === 0 ? "Starting margin" : `${crkDeltaStr} vs start`;
@@ -1110,7 +1110,7 @@
           : `${fmtSigned(diff, 2)} (${fmtSigned(pct, 1, "%")})`;
 
         const lines = [
-          `<strong>Week ${wk}</strong> · <span style="color:${COLORS.muted}">${pt.state.week_date}</span>`,
+          `<strong>Week ${wk}</strong> · <span style="color:${COLORS.muted}">${esc(pt.state.week_date)}</span>`,
           `Simulated: <strong>${cfg.unitPrefix}${pt.y.toFixed(2)}</strong>` +
             (wk > 0 ? ` <span style="color:${deltaColor}">${diffLabel}</span>` : ""),
         ];
@@ -1240,7 +1240,6 @@
       bar.addEventListener("mousemove", posTip);
       bar.addEventListener("mouseleave", () => tip.classList.add("hidden"));
       bar.addEventListener("click", () => {
-        // Jump straight to Market Traders tab for deep inspection
         document.querySelector('.tab-btn[data-tab="traders"]')?.click();
       });
     });
@@ -1693,7 +1692,7 @@
           horizon_weeks: 8,
           affected_actors: ALL_ACTORS,
           inventory_override: r.inventory_regime,
-          crowding_override: r.crowding_override || r.crowding_regime,
+          crowding_override: r.crowding_regime,
           parser_source: "heuristic",
           rationale: "Selected from top automated stress-test regimes.",
         };

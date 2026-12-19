@@ -1,13 +1,13 @@
-"""Day 14: Reproducible end-to-end v2 Energy Market World Model benchmark & paper-figure generator.
+"""Reproducible end-to-end v2 Energy Market World Model benchmark & paper-figure generator.
 
 Runs the complete v2 evaluation suite across all 18 Golden Events (10 pre-2025 Named +
 Anonymized + 8 strictly post-cutoff 2025-2026), 5 model families (EMWM v2, Direct LLM,
-ARX/GARCH, Chronos TSFM, Compact RSSM), 3 local LLM families + optional 32B/70B scale
+ARX/GARCH, Chronos TSFM, Neural Latent State ESN-MLP), 3 local LLM families + optional 32B/70B scale
 model, 3 ablations (--no-dossiers, --no-constraints, --no-seasonality), and the 40-scenario
 two-sided Layer 3 GP-UCB fragility benchmark.
 
 Generates publication-ready v2 artifacts in reports/v2/:
-  - Fig 1 (v2): 8-week WTI & ULSD crack-spread trajectories vs. Chronos, Compact RSSM,
+  - Fig 1 (v2): 8-week WTI & ULSD crack-spread trajectories vs. Chronos, Neural Latent State,
                 Direct LLM, and ARX/GARCH with 3-model epistemic uncertainty bands.
   - Fig 2 (v2): CFTC COT weekly flow correlation + Quantitative Champion Say-Do vs.
                 JODI/IEA realized physical production & grounded vs. --no-dossiers MAE
@@ -39,7 +39,7 @@ Usage:
   # Local Apple Silicon / 16GB sweep (3 models x 1 seed):
   uv run python scripts/run_v2.py --preset local
 
-  # Strict cache-only regeneration (Day 14 Gate, <10s, 0 API calls):
+  # Strict cache-only regeneration (<10s, 0 API calls):
   uv run python scripts/run_v2.py --from-cache
 """
 
@@ -621,8 +621,8 @@ def run_v2_suite(
     client_stats_by_model: dict[str, dict[str, int]] = {}
 
     # -----------------------------------------------------------------------
-    # Step 1: Non-LLM Baselines FIRST (ARX/GARCH, Compact RSSM, Chronos TSFM)
-    # Running Chronos up front ensures any PyTorch/HF issue surfaces in seconds!
+    # Step 1: Non-LLM Baselines FIRST (ARX/GARCH, Neural Latent State, Chronos TSFM)
+    # Running Chronos up front surfaces any PyTorch/HF setup issues early.
     # -----------------------------------------------------------------------
     if not cache_only and chronos_backend == "auto" and not _is_chronos_available():
         logger.warning(
@@ -630,7 +630,7 @@ def run_v2_suite(
             "`chronos_fallback:local_damped`. Install via `uv sync --extra tsfm` for pretrained Chronos."
         )
 
-    logger.info("=== Step 1: Non-LLM baselines (ARX/GARCH, Compact RSSM, Chronos) across %d events ===", len(events))
+    logger.info("=== Step 1: Non-LLM baselines (ARX/GARCH, Neural Latent State, Chronos) across %d events ===", len(events))
     chronos_resolved_name = "chronos"
     for ev in events:
         arx_results[ev.event_id] = run_arx_garch_baseline(
@@ -776,7 +776,7 @@ def run_v2_suite(
                         seed=primary_seed,
                     )
 
-            # 2d. Primary-model-only v2 ablations (compared apples-to-apples against primary_seed!)
+            # 2d. Primary-model-only v2 ablations (matched against primary_seed)
             if is_primary and not skip_ablations:
                 logger.info(
                     "[%s] Running 3 ablations (--no-dossiers, --no-constraints, --no-seasonality) across %d events...",
@@ -835,7 +835,7 @@ def run_v2_suite(
                             (time.monotonic() - t_model_start) / 60.0,
                         )
 
-            # 2d. Two-Sided 40-Scenario Layer 3 UCB Grid (same model still hot in VRAM!)
+            # 2e. Two-Sided 40-Scenario Layer 3 UCB Grid (reusing loaded model)
             if run_ucb_live:
                 logger.info("[%s] Running two-sided %d-scenario Layer 3 UCB grid...", alias, len(ucb_grid))
                 for idx, scenario in enumerate(ucb_grid, start=1):
@@ -1069,7 +1069,7 @@ def run_v2_suite(
                 ablation_no_seasonality[eid], actual, realized_champion_deltas=ev_realized
             )
 
-        # Scale spot-check (32B / 70B across ALL seeds -> exact multi-seed parity with 7B-9B!)
+        # Scale comparison (32B / 70B across all seeds for parity with 7B-9B)
         if scale_model and eid in scale_emwm:
             s_emwm_runs = scale_emwm[eid]
             s_emwm_rep = (
@@ -2302,8 +2302,8 @@ def generate_tables_v2(
     return table1_md_path, table1_csv_path, say_do_md_path, v1_vs_v2, significance_summary
 
 
-def _build_section5_scorecard(bundle: dict[str, Any]) -> list[str]:
-    """Build concise Section 5 quantitative success-target scorecard for v2_report_<tag>.md."""
+def _build_target_scorecard(bundle: dict[str, Any]) -> list[str]:
+    """Build concise quantitative evaluation scorecard for v2_report_<tag>.md."""
     mv = bundle["metrics_by_variant"]
     post_ids = set(bundle["post_event_ids"])
     primary = bundle["config"]["primary_model"]
@@ -2326,7 +2326,7 @@ def _build_section5_scorecard(bundle: dict[str, Any]) -> list[str]:
     sm = (bundle.get("ucb_dict") or {}).get("summary_metrics")
 
     lines = [
-        "## Day 14 Quantitative Target Scorecard",
+        "## Quantitative Benchmark Scorecard",
         "",
         "| Target Dimension | Measured v2 Value | Reference / Baseline | Status |",
         "| :--- | :--- | :--- | :---: |",
@@ -2439,7 +2439,7 @@ def save_v2_artifacts(
         artifacts["ucb_png"] = ucb_png
 
     # Persist full raw weekly rollout traces (states + champion reflections + trader rationales)
-    # so custom paper plots & qualitative Say-Do case studies need no SQLite cache!
+    # so plots and qualitative Say-Do analyses can run without the SQLite cache.
     rollouts_payload = {
         "generated_at_utc": bundle["generated_at_utc"],
         "tag": tag,
@@ -2520,7 +2520,6 @@ def save_v2_artifacts(
     artifacts["summary_json"] = summary_json_path
 
     # Unified v2 Markdown Report
-    cal = bundle["uncertainty_calibration"]
     report_lines = [
         f"# Energy Market World Model — v2 Benchmark Report (`{tag}`)",
         "",
@@ -2537,7 +2536,7 @@ def save_v2_artifacts(
         f"4. **Fig 3 (v2) — 3-Model Epistemic Calibration & Two-Sided UCB Landscape:** `{artifacts['fig3'].name}`",
         "",
     ]
-    report_lines.extend(_build_section5_scorecard(bundle))
+    report_lines.extend(_build_target_scorecard(bundle))
     cal = bundle["uncertainty_calibration"]
     dir_cal = bundle.get("direct_uncertainty_calibration") or {}
     report_lines.extend(

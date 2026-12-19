@@ -1,7 +1,7 @@
 """Deterministic SQLite disk cache for LLM prompts and structured responses.
 
 Cache entries are keyed by (model, prompt_hash, seed, temperature, schema_name)
-so multi-seed rollouts (Day 6) and exact offline replay (`--from-cache`, Day 7)
+so multi-seed rollouts and exact offline replay (`--from-cache`)
 are completely reproducible and never collide.
 """
 

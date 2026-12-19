@@ -1,6 +1,6 @@
-"""Day 7: Reproducible end-to-end v1 Energy Market World Model benchmark & artifact generator.
+"""Reproducible end-to-end v1 Energy Market World Model benchmark & artifact generator.
 
-Runs the complete v1 evaluation suite across all 9 Golden Events (4 pre-2025 Named +
+Runs the frozen v1 evaluation suite across the original 9 Golden Events (4 pre-2025 Named +
 Anonymized + 5 strictly post-cutoff 2025-2026) and generates the 4 core v1 artifacts
 in reports/v1/:
   - Fig 1: Predicted vs. actual 8-week WTI & ULSD crack-spread trajectories
@@ -27,7 +27,7 @@ Usage:
   # Full multi-seed live sweep (K=3 statistical variance + cross-model epistemic):
   uv run python scripts/run_v1.py --models qwen2.5-7b llama3.1-8b --seeds 0 1 2
 
-  # Strict cache-only regeneration (Day 7 Gate):
+  # Strict cache-only regeneration:
   uv run python scripts/run_v1.py --from-cache
 """
 
@@ -513,7 +513,7 @@ def run_v1_suite(
                             initial_cot_total_oi=init_oi,
                         )
 
-            # 2d. Layer 3 UCB 24-scenario grid (same model still loaded!)
+            # 2d. Layer 3 UCB 24-scenario grid (reusing loaded model)
             if run_ucb_live:
                 for idx, scenario in enumerate(ucb_grid, start=1):
                     ucb_runs_by_scenario[scenario.scenario_id][alias] = _evaluate_scenario_single_model(

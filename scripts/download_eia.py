@@ -111,7 +111,7 @@ EIA_SERIES: tuple[EIASeriesSpec, ...] = (
     ),
 )
 
-# Optional NYMEX WTI futures curve series (Day 9: term-structure backwardation/contango context)
+# Optional NYMEX WTI futures curve series (term-structure backwardation/contango context)
 EIA_OPTIONAL_FUTURES_SERIES: tuple[EIASeriesSpec, ...] = (
     EIASeriesSpec(
         name="wti_fut_c1",

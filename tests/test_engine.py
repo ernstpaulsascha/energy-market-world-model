@@ -341,7 +341,7 @@ def test_commercial_hedge_rolloff_prevents_book_saturation() -> None:
     assert flows["producer"] > 0.0  # Maturing shorts rolling off create positive covering flow
     assert math.isclose(flows["managed_money"], 0.0, abs_tol=1e-9)
 
-    # Repeated modest selling (-0.08/wk) stays strictly above -1.0 (no book saturation!)
+    # Repeated modest selling (-0.08/wk) stays strictly above -1.0 without book saturation
     sell_action = [
         TraderAction(
             persona_id="hedger_producer_1",

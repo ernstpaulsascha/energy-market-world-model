@@ -1,4 +1,4 @@
-"""Unit tests for Day 6 statistical/epistemic uncertainty and Layer 3 UCB exploration."""
+"""Unit tests for statistical/epistemic uncertainty and Layer 3 UCB exploration."""
 
 import json
 import math
@@ -172,7 +172,7 @@ def test_ucb_dynamic_headers_and_budget_validation(tmp_path: Path) -> None:
         )
 
 
-def test_day12_three_family_uncertainty_and_scale_profiles(tmp_path: Path) -> None:
+def test_three_family_uncertainty_and_scale_profiles(tmp_path: Path) -> None:
     """Verify 3 distinct model families decompose uncertainty cleanly and 32B/70B scale profiles load."""
     for alias in ("gemma2-9b-v2", "mistral-7b-v2", "qwen2.5-14b-5090", "qwen2.5-32b-5090", "qwen2.5-32b-api", "llama3.3-70b-api", "mock-third"):
         cfg = load_model_config(alias)
@@ -197,7 +197,7 @@ def test_day12_three_family_uncertainty_and_scale_profiles(tmp_path: Path) -> No
     assert decomp.wti_end_stat_std > 0.0
 
 
-def test_day12_two_sided_40_scenario_ucb_discovers_upside_and_downside(tmp_path: Path) -> None:
+def test_two_sided_40_scenario_ucb_discovers_upside_and_downside(tmp_path: Path) -> None:
     """Two-sided 40-scenario grid must cover cuts & unwinds and UCB must discover both tail regimes."""
     grid40 = build_two_sided_scenario_grid()
     assert len(grid40) == 40

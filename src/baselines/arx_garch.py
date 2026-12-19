@@ -1,6 +1,6 @@
 """Classical action-conditioned ARX + GARCH(1,1)/EWMA baseline.
 
-Trained strictly on pre-event history (`week_date < event.announcement_date`)
+Trained strictly on pre-event history (`week_date <= event.announcement_date`)
 from data/processed/weekly_panel.parquet, then rolled forward for H=8 weeks
 to produce a forecast in the frozen `RolloutResult` schema.
 
@@ -22,8 +22,6 @@ from sklearn.linear_model import Ridge
 
 from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import DEFAULT_PANEL_PARQUET, get_event_by_id
-
-logger = logging.getLogger(__name__)
 
 WEEKS_PER_YEAR = 52.0
 

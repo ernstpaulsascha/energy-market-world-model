@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download JODI-Oil monthly data and build champion_realized_deltas.yaml (Day 11).
+"""Download JODI-Oil monthly data and build champion_realized_deltas.yaml.
 
 Computes realized 1-2 month post-event minus pre-event physical supply/export
 changes per National Champion actor for every Golden Event, normalized by each

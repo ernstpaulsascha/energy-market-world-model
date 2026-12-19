@@ -1,12 +1,13 @@
 """Layer 3: Active Counterfactual Exploration via Gaussian Process UCB Search.
 
-Explores a 24-scenario discrete counterfactual grid:
-  3 shock severities (-0.5, -1.5, -3.0 mb/d)
-  x 2 policy framings (temporary vs. permanent)
-  x 2 inventory regimes (tight -1.5σ vs. ample +1.5σ)
-  x 2 COT crowding regimes (crowded-long + vol shock vs. neutral)
+Explores discrete counterfactual grids:
+  - v1 (24 scenarios): 3 negative supply shocks (-0.5, -1.5, -3.0 mb/d)
+    x 2 framings (temporary vs. permanent) x 2 inventory regimes (-1.5σ vs. +1.5σ)
+    x 2 COT crowding regimes (crowded-long + vol shock vs. neutral).
+  - v2 two-sided (40 scenarios): adds 2 positive supply unwinds (+1.0, +2.0 mb/d)
+    to surface both upside supply squeezes and downside crowded-long VaR cascades.
 
-Under a fixed rollout budget (default: 16 of 24 scenarios), benchmarks:
+Under a fixed rollout budget (default: 16 rollouts), benchmarks:
   - UCB: Predicted Tail Impact + beta * Uncertainty (GP posterior mean + beta * std)
   - Random selection (averaged over Monte Carlo draws)
   - Naive Largest-Shock selection (ranked strictly by |shock_mbd|, ignoring state regimes)
@@ -50,9 +51,8 @@ from src.engine.market_engine import (
     EngineParams,
     ExplicitMarketEngine,
 )
-from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
-from src.schemas import COTNetPositions, MarketState, PolicyEvent
+from src.schemas import COTNetPositions, MarketState, PolicyEvent, TraderPersonaConfig
 from src.simulation.rollout import run_rollout
 
 logger = logging.getLogger(__name__)
@@ -313,7 +313,7 @@ def _evaluate_scenario_single_model(
     seeds: Sequence[int],
     horizon_weeks: int,
     engine_params: EngineParams,
-    personas: list,
+    personas: list[TraderPersonaConfig],
     expand_v2_champions: bool = False,
     traders_yaml: Path | str | None = None,
 ) -> list[tuple[float, float, float, float]]:

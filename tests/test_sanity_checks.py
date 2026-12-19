@@ -1,4 +1,4 @@
-"""Automated tests for all 4 Day 4 Lucas-critique behavioral sanity checks."""
+"""Automated tests for the Lucas-critique behavioral sanity checks."""
 
 import json
 from pathlib import Path

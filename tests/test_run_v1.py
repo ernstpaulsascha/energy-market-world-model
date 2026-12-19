@@ -1,4 +1,4 @@
-"""Integration test for Day 7 scripts/run_v1.py and --from-cache reproducibility gate."""
+"""Integration test for scripts/run_v1.py and --from-cache reproducibility."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def test_run_v1_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     assert "emwm_anon" in first_summary["metrics_by_variant"]
     assert first_summary["ucb_summary"] is not None
 
-    # 2. Day 7 Gate: bare --from-cache replays from manifest with 0 cache misses & 0 API calls
+    # 2. Verify bare --from-cache replays from manifest with 0 cache misses & 0 API calls
     run_v1_main(
         [
             "--from-cache",

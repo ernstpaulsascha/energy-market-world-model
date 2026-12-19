@@ -66,7 +66,7 @@ class ParsedScenario(ParsedScenarioDraft):
     ) -> PolicyEvent:
         valid_actors = [a for a in self.affected_actors if a in ALL_CHAMPION_ACTORS]
         if not valid_actors:
-            valid_actors = ["saudi_arabia", "russia", "us_producers_spr", "china_soes"]
+            valid_actors = list(ALL_CHAMPION_ACTORS)
         return PolicyEvent(
             event_id=event_id,
             announcement_date=self.announcement_date or reference_date,
@@ -283,7 +283,7 @@ def _extract_actors(text: str) -> list[str]:
             matched.append((m.start(), actor_id))
     matched.sort(key=lambda item: item[0])
     ordered = [actor_id for _, actor_id in matched]
-    for fallback in ("saudi_arabia", "russia", "us_producers_spr", "china_soes", "eu_iea_bloc", "india_asian_refiners"):
+    for fallback in ALL_CHAMPION_ACTORS:
         if fallback not in ordered:
             ordered.append(fallback)
     return ordered

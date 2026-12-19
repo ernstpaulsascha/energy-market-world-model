@@ -1,7 +1,7 @@
 """Convenience launcher for the Chat-to-Simulation Copilot web app.
 
 Usage:
-  .venv/bin/python scripts/run_copilot.py --port 8080
+  uv run python scripts/run_copilot.py --port 8080
 """
 
 import sys

@@ -108,7 +108,7 @@ def load_model_config(
     if entry.get("base_url") is not None:
         entry["base_url"] = _expand_env_value(str(entry["base_url"]))
 
-    # Optional environment override for hardware-specific concurrency (e.g. RTX 5090 vs Mac)
+    # Optional environment override for hardware-specific concurrency
     env_workers = os.environ.get("EMWM_MAX_WORKERS")
     if env_workers and entry.get("provider") != "mock":
         entry["max_workers"] = int(env_workers)
@@ -249,7 +249,7 @@ def _generate_mock_response(
         }
         return response_model.model_validate(payload)
 
-    # Generic fallback for other Pydantic models (e.g., Direct LLM forecast schema on Day 5)
+    # Generic fallback for other Pydantic models (e.g., Direct LLM forecast schema)
     if "mock_payload" in ctx:
         return response_model.model_validate(ctx["mock_payload"])
 
@@ -568,7 +568,7 @@ class LLMClient:
 
 
 def main() -> None:
-    """CLI smoke test for Day 1 Gate: verify mock or live cached Ollama JSON call."""
+    """CLI smoke test verifying mock or live cached Ollama JSON calls."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parser = argparse.ArgumentParser(description="Smoke-test LLMClient with mock or local Ollama backend.")
     parser.add_argument("--model", default=None, help="Model alias from configs/models.yaml (default: default_model).")

@@ -1,4 +1,4 @@
-"""Day 6: Multi-seed statistical uncertainty & cross-model epistemic disagreement.
+"""Multi-seed statistical uncertainty and cross-model epistemic disagreement.
 
 Implements the exact Law of Total Variance decomposition across M model families
 (e.g., qwen2.5-7b vs. llama3.1-8b) and K stochastic seeds (e.g., K=3):
@@ -22,13 +22,12 @@ import logging
 import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
 from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
-from src.eval.metrics import evaluate_rollout, load_ground_truth_states
-from src.llm.cache import DEFAULT_CACHE_PATH
+from src.eval.metrics import load_ground_truth_states
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import (
@@ -38,9 +37,6 @@ from src.simulation.rollout import (
     load_initial_state_from_panel,
     run_rollout,
 )
-
-logger = logging.getLogger(__name__)
-
 
 @dataclass
 class UncertaintyDecomposition:
@@ -375,14 +371,14 @@ def run_multi_model_uncertainty(
     results_by_model: dict[str, list[RolloutResult]] = {}
     for alias in model_aliases:
         model_results: list[RolloutResult] = []
-        client_kwargs: dict[str, object] = {
+        client_kwargs: dict[str, Any] = {
             "model_alias": alias,
             "config_path": config_path,
             "cache_only": cache_only,
         }
         if cache_path is not None:
             client_kwargs["cache_path"] = cache_path
-        with LLMClient.from_config(**client_kwargs) as client:  # type: ignore[arg-type]
+        with LLMClient.from_config(**client_kwargs) as client:
             for seed in seeds:
                 res = run_rollout(
                     event,
@@ -425,7 +421,7 @@ def main() -> None:
 
     event = get_event_by_id(args.event_id)
     engine_params = EngineParams.from_yaml(DEFAULT_ENGINE_V2_YAML) if (args.v2 and DEFAULT_ENGINE_V2_YAML.exists()) else None
-    results_by_model, decomp = run_multi_model_uncertainty(
+    _, decomp = run_multi_model_uncertainty(
         event,
         model_aliases=args.models,
         seeds=args.seeds,

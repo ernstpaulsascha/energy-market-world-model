@@ -1,4 +1,4 @@
-"""Day 13: Compact Action-Conditioned Neural Latent-State (ESN-MLP / Deterministic RSSM) Baseline.
+"""Compact Action-Conditioned Neural Latent-State (ESN-MLP / Deterministic RSSM) Baseline.
 
 Implements a lightweight deterministic recurrent latent-state transition model
 (PCA-initialized orthogonal recurrent encoder h_t + regularized 2-layer tanh MLP
@@ -34,8 +34,6 @@ from sklearn.neural_network import MLPRegressor
 
 from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import DEFAULT_PANEL_PARQUET, get_event_by_id
-
-logger = logging.getLogger(__name__)
 
 TRAIN_END_DATE = "2021-12-31"
 WEEKS_PER_YEAR = 52.0
@@ -159,7 +157,7 @@ def fit_compact_rssm(
 
     # Observable US distillate supply-flow proxy during 2010-2021 training (in US mb/d):
     # Weekly distillate inventory anomaly flow (~delta_inv_z * 14.9M bbl / 7d / 1M).
-    # Use lagged (contemporaneous-to-t, NOT t+1 target!) flow proxy during training so
+    # Use lagged (contemporaneous-to-t, not t+1 target) flow proxy during training so
     # the MLP does not overfit an identity mapping onto next_d_inv_z.
     delta_inv_z_series = train["distillate_inv_z"].diff().fillna(0.0).to_numpy(dtype=float)
     action_proxy_mbd = delta_inv_z_series * (14_888.0 / 7_000.0)
@@ -252,7 +250,7 @@ def run_rssm_baseline(
     df = panel.copy() if panel is not None else pd.read_parquet(panel_path)
     df = df.sort_values("week_date").reset_index(drop=True)
 
-    # Fit strictly on <= train_end (and never past event.announcement_date for pre-2022 events!)
+    # Fit strictly on <= train_end and never past event.announcement_date for pre-2022 events
     eff_train_end = min(pd.Timestamp(train_end), pd.Timestamp(event.announcement_date))
     model = fit_compact_rssm(df, train_end=str(eff_train_end.date()), seed=seed)
 

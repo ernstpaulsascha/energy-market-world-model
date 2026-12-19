@@ -2,7 +2,7 @@
 
 Enforces:
   1. Exact physical distillate inventory conservation with hard refinery utilization
-     and tank capacity bounds (disableable via enforce_constraints=False for Day 6 ablation).
+     and tank capacity bounds (disableable via enforce_constraints=False for ablations).
   2. Per-trader position book with VaR volatility stops that force partial liquidation
      when realized volatility spikes (producing nonlinear VaR cascade dynamics).
   3. Compact, calibrated clearing equations for WTI log-return, ULSD diesel crack-spread
@@ -149,7 +149,7 @@ class EngineParams(BaseModel):
     min_crack_spread_usd: float = Field(default=2.0, ge=0.0)
     max_crack_spread_usd: float = Field(default=150.0, gt=0.0)
 
-    # --- Layer 1 v2 extensions (default False/0.0 to preserve frozen v1 configs/engine.yaml) ---
+    # --- Layer 1 v2 extensions (default False/0.0 for v1 backward compatibility) ---
     use_seasonality: bool = Field(default=False)
     use_log_crack_ecm: bool = Field(default=False)
     export_crack_elasticity: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -318,7 +318,7 @@ class ExplicitMarketEngine:
                     position=0.0,
                 )
 
-        # Process every tracked trader (including silent ones who may still be VaR-stopped!)
+        # Process every tracked trader (including silent ones subject to VaR stops)
         for persona_id, entry in self.trader_book.items():
             action = actions_by_id.get(persona_id)
             raw_delta = (action.target_position_delta * action.conviction) if action is not None else 0.0
@@ -422,8 +422,6 @@ class ExplicitMarketEngine:
             crack_ratio = max(state.crack_spread / max(s_crk_curr, 1.0), 0.2)
             exports_kbd = s_exp_curr * (crack_ratio ** p.export_crack_elasticity)
         else:
-            s_stocks_curr = p.seasonal_norm_stocks_kbbl
-            s_stocks_next = p.seasonal_norm_stocks_kbbl
             s_crk_curr = p.reference_crack_spread
             s_crk_next = p.reference_crack_spread
 

@@ -9,6 +9,7 @@ _ROLLOUT_EXPORTS = {
     "DEFAULT_PANEL_PARQUET",
     "get_event_by_id",
     "load_golden_events",
+    "load_initial_macro_context_from_panel",
     "load_initial_state_from_panel",
     "run_rollout",
 }

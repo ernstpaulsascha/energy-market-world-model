@@ -1,4 +1,4 @@
-# 6 Stratified CFTC Disaggregated COT Trader Personas (v2 — Day 10)
+# 6 Stratified CFTC Disaggregated COT Trader Personas (v2)
 # Upgrades over v1 (configs/traders.yaml):
 #   1. Delta-conditioned commercial hedgers (1w/4w price & crack changes) paired with
 #      10%/wk physical delivery roll-off in Layer 1 v2 to prevent premature book saturation.

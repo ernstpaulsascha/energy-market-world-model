@@ -1,4 +1,4 @@
-"""Unit tests for Day 3 Layer 2A (Champions) & Layer 2B (COT Traders) cognitive loops."""
+"""Unit tests for Layer 2A (Champions) & Layer 2B (COT Traders) cognitive loops."""
 
 from datetime import date
 from pathlib import Path
@@ -58,7 +58,7 @@ def test_dossier_as_of_filtering_separates_feb_and_sep_2023() -> None:
     feb_dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=feb_event.announcement_date)
     sep_dossiers = load_champion_dossiers(DEFAULT_DOSSIERS_DIR, cutoff_date=sep_event.announcement_date)
 
-    # Every fact in Feb 2023 dossiers must be strictly < 2023-02-05 (excluding 2023-08-31 snapshots!)
+    # Every fact in Feb 2023 dossiers must be strictly < 2023-02-05 (excluding 2023-08-31 snapshots)
     for d in feb_dossiers.values():
         assert len(d.structural_snapshots) >= 1
         assert all(s.as_of_date < feb_event.announcement_date for s in d.structural_snapshots)
@@ -473,7 +473,7 @@ def test_v2_lucas_critique_sanity_checks_pass_mock(tmp_path: Path) -> None:
         assert report.all_passed, f"Sanity checks failed: {[(c.name, c.passed, c.summary) for c in report.checks]}"
 
 
-def test_v2_redirect_anti_saturation_and_no_primary_double_counting(tmp_path: Path) -> None:
+def test_v2_redirect_anti_saturation_and_no_primary_double_counting() -> None:
     """Verify v2 weighted redirect mitigation (no single-actor saturation) and primary-actor shock deduplication."""
     from src.agents.champions import compute_incremental_champion_supply_delta_mbd
 

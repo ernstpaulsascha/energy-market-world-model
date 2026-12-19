@@ -3,12 +3,12 @@
 # Pull models before running live rollouts:
 #   ollama pull qwen2.5:7b
 #   ollama pull llama3.1:8b
-#   ollama pull gemma2:9b          # Day 12: 3rd model family
-#   ollama pull qwen2.5:32b        # RTX 5090 32GB VRAM: local scale test!
+#   ollama pull gemma2:9b
+#   ollama pull qwen2.5:32b        # Optional 32B scale evaluation (~32GB VRAM)
 #
 # Recommended Ollama server parallelism:
-#   - Apple M4 16GB (local dev):   OLLAMA_NUM_PARALLEL=3 ollama serve
-#   - RTX 5090 32GB (big runs):    OLLAMA_NUM_PARALLEL=6 ollama serve
+#   - 16GB RAM/VRAM (local):       OLLAMA_NUM_PARALLEL=3 ollama serve
+#   - 32GB VRAM GPU:               OLLAMA_NUM_PARALLEL=6 ollama serve
 #
 # Remote / env overrides (optional, no YAML edit needed):
 #   - OLLAMA_BASE_URL=http://<host>:11434/v1
@@ -120,12 +120,12 @@ models:
         num_ctx: 4096
 
   # -------------------------------------------------------------------------
-  # v2 High-Throughput RTX 5090 (32GB VRAM) Profiles
+  # v2 High-Throughput GPU (32GB VRAM) Profiles
   # Share exact cache keys (`ollama:<model>`) with `*-v2` in llm_cache_v2.sqlite
-  # so big runs on the 5090 replay locally with `--from-cache` on any laptop.
+  # so GPU runs replay locally with `--from-cache` on any machine.
   # Start server with:
   #   OLLAMA_NUM_PARALLEL=4 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
-  # (4 slots x 4096 ctx with q8_0 KV keeps qwen2.5:32b 100% in 32GB VRAM with zero CPU spillover!)
+  # (4 slots x 4096 ctx with q8_0 KV keeps qwen2.5:32b resident in 32GB VRAM)
   # -------------------------------------------------------------------------
   qwen2.5-7b-5090:
     provider: ollama

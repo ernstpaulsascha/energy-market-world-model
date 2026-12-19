@@ -184,9 +184,9 @@ def test_chronos_baseline_zero_lookahead_and_disk_cache(tmp_path: Path) -> None:
     )
     assert res_replay.weekly_states == res_clean.weekly_states
 
-    # Pre-populated real Chronos cache (e.g. generated on RTX 5090) must replay without PyTorch installed
+    # Pre-populated real Chronos cache must replay without PyTorch installed
     t0_date = res_clean.weekly_states[0].week_date
-    real_cache = tmp_path / "chronos_real_rtx5090.json"
+    real_cache = tmp_path / "chronos_real_cache.json"
     real_key = f"chronos:{DEFAULT_CHRONOS_MODEL}|{event.event_id}|{t0_date}|H8|C104"
     real_cache.write_text(
         json.dumps({real_key: {"wti_preds": [70.0] * 8, "crack_preds": [25.0] * 8}}),
@@ -201,7 +201,7 @@ def test_chronos_baseline_zero_lookahead_and_disk_cache(tmp_path: Path) -> None:
 
 
 def test_rssm_baseline_zero_leakage_and_action_conditioning() -> None:
-    """Verify CompactRSSM trains strictly <= min(2021-12-31, announcement_date) and responds to shocks."""
+    """Verify neural latent-state baseline trains strictly <= min(2021-12-31, announcement_date) and responds to shocks."""
     panel = pd.read_parquet(DEFAULT_PANEL_PARQUET)
 
     # 1) Pre-2022 event: perturbing rows AFTER announcement_date must produce bit-for-bit identical output
@@ -234,7 +234,7 @@ def test_rssm_baseline_zero_leakage_and_action_conditioning() -> None:
 
 
 def test_shared_eval_harness_compares_all_five_v2_model_families(tmp_path: Path) -> None:
-    """Day 13 Gate: All 5 model families run cleanly in one shared harness with zero lookahead."""
+    """All 5 model families run cleanly in one shared harness with zero lookahead."""
     event = get_event_by_id("2025_06_israel_iran_hormuz_risk")
     cache_path = tmp_path / "compare_v2_5models.sqlite"
     chronos_cache = tmp_path / "chronos_v2.json"

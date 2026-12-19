@@ -1,7 +1,7 @@
 # Curated Golden Events for v2 Evaluation (18 events total; v1 9-event core preserved verbatim)
 #   - 10 Pre-2025 landmark events (dev_pre2025): Named + Anonymized pairs (2018-2023)
-#   - 8 Strictly Post-Cutoff 2025-2026 events (test_post_cutoff): 100% beyond
-#     Qwen2.5-7B and Llama-3.1-8B 2024 knowledge cutoffs; written strictly from
+#   - 8 Strictly Post-Cutoff 2025-2026 events (test_post_cutoff): post-dating
+#     all evaluated 7B-32B open-weight model knowledge cutoffs; written strictly from
 #     announcement-day public facts.
 # Every entry strictly conforms to PolicyEvent in src/schemas.py.
 

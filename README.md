@@ -2,7 +2,7 @@
 
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
 [![Pydantic v2](https://img.shields.io/badge/contracts-Pydantic%20v2-E92063.svg)](https://docs.pydantic.dev/)
-[![Tests](https://img.shields.io/badge/pytest-68%2F68%20passing-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-73%2F73%20passing-brightgreen.svg)](tests/)
 [![Models](https://img.shields.io/badge/LLMs-Qwen2.5%20%7C%20Llama3.1%20%7C%20Gemma2-7C3AED.svg)](configs/models.yaml)
 [![TSFM](https://img.shields.io/badge/baseline-Chronos%20Bolt-0EA5E9.svg)](src/baselines/chronos_baseline.py)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
@@ -11,7 +11,7 @@ An **action-conditioned socio-physical World Model for Global Energy Markets** t
 
 Rather than forecasting prices as a black-box time series, the system couples **grounded LLM strategic agents** (6 national energy champions and 6 heterogeneous futures trader archetypes) with an **explicit, seasonally calibrated physical & financial market engine**, paired with a **GP-UCB active exploration layer** that discovers tail-risk fragility regimes.
 
-> **Highlights from the full 18-event benchmark (`24,204` live LLM calls across 4 local models, `0` JSON repairs, `68/68` tests passing):**
+> **Highlights from the 18-event benchmark (`24,204` cached LLM calls across 4 local models, `0` JSON repair failures, `73/73` tests passing):**
 > - **Lowest Median WTI RMSE of all 5 model families (`$5.09`)** and **strongest performance on supply unwinds (`$10.37` vs. `$12.91–$14.34` for Direct LLM, Chronos, and Neural Latent)**, with `71.4%` 8-week directional accuracy.
 > - **Mechanistic Trader Flow Realism:** Achieves **`+0.245`** Managed Money and **`+0.220`** Producer/Hedger correlation with real weekly CFTC COT flows (vs. `-0.036` / `-0.033` for ARX/GARCH and `-0.066` / `-0.134` for Neural Latent).
 > - **Zero Historical Memorization:** Stripping all country names, dates, and dollar levels shifts WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`, identical `70%` 8w directional accuracy), whereas Direct LLM directional accuracy collapses from `60% → 30%`.
@@ -90,7 +90,7 @@ Each 8-week simulation rollout runs a closed-loop weekly transition (`PolicyEven
 
 Every stage of the data, calibration, and evaluation pipeline enforces strict zero-lookahead guarantees (verified automatically by [`tests/test_no_leakage.py`](tests/test_no_leakage.py)):
 
-- **Publication-Lag Aligned Panel (`data/processed/weekly_panel.parquet`):** 860 weekly observations (`2010–2026`) aligning EIA Weekly Petroleum Status Reports (5-day lag to Wednesday release) and CFTC Disaggregated COT data (3-day lag to Friday afternoon release), with causal expanding seasonal z-scores.
+- **Publication-Lag Aligned Panel (`data/processed/weekly_panel.parquet`):** 862 weekly observations (`2010-06-11` to `2026-12-11`) aligning EIA Weekly Petroleum Status Reports (5-day lag to Wednesday release) and CFTC Disaggregated COT data (3-day lag to Friday afternoon release), with causal expanding seasonal z-scores.
 - **Strict Temporal Separation:**
   - `2010–2021`: Layer 1 engine calibration, Working-curve storage proxy, Frozen ARX/GARCH, and Neural Latent State (`ESN-MLP`) training.
   - `2018–2023` (`10` events): Pre-2025 development split (evaluated in both **Named** and **Anonymized** modes).
@@ -138,7 +138,7 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 ---
 
-## Honest Limitations & Error Analysis
+## Limitations & Error Analysis
 
 1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM v2 achieves **`$4.11` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
 2. **Under-Dispersed Uncertainty Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`):** Epistemic disagreement ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.33/bbl`) is narrower than realized 8-week price moves because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand residual variance.
@@ -150,9 +150,9 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 ## Engineering & Systems Highlights
 
 - **Strict Frozen Contracts (`src/schemas.py`):** Pydantic v2 schemas (`MarketState`, `PolicyEvent`, `ChampionAction`, `TraderAction`, `RolloutResult`) shared identically across the world model and all 4 baseline families.
-- **High-Throughput Local LLM Client (`src/llm/`):** Within-week `ThreadPoolExecutor` concurrency, automatic 2-try Pydantic JSON repair (`0` failures across `24,204` live Ollama calls), and a thread-safe WAL-mode SQLite disk cache with `PRAGMA wal_checkpoint(TRUNCATE)`.
+- **High-Throughput Local LLM Client (`src/llm/`):** Within-week `ThreadPoolExecutor` concurrency, automatic 2-try Pydantic JSON repair (`34` repairs recovered, `0` failures across `24,204` cached Ollama calls), and a thread-safe WAL-mode SQLite disk cache with `PRAGMA wal_checkpoint(TRUNCATE)`.
 - **Fast Deterministic Reproducibility:** Full 18-event cache replay completes in **`5.60s`** with `0` API calls and `0` cache misses; offline mock mode runs the entire pipeline end-to-end in `<10s` with zero GPU or API keys.
-- **Comprehensive Test Suite (`tests/`):** **68/68** unit and integration tests covering physical mass conservation, zero-lookahead leakage guards, schema bounds, concurrency safety, uncertainty decomposition, UCB discovery, and end-to-end cache replay.
+- **Automated Test Suite (`tests/`):** **73/73** unit and integration tests covering physical mass conservation, zero-lookahead leakage guards, schema bounds, concurrency safety, uncertainty decomposition, UCB discovery, end-to-end cache replay, and the web Copilot backend.
 
 ---
 
@@ -196,7 +196,7 @@ uv sync
 ### Option A: Instant Offline Verification (No GPU / No Ollama Required)
 
 ```bash
-# 1. Run full 68-test suite (schemas, physics, anti-leakage, baselines, e2e replay; ~15s)
+# 1. Run full 73-test suite (schemas, physics, anti-leakage, baselines, copilot, e2e replay; ~20s)
 uv run pytest -v
 
 # 2. Run the full 18-event v2 pipeline + 40-grid UCB in deterministic mock mode (~5s)
@@ -215,7 +215,7 @@ Then open `http://127.0.0.1:8080`. Select `mock-third` for instant offline simul
 
 ### Option C: Full Local LLM Reproduction (Ollama + Optional Chronos TSFM)
 
-Tested on a single RTX 5090 (32 GB VRAM, ~55 min full 3-seed + 32B sweep) and Apple Silicon 16 GB (`--preset local`):
+Tested on a single RTX 5090 (32 GB VRAM, ~135 min full 3-seed + 32B sweep) and Apple Silicon 16 GB (`--preset local`):
 
 ```bash
 # 1. (Optional) Install PyTorch + Chronos TSFM extra only if recomputing Chronos forecasts from scratch
@@ -274,14 +274,16 @@ energy_market_world_model/
 ├── pyproject.toml                  # uv project dependencies (+ optional [tsfm] extra)
 ├── configs/
 │   ├── models.yaml                 # Local Ollama (v1, v2, 5090, 32B) + API + mock profiles
+│   ├── engine.yaml                 # Calibrated v1 Layer 1 parameters (2010–2021)
 │   ├── engine_v2.yaml              # Calibrated v2 Layer 1 parameters (strictly 2010–2021)
 │   ├── seasonal_norms.yaml         # 52-week smoothed seasonal reference profiles (2010–2021)
+│   ├── traders.yaml                # v1 CFTC COT trader specifications
 │   └── traders_v2.yaml             # v2 anti-saturation CFTC COT trader specifications
 ├── data/
 │   ├── cache/
 │   │   └── chronos_cache.json      # Committed zero-shot Chronos-Bolt forecast cache
 │   ├── processed/
-│   │   ├── weekly_panel.parquet    # 2010–2026 publication-lagged weekly panel (860 rows)
+│   │   ├── weekly_panel.parquet    # 2010–2026 publication-lagged weekly panel (862 rows)
 │   │   └── champion_realized_deltas.yaml  # JODI-Oil / IEA evaluation-only ground truth
 │   ├── events/
 │   │   └── golden_events.yaml      # 18 curated events (10 pre-2025 + 8 post-cutoff 2025–2026)
@@ -291,6 +293,7 @@ energy_market_world_model/
 │   ├── download_cftc.py            # CFTC Disaggregated COT annual ZIP downloader
 │   ├── download_jodi.py            # JODI-Oil realized supply delta builder
 │   ├── build_panel.py              # Zero-lookahead panel builder & schema verifier
+│   ├── benchmark_throughput.py     # Within-week LLM concurrency throughput benchmark
 │   ├── run_copilot.py              # Interactive Chat-to-Simulation local web app launcher
 │   ├── run_v1.py                   # Frozen v1 baseline benchmark script
 │   └── run_v2.py                   # Full v2 5-family benchmark, presets & figure generator
@@ -304,7 +307,8 @@ energy_market_world_model/
 │   ├── exploration/                # Layer 3 two-sided 40-scenario GP-UCB fragility search
 │   ├── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
 │   └── web/                        # Zero-dependency HTTP/SSE backend & static UI for Copilot
-├── tests/                          # 68 pytest unit & integration tests
+├── tests/                          # 73 pytest unit & integration tests
+├── paper/                          # LaTeX A1 scientific poster
 └── reports/
     ├── v1/                         # Frozen v1 benchmark checkpoint
     └── v2/                         # Final v2 paper figures, tables, summaries & analysis

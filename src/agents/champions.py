@@ -9,10 +9,10 @@ deterministically via each actor's real spare capacity (mb/d) into Layer 1.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-import math
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -238,7 +238,7 @@ def _format_dossier_context(
 
 
 class ChampionAgentPopulation:
-    """Manages the 4 National Champion digital twins, peer signals, and rolling reflections."""
+    """Manages National Champion digital twins, peer signals, and rolling reflections."""
 
     def __init__(
         self,

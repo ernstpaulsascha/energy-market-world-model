@@ -2966,14 +2966,14 @@
     "naive_auc_recall": 0.6575
   },
   "artifacts": {
-    "fig1": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/fig1_trajectories_v1.png",
-    "fig2": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/fig2_cot_flows_and_say_do_v1.png",
-    "table1_md": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/table1_benchmark_and_ablations_v1.md",
-    "table1_csv": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/table1_benchmark_and_ablations_v1.csv",
-    "say_do_md": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/table_say_do_v1.md",
-    "fig3": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/fig3_uncertainty_and_ucb_v1.png",
-    "ucb_json": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/ucb_exploration_v1.json",
-    "ucb_md": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/ucb_exploration_v1.md",
-    "ucb_png": "/Users/paulernst/Desktop/3_semester/worldmodels/energy_market_world_model/reports/v1/ucb_discovery_curve_v1.png"
+    "fig1": "reports/v1/fig1_trajectories_v1.png",
+    "fig2": "reports/v1/fig2_cot_flows_and_say_do_v1.png",
+    "table1_md": "reports/v1/table1_benchmark_and_ablations_v1.md",
+    "table1_csv": "reports/v1/table1_benchmark_and_ablations_v1.csv",
+    "say_do_md": "reports/v1/table_say_do_v1.md",
+    "fig3": "reports/v1/fig3_uncertainty_and_ucb_v1.png",
+    "ucb_json": "reports/v1/ucb_exploration_v1.json",
+    "ucb_md": "reports/v1/ucb_exploration_v1.md",
+    "ucb_png": "reports/v1/ucb_discovery_curve_v1.png"
   }
 }

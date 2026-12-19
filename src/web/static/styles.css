@@ -67,7 +67,7 @@ html, body {
   display: none !important;
 }
 
-/* Custom sleek scrollbars */
+/* Scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -509,11 +509,6 @@ html, body {
   background: var(--amber-soft);
   border-color: var(--amber-border);
   color: var(--amber-bright);
-}
-.tag-accent {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
 }
 
 .confirm-footer {

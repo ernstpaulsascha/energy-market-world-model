@@ -1,19 +1,19 @@
-"""Day 13: Zero-Shot Chronos Time-Series Foundation Model Baseline.
+"""Zero-Shot Chronos Time-Series Foundation Model Baseline.
 
 Forecasts 8-week WTI crude spot price and NY Harbor ULSD diesel crack-spread
 paths strictly from pre-event (`week_date <= event.announcement_date`) univariate
-history using Amazon's pretrained Chronos foundation model (`amazon/chronos-bolt-small`
-or `amazon/chronos-t5-small`), returning the exact frozen `RolloutResult` contract.
+history using Amazon's pretrained Chronos foundation model (`amazon/chronos-bolt-base`),
+returning the frozen `RolloutResult` contract.
 
-Install optional PyTorch + Chronos dependencies (recommended on RTX 5090 / CUDA):
+Install optional PyTorch + Chronos dependencies (CUDA / MPS / CPU):
   uv sync --extra tsfm
 
 Features:
   - Strict zero-lookahead context window (`week_date <= event.announcement_date`).
-  - Disk JSON cache (`data/cache/chronos_cache.json`) so forecasts produced on an
-    RTX 5090 replay instantaneously with `--from-cache` on any laptop (even without PyTorch).
+  - Disk JSON cache (`data/cache/chronos_cache.json`) so GPU-generated forecasts
+    replay instantaneously with `--from-cache` on any machine (even without PyTorch).
   - Clean offline fallback (`backend="auto"` when `chronos` is not installed, explicitly
-    labeled `chronos_fallback:local_damped` so paper tables never conflate fallback vs. real TSFM).
+    labeled `chronos_fallback:local_damped` so tables never conflate fallback vs. real TSFM).
 
 Usage:
   uv run python -m src.baselines.chronos_baseline --event-id 2023_09_ru_diesel_ban
@@ -58,7 +58,7 @@ def _is_chronos_available() -> bool:
 
 
 def _load_chronos_pipeline(model_id: str, device: str = "auto") -> Any:
-    """Lazy-load and cache a Chronos pipeline (CUDA/MPS/CPU) with safe Blackwell/VRAM CPU fallback."""
+    """Lazy-load and cache a Chronos pipeline (CUDA/MPS/CPU) with automatic CPU fallback."""
     import torch
     from chronos import BaseChronosPipeline
 
@@ -285,7 +285,7 @@ def run_chronos_baseline(
     else:
         use_real_chronos = _is_chronos_available()
 
-    # Check cache for exact real Chronos entry first (allows --from-cache on laptops without PyTorch!)
+    # Check cache for exact real Chronos entry first (enables --from-cache without PyTorch)
     real_cache_key = f"chronos:{model_id}|{event.event_id}|{t0_date}|H{horizon_weeks}|C{len(ctx)}"
     fallback_cache_key = f"chronos_fallback:local_damped|{event.event_id}|{t0_date}|H{horizon_weeks}|C{len(ctx)}"
 
