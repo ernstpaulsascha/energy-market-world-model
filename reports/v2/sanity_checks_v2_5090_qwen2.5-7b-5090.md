@@ -1,4 +1,4 @@
-# Day 4 Lucas-Critique Sanity Checks Report
+# Lucas-Critique Behavioral Sanity Checks Report
 
 - **Generated (UTC):** `2026-12-10T23:55:24.067156+00:00`
 - **Model:** `ollama:qwen2.5:7b` (`backend=openai`)

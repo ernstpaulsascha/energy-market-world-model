@@ -40,3 +40,6 @@ reports/*/*_mock*
 *.out
 *.synctex.gz
 *.toc
+
+# Local paper drafts
+paper/paper.tex

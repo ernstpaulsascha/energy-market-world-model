@@ -1,4 +1,4 @@
-"""Shared evaluation metrics and model-comparison harness (Day 5).
+"""Shared evaluation metrics and model-comparison harness.
 
 Evaluates any `RolloutResult` (EMWM, Direct LLM, ARX/GARCH, or ablations)
 against actual `weekly_panel.parquet` ground truth on:
@@ -20,7 +20,7 @@ import logging
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
@@ -36,7 +36,6 @@ from src.baselines.chronos_baseline import (
 from src.baselines.direct_llm import run_direct_llm_baseline
 from src.baselines.rssm_baseline import run_rssm_baseline
 from src.engine.market_engine import DEFAULT_ENGINE_V2_YAML, EngineParams
-from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import (
@@ -47,8 +46,6 @@ from src.simulation.rollout import (
     load_initial_state_from_panel,
     run_rollout,
 )
-
-logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REALIZED_DELTAS_YAML = PROJECT_ROOT / "data" / "processed" / "champion_realized_deltas.yaml"
@@ -208,8 +205,8 @@ def evaluate_rollout(
     # CFTC COT weekly group net-flow correlations
     corrs: dict[str, float | None] = {}
     for grp in ("producer", "swap_dealer", "managed_money"):
-        p_flows = np.diff([s.cot_net_by_group[grp] for s in pred])  # type: ignore[index]
-        a_flows = np.diff([s.cot_net_by_group[grp] for s in act])   # type: ignore[index]
+        p_flows = np.diff([getattr(s.cot_net_by_group, grp) for s in pred])
+        a_flows = np.diff([getattr(s.cot_net_by_group, grp) for s in act])
         corrs[grp] = _safe_corr(p_flows, a_flows)
 
     valid_corrs = [v for v in corrs.values() if v is not None]
@@ -309,7 +306,7 @@ def compare_models_on_event(
     init_state, init_stocks, init_oi = load_initial_state_from_panel(event.announcement_date, panel_path=panel_path)
     realized_deltas = load_realized_champion_deltas(realized_deltas_path).get(event.event_id)
 
-    rollout_kwargs: dict[str, object] = {
+    rollout_kwargs: dict[str, Any] = {
         "mode": mode,
         "horizon_weeks": horizon_weeks,
         "seed": seed,
@@ -329,7 +326,7 @@ def compare_models_on_event(
         event,
         init_state,
         llm_client,
-        **rollout_kwargs,  # type: ignore[arg-type]
+        **rollout_kwargs,
     )
     res_direct = run_direct_llm_baseline(
         event,

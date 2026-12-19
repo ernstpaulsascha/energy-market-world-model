@@ -10,17 +10,20 @@ _SANITY_EXPORTS = {
     "check_inventory_tightness",
     "check_monotonicity",
     "check_policy_framing",
+    "check_positive_shock_symmetry",
     "check_var_cascade",
     "make_controlled_base_state",
     "run_all_sanity_checks",
     "write_sanity_report",
 }
 _METRICS_EXPORTS = {
+    "DEFAULT_REALIZED_DELTAS_YAML",
     "EventMetrics",
     "compare_models_on_event",
     "evaluate_rollout",
     "format_metrics_table",
     "load_ground_truth_states",
+    "load_realized_champion_deltas",
 }
 _UNC_EXPORTS = {
     "UncertaintyDecomposition",

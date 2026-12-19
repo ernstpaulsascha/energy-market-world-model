@@ -7,7 +7,7 @@ Wires the interactive frontend directly to the real v2 Energy Market World Model
   - Layer 3:  Precomputed UCB fragility regimes (reports/v2/ucb_exploration_v2.json)
 
 Run:
-  .venv/bin/python -m src.web.server --port 8080
+  uv run python -m src.web.server --port 8080
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def _check_ollama_live_models(timeout: float = 0.6) -> tuple[bool, list[str]]:
             payload = json.loads(resp.read().decode("utf-8"))
             names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
             return True, names
-    except Exception:
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
         return False, []
 
 
@@ -281,7 +281,7 @@ def build_bootstrap_payload() -> dict[str, Any]:
         try:
             ucb_raw = json.loads(DEFAULT_UCB_V2_JSON.read_text(encoding="utf-8"))
             ucb_top = ucb_raw.get("top_fragility_regimes", [])[:6]
-        except Exception:
+        except (json.JSONDecodeError, OSError):
             ucb_top = []
 
     return {
@@ -375,14 +375,18 @@ class CopilotHTTPHandler(BaseHTTPRequestHandler):
 
     def _serve_static(self, rel_path: str) -> None:
         clean = rel_path.lstrip("/") or "index.html"
+        static_root = STATIC_DIR.resolve()
         target = (STATIC_DIR / clean).resolve()
-        if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
+        if not target.is_relative_to(static_root) or not target.is_file():
             self._send_json({"error": f"Not found: {rel_path}"}, status=HTTPStatus.NOT_FOUND)
             return
         mime, _ = mimetypes.guess_type(str(target))
+        content_type = mime or "application/octet-stream"
+        if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+            content_type = f"{content_type}; charset=utf-8"
         content = target.read_bytes()
         self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", f"{mime or 'application/octet-stream'}; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
@@ -712,9 +716,9 @@ def main() -> None:
     _get_panel_df()
     server = create_server(host=args.host, port=args.port)
     url = f"http://{args.host}:{args.port}"
-    print(f"\n  Energy Market World Model — Chat-to-Simulation Copilot")
+    print("\n  Energy Market World Model — Chat-to-Simulation Copilot")
     print(f"  Running at: {url}")
-    print(f"  Press Ctrl+C to stop.\n")
+    print("  Press Ctrl+C to stop.\n")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

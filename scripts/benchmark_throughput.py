@@ -1,22 +1,22 @@
-"""Day 8 Throughput Benchmark: verify within-week concurrency speedup & zero-repair compliance.
+"""Throughput Benchmark: verify within-week concurrency speedup & zero-repair compliance.
 
 Runs uncached rollouts on `2023_09_ru_diesel_ban` comparing:
   1. Baseline sequential (`--baseline-model qwen2.5-7b`, max_workers=1, max_tokens=250)
-  2. v2 concurrent (`--v2-model qwen2.5-7b-v2` or `qwen2.5-7b-5090`, max_workers=3/6, max_tokens=160)
+  2. v2 concurrent (`--v2-model qwen2.5-7b-v2` or `qwen2.5-7b-5090`, max_workers=3/6, max_tokens=220)
 
 Before running live Ollama benchmarks, ensure the Ollama server was started with
 parallel slots enabled:
-  - Apple M4 16GB:  OLLAMA_NUM_PARALLEL=3 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
-  - RTX 5090 32GB:  OLLAMA_NUM_PARALLEL=6 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+  - 16GB RAM/VRAM:  OLLAMA_NUM_PARALLEL=3 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+  - 32GB VRAM GPU:  OLLAMA_NUM_PARALLEL=6 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
 
 Usage:
   # Fast offline smoke check:
   uv run python scripts/benchmark_throughput.py --backend mock --horizon 2
 
-  # Full Day 8 Gate benchmark on local Mac (comparing against v1 ~16.5s/call or running both):
+  # Benchmark v2 concurrent profile against recorded v1 sequential baseline (~16.5s/call):
   uv run python scripts/benchmark_throughput.py --v2-model qwen2.5-7b-v2 --horizon 8 --skip-baseline
 
-  # Direct head-to-head on RTX 5090:
+  # Direct head-to-head with high-concurrency GPU profile:
   uv run python scripts/benchmark_throughput.py --v2-model qwen2.5-7b-5090 --horizon 8
 """
 
@@ -37,7 +37,7 @@ from src.llm.cache import DEFAULT_V2_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.simulation.rollout import get_event_by_id, load_initial_state_from_panel, run_rollout
 
-# Recorded live v1 sequential throughput on Apple M4 16GB (v2_week2_build_plan.md Section 1B)
+# Reference live v1 sequential throughput on 16GB unified memory (workers=1, max_tokens=250)
 V1_BASELINE_SEC_PER_CALL = 16.5
 
 
@@ -152,7 +152,7 @@ def main() -> None:
     )
     speedup = ref_sec_per_call / max(float(v2_stats["sec_per_call"]), 1e-6)
 
-    print("\n=== Day 8 Throughput Benchmark ===")
+    print("\n=== Throughput Benchmark ===")
     if base_stats is not None:
         print(
             f"Baseline ({base_stats['alias']}, workers={base_stats['workers']}, max_tokens={base_stats['max_tokens']}): "
@@ -161,7 +161,7 @@ def main() -> None:
         )
     else:
         print(
-            f"Baseline (recorded v1 M4 sequential, workers=1, max_tokens=250): "
+            f"Baseline (recorded v1 sequential, workers=1, max_tokens=250): "
             f"~{V1_BASELINE_SEC_PER_CALL * int(v2_stats['calls']):.1f}s est | "
             f"{V1_BASELINE_SEC_PER_CALL:.2f}s/call | {3600.0 / V1_BASELINE_SEC_PER_CALL:.0f} calls/hr"
         )

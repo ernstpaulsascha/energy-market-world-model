@@ -6,7 +6,7 @@ Supports:
     strict dossier date filtering (`as_of_date < event.announcement_date`).
   - Ablation flags: `--no-dossiers` (ungrounded champions) and `--no-constraints`
     (disable Layer 1 physical/VaR bounds).
-  - Structured JSONL weekly trace logging for audit and Day 4 diagnostics.
+  - Structured JSONL weekly trace logging for audit and diagnostic replay.
 
 Usage:
   uv run python -m src.simulation.rollout --backend mock
@@ -18,10 +18,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import time
 from dataclasses import asdict
 from datetime import date
-import math
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, Sequence
 
@@ -52,7 +52,6 @@ from src.engine.market_engine import (
     ExplicitMarketEngine,
     SeasonalNorms,
 )
-from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import (
     COTNetPositions,

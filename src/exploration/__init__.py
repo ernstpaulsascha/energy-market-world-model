@@ -9,6 +9,8 @@ _UCB_EXPORTS = {
     "ScenarioEvaluation",
     "UCBExplorationReport",
     "build_scenario_grid",
+    "build_two_sided_scenario_grid",
+    "build_ucb_report_from_evals",
     "evaluate_scenario",
     "run_ucb_benchmark",
     "save_ucb_artifacts",

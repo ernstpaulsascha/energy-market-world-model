@@ -1,4 +1,4 @@
-"""Integration tests for Day 14 scripts/run_v2.py, presets, and --from-cache reproducibility gate."""
+"""Integration tests for scripts/run_v2.py, presets, and --from-cache reproducibility."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     out_dir = tmp_path / "reports_v2"
 
     # 1. Populate cache across 1 pre-2025 dev event + 1 post-cutoff 2025-2026 event
-    #    (both present in frozen v1_summary_v1.json so v1 -> v2 comparison is exercised too!)
+    #    (both present in frozen v1_summary_v1.json so v1 -> v2 comparison is exercised)
     run_v2_main(
         [
             "--backend",
@@ -155,7 +155,7 @@ def test_run_v2_end_to_end_and_from_cache_gate(tmp_path: Path) -> None:
     assert "Downside Top-2 Recall @ 8" in rep_text
     assert "/4` WTI" in rep_text
 
-    # 2. Day 14 Gate: bare --from-cache replays from manifest in <10s with 0 misses & 0 API calls
+    # 2. Verify bare --from-cache replays from manifest in <10s with 0 misses & 0 API calls
     t0 = time.monotonic()
     run_v2_main(
         [

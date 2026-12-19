@@ -26,12 +26,9 @@ from pathlib import Path
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
 from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutMode, RolloutResult
 from src.simulation.rollout import DEFAULT_PANEL_PARQUET, get_event_by_id
-
-logger = logging.getLogger(__name__)
 
 WEEKS_PER_YEAR = 52.0
 

@@ -203,7 +203,7 @@ def test_v2_and_5090_profiles_cache_isolation_and_env_overrides(monkeypatch: pyt
     assert qwen_5090.cache_path == "data/cache/llm_cache_v2.sqlite"
     assert qwen_5090.extra_body["options"]["num_ctx"] == 4096
 
-    # Cache keys match between -v2 and -5090 so 5090 runs replay seamlessly on laptop
+    # Cache keys match between -v2 and -5090 so GPU runs replay locally from cache
     with LLMClient.from_config("qwen2.5-7b-v2", cache_only=True) as c_v2, LLMClient.from_config(
         "qwen2.5-7b-5090", cache_only=True
     ) as c_5090:
@@ -214,7 +214,7 @@ def test_v2_and_5090_profiles_cache_isolation_and_env_overrides(monkeypatch: pyt
     with LLMClient.from_config("qwen2.5-7b", cache_only=True) as c_v1:
         assert c_v1.cache is not None and c_v1.cache.db_path == DEFAULT_CACHE_PATH
 
-    # Environment overrides for remote RTX 5090 endpoint & workers
+    # Environment overrides for remote Ollama endpoint & worker concurrency
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://100.64.0.9:11434/v1")
     monkeypatch.setenv("EMWM_MAX_WORKERS", "8")
     remote_cfg = load_model_config("qwen2.5-7b-v2")

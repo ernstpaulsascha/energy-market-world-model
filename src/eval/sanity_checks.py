@@ -1,7 +1,7 @@
-"""Day 4: The 4 Lucas-Critique Behavioral Sanity Checks.
+"""Lucas-Critique Behavioral Sanity Checks (v1: 4 checks; v2: 5 checks).
 
 Verifies on controlled synthetic base states that the coupled world model exhibits
-economically realistic, non-degenerate behavioral & physical responses:
+economically realistic, non-degenerate behavioral and physical responses:
   1. Monotonicity: 5% (-0.5 mb/d) vs. 15% (-1.5 mb/d) vs. 30% (-3.0 mb/d) disruption
      -> monotonically larger WTI and ULSD crack-spread spikes.
   2. Inventory Tightness: identical shock at -1.5 sigma vs. +1.5 sigma distillate stocks
@@ -10,10 +10,12 @@ economically realistic, non-degenerate behavioral & physical responses:
      -> distinct national champion / fundamental-fund actions and multi-week trajectory.
   4. VaR Cascade: crowded-long Managed Money/CTA book + volatility shock
      -> forced VaR deleveraging amplifies the downside move vs. flat/unconstrained book.
+  5. Positive-Shock Symmetry (v2): +1.5 mb/d supply expansion vs. -1.5 mb/d cut
+     -> bearish WTI and crack-spread response without bullish drift.
 
 Usage:
   uv run python -m src.eval.sanity_checks --backend mock
-  uv run python -m src.eval.sanity_checks --model qwen2.5-7b --horizon 4
+  uv run python -m src.eval.sanity_checks --model qwen2.5-7b-v2 --v2 --horizon 2
 """
 
 from __future__ import annotations
@@ -33,12 +35,9 @@ from src.engine.market_engine import (
     EngineParams,
     ExplicitMarketEngine,
 )
-from src.llm.cache import DEFAULT_CACHE_PATH
 from src.llm.client import DEFAULT_MODELS_YAML, LLMClient
-from src.schemas import COTNetPositions, MarketState, PolicyEvent
+from src.schemas import COTNetPositions, MarketState, PolicyEvent, RolloutResult
 from src.simulation.rollout import run_rollout
-
-logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REPORT_DIR = PROJECT_ROOT / "reports" / "v1"
@@ -324,7 +323,7 @@ def check_policy_framing(
     champ_diff_count = sum(1 for actor in champ_temp if champ_temp[actor] != champ_perm.get(actor))
 
     # Compare Fundamental Energy Fund & Macro Fund average desired deltas across the rollout
-    def _mean_persona_delta(res, pid: str) -> float:
+    def _mean_persona_delta(res: RolloutResult, pid: str) -> float:
         vals = [
             t.target_position_delta * t.conviction
             for wk in res.trader_actions.values()
@@ -415,7 +414,7 @@ def check_var_cascade(
     flat_positions = {pid: 0.0 for pid in crowded_positions}
 
     # Run 3 controlled variants:
-    # A) Crowded-long + VaR stops enabled (cascade!)
+    # A) Crowded-long + VaR stops enabled (cascade regime)
     res_crowded_var = run_rollout(
         ev,
         vol_shock_state,
@@ -516,7 +515,7 @@ def check_positive_shock_symmetry(
 ) -> SanityCheckOutcome:
     """Check 5 (v2): Symmetric +1.5 mb/d supply expansion vs. -1.5 mb/d cut -> bearish WTI & crack response.
 
-    Directly gates the primary v1 failure mode (bullish drift on OPEC+ unwinds / SPR releases).
+    Verifies that supply expansions (OPEC+ unwinds / SPR releases) produce bearish responses rather than bullish drift.
     """
     base_state = make_controlled_base_state(wti_price=80.0, crack_spread=30.0, distillate_inv_z=0.0)
     ev_pos = _make_controlled_event(
@@ -657,7 +656,7 @@ def run_all_sanity_checks(
 
 
 def write_sanity_report(report: SanityCheckReport, out_dir: Path | str = DEFAULT_REPORT_DIR, stem: str = "sanity_checks_report") -> tuple[Path, Path]:
-    """Write automated JSON and Markdown reports to reports/v1/."""
+    """Write automated JSON and Markdown reports to the target report directory."""
     target_dir = Path(out_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
 
@@ -665,7 +664,7 @@ def write_sanity_report(report: SanityCheckReport, out_dir: Path | str = DEFAULT
     json_path.write_text(json.dumps(asdict(report), indent=2), encoding="utf-8")
 
     md_lines = [
-        "# Day 4 Lucas-Critique Sanity Checks Report",
+        "# Lucas-Critique Behavioral Sanity Checks Report",
         "",
         f"- **Generated (UTC):** `{report.generated_at_utc}`",
         f"- **Model:** `{report.model_name}` (`backend={report.backend}`)",
@@ -696,7 +695,7 @@ def main() -> None:
         "--models",
         nargs="+",
         default=None,
-        help="Optional list of model aliases to smoke-test sequentially (e.g., all 4 RTX 5090 models).",
+        help="Optional list of model aliases to check sequentially.",
     )
     parser.add_argument("--backend", choices=("openai", "mock"), default=None, help="Force backend mode.")
     parser.add_argument("--horizon", type=int, default=4, help="Controlled rollout horizon in weeks (default: 4).")

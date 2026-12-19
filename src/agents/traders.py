@@ -8,10 +8,10 @@ and provides category flow aggregation utilities.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-import math
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
@@ -164,7 +164,7 @@ _PERSONAS_CACHE: dict[tuple[Path, int], list[TraderPersonaConfig]] = {}
 def load_trader_personas(
     config_path: Path | str = DEFAULT_TRADERS_YAML,
 ) -> list[TraderPersonaConfig]:
-    """Load and validate the CFTC COT trader personas from configs/traders.yaml."""
+    """Load and validate CFTC COT trader personas from a YAML config file."""
     path = Path(config_path)
     if not path.exists():
         raise FileNotFoundError(f"Trader config file not found: {path}")

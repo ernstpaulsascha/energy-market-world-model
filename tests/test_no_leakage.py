@@ -61,7 +61,7 @@ BANNED_ANONYMIZED_TOKENS = (
 
 def test_golden_events_cover_pre2025_and_post_cutoff_splits() -> None:
     events = load_golden_events()
-    assert len(events) >= 16, f"Expected 16-20 Golden Events (Day 13), found {len(events)}."
+    assert len(events) >= 16, f"Expected 16-20 Golden Events, found {len(events)}."
 
     dev_events = [e for e in events if e.split == "dev_pre2025"]
     test_events = [e for e in events if e.split == "test_post_cutoff"]

@@ -19,6 +19,7 @@ import logging
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -156,8 +157,7 @@ def calibrate_engine_params(
     n_outliers = int(outlier_mask.sum())
     fit_df = train_clean.loc[~outlier_mask].copy()
 
-    # 1. WTI weekly log-return Ridge regression (standardized scale via small alpha)
-    # Note: flows are O(0.01), so use tiny L2 penalty on unscaled features or fit with scaled alpha
+    # 1. WTI weekly log-return Ridge regression (features standardized before L2 penalty)
     X_wti = fit_df[["delta_inv_z", "flow_producer", "flow_swap_dealer", "flow_managed_money"]].to_numpy()
     y_wti = fit_df["wti_log_return"].to_numpy()
 
@@ -446,7 +446,7 @@ def calibrate_engine_v2_params(
         beta_shock_crack=1.25,
         lambda_mm_crack=round(lambda_mm_crack, 4),
         # v2 flags & structural parameters
-        # Rescale champion_supply_scale from 0.30 (4 v1 actors) -> 0.22 (6 v2 actors, ~+36% total spare capacity)
+        # Scaled down from 0.30 (4 v1 actors) to 0.22 for the 6-actor v2 roster (~+36% total spare capacity)
         champion_supply_scale=0.22,
         use_seasonality=True,
         use_log_crack_ecm=True,
@@ -641,7 +641,7 @@ def _replay_trace_rmse(
                     initial_supply_shock_mbd=event.initial_supply_shock_mbd,
                     primary_actor=primary_actor,
                 )
-                redirect_agg = "weighted"
+                redirect_agg: Literal["max", "weighted"] = "weighted"
             else:
                 raw_champ_mbd = sum(
                     c.actual_supply_delta_pct_spare * latest_spare_capacity_mbd(dossiers.get(c.actor))
@@ -652,7 +652,7 @@ def _replay_trace_rmse(
             active_redirect = compute_export_redirect_mitigation(
                 champ_actions,
                 max_mitigation=params.export_redirect_max_mitigation,
-                aggregation=redirect_agg,  # type: ignore[arg-type]
+                aggregation=redirect_agg,
             )
             last_trigger_week = week_idx
 
@@ -689,7 +689,7 @@ def tune_layer1_layer2_adapters(
     base_params: EngineParams,
     dev_events: list[PolicyEvent],
     trace_paths: dict[str, Path],
-) -> tuple[EngineParams, dict[str, float | int | list[str]]]:
+) -> tuple[EngineParams, dict[str, float | int | bool | list[str]]]:
     """Tune ONLY Layer 1 <-> Layer 2 scaling adapters on strictly pre-2025 dev events.
 
     Never touches 2025-2026 test events or Ridge-calibrated 2010-2021 elasticities.
@@ -722,7 +722,7 @@ def tune_layer1_layer2_adapters(
 
     use_log_crack = bool(base_params.use_log_crack_ecm)
     # Baseline score before adapter tuning
-    pre_day4_params = base_params.model_copy(
+    baseline_params = base_params.model_copy(
         update={
             "beta_shock_wti": 0.040,
             "beta_shock_crack": 3.50,
@@ -732,7 +732,7 @@ def tune_layer1_layer2_adapters(
             "export_redirect_max_mitigation": 0.0,
         }
     )
-    before_scores = [_replay_trace_rmse(panel_pre_test, ev, traces[ev.event_id], pre_day4_params) for ev in dev_only]
+    before_scores = [_replay_trace_rmse(panel_pre_test, ev, traces[ev.event_id], baseline_params) for ev in dev_only]
     before_wti_rmse = float(np.mean([s[0] for s in before_scores]))
     before_crack_rmse = float(np.mean([s[1] for s in before_scores]))
 
@@ -848,16 +848,14 @@ def main() -> None:
         from src.simulation.rollout import load_golden_events
 
         dev_events = load_golden_events()
-        if args.dev_traces:
-            trace_paths: dict[str, Path] = {}
-            for spec in args.dev_traces:
-                eid, raw_p = spec.split("=", 1)
-                trace_paths[eid.strip()] = Path(raw_p.strip())
-        else:
-            trace_paths = {
-                "2023_02_eu_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_feb2023_qwen.jsonl",
-                "2023_09_ru_diesel_ban": PROJECT_ROOT / "reports" / "v1" / "day3_sep2023_qwen.jsonl",
-            }
+        if not args.dev_traces:
+            raise ValueError(
+                "--tune-dev-adapters requires at least one --dev-trace EVENT_ID=PATH.jsonl argument."
+            )
+        trace_paths: dict[str, Path] = {}
+        for spec in args.dev_traces:
+            eid, raw_p = spec.split("=", 1)
+            trace_paths[eid.strip()] = Path(raw_p.strip())
         params, adapter_tuning_summary = tune_layer1_layer2_adapters(
             panel_pre_test, params, dev_events, trace_paths
         )

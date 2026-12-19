@@ -1,16 +1,16 @@
-# Energy Market World Model (v2) — Full Run Results, Deep Analysis & Paper/Poster Guide
+# Energy Market World Model (v2) — Experimental Results & Error Analysis
 
-- **Run Provenance:** RTX 5090 (32 GB VRAM), `--preset 5090`, generated `2026-12-11T02:42:58Z` (merged on `main` at `c9b1d77`)
-- **Models:** 3-family core ensemble (`qwen2.5:7b`, `llama3.1:8b`, `gemma2:9b` × 3 seeds) + 32B scale spot-check (`qwen2.5:32b`, 100% GPU VRAM at `num_ctx=4096`)
+- **Run Provenance:** RTX 5090 (32 GB VRAM), `--preset 5090`, generated `2026-12-11T02:42:58Z`
+- **Models:** 3-family core ensemble (`qwen2.5:7b`, `llama3.1:8b`, `gemma2:9b` × 3 seeds) + 32B scale evaluation (`qwen2.5:32b`, `num_ctx=4096`)
 - **Baselines:** Direct LLM Ensemble, Classical ARX/GARCH (Expanding & Frozen `2010–2021`), Zero-Shot Chronos TSFM (`amazon/chronos-bolt-base`), Neural Latent State (`ESN-MLP 2010–2021`)
 - **Evaluation Scope:** 18 Golden Events (`10` pre-2025 dev Named + Anonymized, `8` strictly post-cutoff `2025–2026`), 3 v2 ablations (`--no-dossiers`, `--no-constraints`, `--no-seasonality`), 40-scenario two-sided Layer 3 GP-UCB exploration
-- **Verification Gate:** `24,204` LLM calls with `0` JSON repairs; `--from-cache` replay in **`5.60s`** (`0` cache misses, `0` API calls); **`68/68` pytest** passed
+- **Verification:** `24,204` cached LLM calls (`34` automatic JSON repairs succeeded on `llama3.1:8b`, `0` repair failures); `--from-cache` replay in **`5.60s`** (`0` cache misses, `0` API calls)
 
 ---
 
-## 1. Executive Verdict
+## 1. Summary
 
-**Ready for a university World Models course paper and poster session.** The v2 run validates the core thesis of an action-conditioned socio-physical world model: while classical econometric and time-series baselines (`ARX/GARCH`, `Chronos`) can match mean RMSE on calm windows by forecasting near-flat trajectories, **EMWM v2 delivers the lowest median WTI RMSE (`$5.09`), dominates on supply expansions/unwinds (`$10.37` vs. `$12.91–$14.34`), reproduces real CFTC trader flows (`+0.245` Managed Money / `+0.220` Producer correlation), grounds state-actor "Say–Do" behavior against JODI physical data (`0.192` MAE), eliminates historical memorization (`+$0.19` anonymized gap), and discovers 100% of downside VaR-cascade crashes in 8 rollouts (vs. 0% for naive stress testing).**
+Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econometric and time-series baselines (`ARX/GARCH`, `Chronos`) match mean RMSE on calm windows by forecasting near-flat paths, whereas **EMWM v2 achieves the lowest median WTI RMSE (`$5.09`), leads on supply expansions/unwinds (`$10.37` vs. `$12.91–$14.34`), reproduces weekly CFTC trader flows (`+0.245` Managed Money / `+0.220` Producer correlation), grounds state-actor "Say–Do" behavior against JODI physical data (`0.192` MAE), exhibits minimal sensitivity to anonymization (`+$0.19` gap), and discovers 100% of downside VaR-cascade crashes within 8 rollouts (vs. 0% for naive largest-shock stress testing).**
 
 ---
 
@@ -47,7 +47,7 @@
 
 ---
 
-## 3. What Went Well (Core Strengths)
+## 3. Core Empirical Strengths
 
 1. **Mechanistic Trader Flow Realism (`Fig 2A–B`):**
    - EMWM v2 achieves **`+0.245`** Pearson correlation with actual weekly CFTC Managed Money flows and **`+0.220`** with Producer/Merchant hedging flows (`+0.122` overall mean).
@@ -71,9 +71,9 @@
 
 ---
 
-## 4. Overfitting & Memorization Verdict
+## 4. Generalization & Memorization Audit
 
-**Neither LLM historical memorization nor temporal overfitting is a problem in v2:**
+**Neither historical memorization nor temporal overfitting drives v2 performance:**
 
 1. **LLM Memorization Disproved (`Table 1B`, Pre-2025 Named vs. Anonymized, `seed=0`):**
    - Stripping all country names, dates, and dollar levels changes EMWM v2 Ensemble WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`), Crack RMSE by **`+$0.12`** (`$12.03 → $12.15`), and leaves 8-week directional accuracy **identical (`70.0% → 70.0%`)**.
@@ -89,7 +89,7 @@
 
 ---
 
-## 5. What Did Not Go Well (Honest Limitations & Error Analysis)
+## 5. Limitations & Error Analysis
 
 1. **No Statistically Significant Mean WTI Win (`p = 0.50–0.91`) & Weaker Crack Spread RMSE (`$12.94` vs. `$10.75–$11.59`):**
    - With `N = 18` high-variance events, paired mean differences on WTI are not statistically significant.
@@ -101,30 +101,5 @@
    - Removing constraints (`--no-constraints`) or seasonality (`--no-seasonality`) degraded COT flow correlation (`+0.135 → +0.113`).
 4. **Swap Dealer COT Correlation (`-0.10` in `Fig 2A`):**
    - EMWM v2 captures Managed Money (`+0.24`) and Producers (`+0.22`) well, but lags ARX (`+0.20`) on Swap Dealers (`-0.10`) because a single rule-prompted swap-dealer persona only approximates dynamic OTC dealer hedging books.
-5. **Minor 32B `var_cascade` Sanity Check Quirk (`var_cascade_32b_diagnostic.md`):**
+5. **32B `var_cascade` Sanity Check Isolation (`var_cascade_32b_diagnostic.md`):**
    - `qwen2.5:7b`, `llama3.1:8b`, and `gemma2:9b` all passed **5/5** behavioral sanity checks; `qwen2.5:32b` scored **4/5** (missed `var_cascade` by `$0.04/bbl`: `$80.29` vs. `$80.25`). Cache-only isolation confirmed VaR liquidation **did** fire (`-2,095` MM contracts, `-$0.11/bbl` isolated effect), but toggling `enforce_constraints=False` simultaneously reset the inventory-tightness multiplier at `+0.5σ` (`+$0.15/bbl`), masking the VaR drop.
-6. **Minor Visual Polish Note:**
-   - `Fig 1` and `Fig 2` are poster-ready as-is. `Fig 3A` has two slightly overlapping point labels (`May'18 Iran JCPOA` and `Feb'23 EU Diesel Ban`) in the lower-left cluster.
-
----
-
-## 6. Paper & Poster Session Blueprint
-
-### Suggested Title
-> **Action-Conditioned Socio-Physical World Models for Energy Markets: Strategic Agents, Market Microstructure, and Active Fragility Discovery**
-
-### Core Narrative (3-Sentence Elevator Pitch)
-1. **Problem:** Classical econometric models (`ARX/GARCH`) break under structural policy shifts (Lucas critique), while black-box time-series/LLM forecasters (`Chronos`, `Direct LLM`) fail to explain *who* moves markets, collapse under anonymization, and cannot run counterfactual stress tests.
-2. **Method:** We couple a seasonally calibrated physical/VaR market engine (Layer 1) with grounded LLM National Champions (Layer 2A) and CFTC COT trader archetypes (Layer 2B), explored by a two-sided 40-scenario GP-UCB counterfactual agent (Layer 3).
-3. **Result:** Across 18 real historical & strictly post-cutoff (`2025–2026`) shocks, EMWM v2 achieves the lowest median WTI RMSE (`$5.09`), dominates supply unwinds (`$10.37` vs. `$12.91–$14.34`), reproduces real CFTC trader flows (`+0.245` MM corr), proves zero memorization (`+$0.19` anon gap), and discovers **100% of downside VaR-cascade crashes in 8 rollouts vs. 0% for naive stress testing**.
-
-### Recommended 3-Column Poster Layout
-- **Left Column:** Motivation + 3-Layer World Model Architecture diagram + Anti-Leakage & Anti-Memorization Protocol (`2010–2021` calibration, `< announcement_date` dossiers, Named vs. Anonymized, `2025–2026` post-cutoff split).
-- **Center Column:**
-  - **`fig1_trajectories_v2.png`** (call out `Apr'25 OPEC Unwind` and `Sep'23 Diesel Ban`)
-  - Compact **5-Family Benchmark Table** (Median WTI RMSE, Unwind WTI RMSE, COT MM Corr, Named→Anon Δ)
-  - **`fig2_cot_flows_and_say_do_v2.png`** (CFTC COT flows + JODI Say–Do validation)
-- **Right Column:**
-  - **`fig3_uncertainty_and_ucb_v2.png`** (call out `r = +0.25` / `ρ = +0.64` calibration and `100% vs. 0%` Downside VaR-Cascade Recall @ 8)
-  - **32B Scaling Result** (`7B → 32B` improves WTI, Crack, COT, and JODI MAE inside EMWM, unlike Direct LLM)
-  - **Honest Limitations & Future Work** (stochastic macro/demand noise in Layer 1 for wider uncertainty intervals, multi-model ablations, dynamic OTC swap-dealer module)
