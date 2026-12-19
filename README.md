@@ -5,6 +5,7 @@
 [![Tests](https://img.shields.io/badge/pytest-73%2F73%20passing-brightgreen.svg)](tests/)
 [![Models](https://img.shields.io/badge/LLMs-Qwen2.5%20%7C%20Llama3.1%20%7C%20Gemma2-7C3AED.svg)](configs/models.yaml)
 [![TSFM](https://img.shields.io/badge/baseline-Chronos%20Bolt-0EA5E9.svg)](src/baselines/chronos_baseline.py)
+[![Poster](https://img.shields.io/badge/poster-A1%20PDF-0F2A4A.svg)](paper/poster.pdf)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 An **action-conditioned socio-physical World Model for Global Energy Markets** that simulates how geopolitical supply shocks, sanctions, and OPEC+ policy shifts propagate across **WTI Crude Oil**, **NY Harbor ULSD (Diesel) Crack Spreads**, **US Distillate Inventories**, and **CFTC Futures Positioning** over multi-week horizons.
@@ -109,9 +110,9 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 | Model Family | WTI Mean RMSE | WTI Median RMSE | WTI Ex-Outlier (16/18) | Supply Unwinds (`>0`, N=7) WTI | Crack RMSE | WTI 1w Dir | COT MM Corr | COT Mean Corr | JODI Say–Do MAE |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Full EMWM v2 (3-Model Ensemble)** | **$8.51** | **$5.09** | **$6.15** | **$10.37** *(71.4% 8w dir)* | $12.94 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
+| **Full EMWM v2 (3-Model Ensemble)** | $8.51 | **$5.09** | $6.15 | **$10.37** *(71.4% 8w dir)* | $12.94 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
 | Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $12.91 *(28.6% 8w dir)* | $10.94 | 47.2% | n/a | n/a | n/a |
-| Classical ARX/GARCH (Expanding) | $8.20 | $5.36 | $5.89 | $11.72 *(71.4% 8w dir)* | $11.12 | 51.4% | -0.036 | +0.043 | n/a |
+| Classical ARX/GARCH (Expanding) | **$8.20** | $5.36 | **$5.89** | $11.72 *(71.4% 8w dir)* | $11.12 | 51.4% | -0.036 | +0.043 | n/a |
 | Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | — | $10.75 | 47.9% | -0.048 | +0.036 | n/a |
 | Chronos TSFM (`chronos-bolt-base`) | $8.77 | $5.96 | $6.36 | $13.96 *(28.6% 8w dir)* | $11.59 | 48.6% | n/a | n/a | n/a |
 | Neural Latent State (`ESN-MLP 2010–21`) | $9.34 | $5.96 | $7.29 | $14.34 *(28.6% 8w dir)* | $12.98 | 52.1% | -0.066 | -0.025 | n/a |
@@ -308,7 +309,7 @@ energy-market-world-model/
 │   ├── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
 │   └── web/                        # Zero-dependency HTTP/SSE backend & static UI for Copilot
 ├── tests/                          # 73 pytest unit & integration tests
-├── paper/                          # LaTeX A1 scientific poster
+├── paper/                          # Final A1 scientific poster (poster.pdf)
 └── reports/
     ├── v1/                         # Frozen v1 benchmark checkpoint
     └── v2/                         # Final v2 paper figures, tables, summaries & analysis
