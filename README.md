@@ -186,8 +186,8 @@ All processed market data (`data/processed/weekly_panel.parquet`), calibrated La
 ### 1. Clone & Install Dependencies
 
 ```bash
-git clone https://github.com/ernstpaulsascha/energy_market_world_model.git
-cd energy_market_world_model
+git clone https://github.com/ernstpaulsascha/energy-market-world-model.git
+cd energy-market-world-model
 
 # Creates .venv with Python 3.13 and installs all core dependencies
 uv sync
@@ -270,7 +270,7 @@ uv run python -m src.engine.calibrate --v2
 ## Repository Structure
 
 ```text
-energy_market_world_model/
+energy-market-world-model/
 ├── pyproject.toml                  # uv project dependencies (+ optional [tsfm] extra)
 ├── configs/
 │   ├── models.yaml                 # Local Ollama (v1, v2, 5090, 32B) + API + mock profiles
