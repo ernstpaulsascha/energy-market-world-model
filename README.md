@@ -299,18 +299,51 @@ energy-market-world-model/
 │   ├── run_v1.py                   # Frozen v1 baseline benchmark script
 │   └── run_v2.py                   # Full v2 5-family benchmark, presets & figure generator
 ├── src/
-│   ├── schemas.py                  # Frozen Pydantic v2 data contracts
-│   ├── llm/                        # Concurrent Ollama/OpenAI client & WAL SQLite cache
-│   ├── engine/                     # Layer 1 physical/VaR market engine & 2010–2021 calibration
-│   ├── agents/                     # Layer 2A National Champions & Layer 2B COT Traders
-│   ├── simulation/                 # Coupled weekly rollout loop & ablation switches
-│   ├── baselines/                  # ARX/GARCH, Direct LLM, Chronos TSFM, Neural Latent (ESN-MLP)
-│   ├── exploration/                # Layer 3 two-sided 40-scenario GP-UCB fragility search
-│   ├── eval/                       # Metrics, 5 Lucas-critique checks & uncertainty calibration
-│   └── web/                        # Zero-dependency HTTP/SSE backend & static UI for Copilot
-├── tests/                          # 73 pytest unit & integration tests
-├── paper/                          # Final A1 scientific poster (poster.pdf)
+│   ├── schemas.py                  # Frozen Pydantic v2 data contracts (MarketState, PolicyEvent, actions, RolloutResult)
+│   ├── llm/
+│   │   ├── client.py               # Concurrent Ollama/OpenAI client with 2-try Pydantic JSON repair
+│   │   └── cache.py                # Thread-safe SHA-256 WAL-mode SQLite disk cache
+│   ├── engine/
+│   │   ├── market_engine.py        # Layer 1 deterministic market game engine (mass balance, Working convexity, VaR stop, ECM)
+│   │   └── calibrate.py            # 2010–2021 Ridge/OLS calibration & 2022–2024 standalone OOS validation
+│   ├── agents/
+│   │   ├── champions.py            # Layer 2A National Champions (pre-event dossier filtering, Say–Do separation, rerouting)
+│   │   └── traders.py              # Layer 2B CFTC COT trader personas (COT initialization, PnL memory, curve proxy)
+│   ├── simulation/
+│   │   └── rollout.py              # Coupled weekly rollout loop, shock decay & ablation switches
+│   ├── baselines/
+│   │   ├── direct_llm.py           # Single-prompt Direct LLM baseline
+│   │   ├── arx_garch.py            # Expanding & Frozen (2010–2021) ARX/GARCH(1,1) baselines
+│   │   ├── chronos_baseline.py     # Zero-shot Chronos-Bolt TSFM baseline
+│   │   └── rssm_baseline.py        # 2010–2021 neural latent-state baseline (ESN-MLP)
+│   ├── exploration/
+│   │   └── ucb_search.py           # Layer 3 two-sided 40-scenario GP-UCB active fragility search
+│   ├── eval/
+│   │   ├── metrics.py              # RMSE, directional accuracy, COT correlations, Say–Do MAE & bootstrap/permutation tests
+│   │   ├── sanity_checks.py        # 5 automated Lucas-critique behavioral sanity checks
+│   │   └── uncertainty.py          # Law of Total Variance decomposition, CRPS, NLL & coverage calibration
+│   └── web/
+│       ├── server.py               # Zero-dependency HTTP/SSE backend for the interactive Web Copilot
+│       ├── parser.py               # Natural-language shock parser into strict PolicyEvent contracts
+│       └── static/                 # Browser UI assets for the Chat-to-Simulation Web Copilot
+├── tests/
+│   ├── test_schemas.py             # Pydantic v2 schema contract & bound validation tests
+│   ├── test_data_pipeline.py       # EIA/CFTC publication-lag & panel integrity tests
+│   ├── test_no_leakage.py          # Zero-lookahead dossier, anonymization & realized-delta isolation guards
+│   ├── test_engine.py              # Layer 1 mass conservation, zero-drift seasonality & VaR stop tests
+│   ├── test_agents.py              # Layer 2A/2B prompt, incremental supply & COT initialization tests
+│   ├── test_llm.py                 # Concurrency, JSON repair & SQLite cache tests
+│   ├── test_baselines_and_metrics.py  # Baseline rollout & statistical metric tests
+│   ├── test_uncertainty_and_exploration.py  # Epistemic decomposition & GP-UCB discovery tests
+│   ├── test_sanity_checks.py       # 5-point behavioral sanity check tests
+│   ├── test_mock_rollout.py        # Deterministic offline mock rollout tests
+│   ├── test_run_v1.py / test_run_v2.py  # End-to-end pipeline & cache-replay integration tests
+│   └── test_web_copilot.py         # Web Copilot parser & SSE streaming tests
+├── paper/
+│   ├── paper.tex / paper.pdf       # Full paper source & compiled PDF
+│   ├── references.bib              # BibTeX bibliography
+│   └── poster.pdf                  # A1 scientific poster
 └── reports/
     ├── v1/                         # Frozen v1 benchmark checkpoint
-    └── v2/                         # Final v2 paper figures, tables, summaries & analysis
+    └── v2/                         # Final paper figures, tables, summaries, analysis & 32B VaR diagnostic (`var_cascade_32b_diagnostic.md`)
 ```
