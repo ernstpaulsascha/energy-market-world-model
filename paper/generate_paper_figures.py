@@ -4,18 +4,18 @@ Reads exclusively from committed read-only project artifacts under reports/v2/,
 configs/, and data/. Outputs pure vector PDFs into paper/figures/.
 
 Figures produced:
-  Main body (Figs 2-6; Fig 1 is TikZ directly in paper.tex):
+  Main body (Figs 2-5; Fig 1 is TikZ directly in paper.tex):
     - fig2_trajectories.pdf             (2x4 WTI & ULSD crack trajectories across 4 events)
-    - fig3_symmetry_regimes.pdf         (3-panel: temporal regimes, unwinds, error distribution)
-    - fig4_mechanistic_flows.pdf        (2x2: COT corr, cum flows, Say-Do vs JODI, ensembling)
-    - fig5_audit_scaling_ablations.pdf  (3-panel: anti-memorization, 7B->32B scaling, ablations)
-    - fig6_uncertainty_ucb.pdf          (3-panel: WTI epistemic calib, 40-grid, recall curves)
-  Appendices (Figs A1-A5):
+    - fig3_mechanistic_flows.pdf        (2x2: COT corr, cum flows, Say-Do vs JODI, ensembling)
+    - fig4_audit_scaling_ablations.pdf  (3-panel: anti-memorization, 7B->32B scaling, ablations)
+    - fig5_uncertainty_ucb.pdf          (3-panel: WTI epistemic calib, 40-grid, recall curves)
+  Appendices (Figs A1-A6):
     - figA1_layer1_seasonality_convexity.pdf  (52w seasonal norms, Working convexity & VaR caps)
-    - figA2_sanity_and_var_isolation.pdf      (monotonicity/symmetry, storage ratio, 32B 2x2 VaR)
-    - figA3_per_event_heatmap.pdf             (18-event x 5-family WTI & Crack RMSE matrix)
-    - figA4_ucb_step_trajectory.pdf           (peak tail impact curve & 16-step UCB sequence)
-    - figA5_crack_epistemic_and_trajectories.pdf (crack epistemic calib + 4 more events)
+    - figA2_symmetry_regimes.pdf              (3-panel: temporal regimes, unwinds, error distribution)
+    - figA3_per_event_heatmap.pdf             (18-event x 6-variant WTI & Crack RMSE matrix)
+    - figA4_crack_epistemic_and_trajectories.pdf (crack epistemic calib + 4 more events)
+    - figA5_sanity_and_var_isolation.pdf      (monotonicity/symmetry, storage ratio, 32B 2x2 VaR)
+    - figA6_ucb_step_trajectory.pdf           (peak tail impact curve & 16-step UCB sequence)
 
 Usage:
     uv run python paper/generate_paper_figures.py
@@ -235,9 +235,9 @@ def _plot_trajectory_grid(
 
 
 # =============================================================================
-# Figure 3: Temporal Regimes, Supply Unwinds, & Error Distribution (3-panel)
+# Appendix Figure A2: Temporal Regimes, Supply Unwinds, & Error Distribution (3-panel)
 # =============================================================================
-def plot_fig3_symmetry_regimes(summary: dict[str, Any], events_meta: list[dict[str, Any]]) -> None:
+def plot_figA2_symmetry_regimes(summary: dict[str, Any], events_meta: list[dict[str, Any]]) -> None:
     mbv = summary["metrics_by_variant"]
     pre_ids = [e["event_id"] for e in events_meta if e["split"] == "dev_pre2025"]
     y25_ids = [e["event_id"] for e in events_meta if e["event_id"].startswith("2025_")]
@@ -326,14 +326,14 @@ def plot_fig3_symmetry_regimes(summary: dict[str, Any], events_meta: list[dict[s
     ax.grid(axis="y")
 
     fig.tight_layout(w_pad=1.0)
-    fig.savefig(OUT / "fig3_symmetry_regimes.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "figA2_symmetry_regimes.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
 # =============================================================================
-# Figure 4: Mechanistic Validation (2x2: COT Corr, Cum Flows, Say-Do, Ensembling)
+# Figure 3: Mechanistic Validation (2x2: COT Corr, Cum Flows, Say-Do, Ensembling)
 # =============================================================================
-def plot_fig4_mechanistic_flows(rollouts: dict[str, Any], summary: dict[str, Any]) -> None:
+def plot_fig3_mechanistic_flows(rollouts: dict[str, Any], summary: dict[str, Any]) -> None:
     mbv = summary["metrics_by_variant"]
     all_ids = list(mbv["emwm_ensemble"].keys())
 
@@ -458,9 +458,9 @@ def plot_fig4_mechanistic_flows(rollouts: dict[str, Any], summary: dict[str, Any
     e_ens = [a["mean_realized_error"] for a in actors]
 
     ax_d.bar(xa - bw_c, e_nodoss, width=bw_c * 0.92, color="#CBD5E1", edgecolor="#64748B", lw=0.4,
-             label="Qwen-7B (--no-dossiers, 0.30)")
+             label="Qwen2.5-7B (No Dossiers, 0.30)")
     ax_d.bar(xa, e_qwen_gr, width=bw_c * 0.92, color=C_DIRECT, edgecolor="white", lw=0.4,
-             label="Qwen-7B (Grounded, 0.33)")
+             label="Qwen2.5-7B (Grounded, 0.33)")
     ax_d.bar(xa + bw_c, e_ens, width=bw_c * 0.92, color=C_EMWM, edgecolor="white", lw=0.4,
              label="3-Family Ensemble (0.19)")
     for idx in range(len(actors)):
@@ -476,14 +476,14 @@ def plot_fig4_mechanistic_flows(rollouts: dict[str, Any], summary: dict[str, Any
                 handlelength=1.0, borderpad=0.25)
 
     fig.subplots_adjust(left=0.075, right=0.985, top=0.93, bottom=0.10)
-    fig.savefig(OUT / "fig4_mechanistic_flows.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "fig3_mechanistic_flows.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
 # =============================================================================
-# Figure 5: Anti-Memorization, 7B->32B Scaling & Component Ablations (3-panel)
+# Figure 4: Anti-Memorization, 7B->32B Scaling & Component Ablations (3-panel)
 # =============================================================================
-def plot_fig5_audit_scaling_ablations(summary: dict[str, Any], events_meta: list[dict[str, Any]]) -> None:
+def plot_fig4_audit_scaling_ablations(summary: dict[str, Any], events_meta: list[dict[str, Any]]) -> None:
     mbv = summary["metrics_by_variant"]
     pre_ids = [e["event_id"] for e in events_meta if e["split"] == "dev_pre2025"]
     post_ids = [e["event_id"] for e in events_meta if e["split"] == "test_post_cutoff"]
@@ -558,7 +558,7 @@ def plot_fig5_audit_scaling_ablations(summary: dict[str, Any], events_meta: list
     # Panel C: Component Ablations (COT MM Correlation & 1w WTI Dir Acc, N=18)
     ax = axes[2]
     ab_vars = [
-        ("Full Qwen-7B\n(seed=0)", "emwm_seed0:qwen2.5-7b-5090", C_EMWM_MID),
+        ("Full Qwen2.5-7B\n(seed=0)", "emwm_seed0:qwen2.5-7b-5090", C_EMWM_MID),
         ("No\nDossiers", "ablation_no_dossiers", "#94A3B8"),
         ("No VaR/\nBounds", "ablation_no_constraints", C_RED),
         ("No 52w\nSeason.", "ablation_no_seasonality", C_DIRECT),
@@ -579,14 +579,14 @@ def plot_fig5_audit_scaling_ablations(summary: dict[str, Any], events_meta: list
     ax.grid(axis="y")
 
     fig.tight_layout(w_pad=0.95)
-    fig.savefig(OUT / "fig5_audit_scaling_ablations.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "fig4_audit_scaling_ablations.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
 # =============================================================================
-# Figure 6: Uncertainty Calibration & Two-Sided GP-UCB Discovery (3-panel)
+# Figure 5: Uncertainty Calibration & Two-Sided GP-UCB Discovery (3-panel)
 # =============================================================================
-def plot_fig6_uncertainty_ucb(summary: dict[str, Any], ucb: dict[str, Any]) -> None:
+def plot_fig5_uncertainty_ucb(summary: dict[str, Any], ucb: dict[str, Any]) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.30), gridspec_kw={"width_ratios": [1.05, 1.12, 1.05]})
 
     # Panel A: 3-Family Epistemic Std vs Realized WTI RMSE
@@ -684,7 +684,7 @@ def plot_fig6_uncertainty_ucb(summary: dict[str, Any], ucb: dict[str, Any]) -> N
     ax.legend(loc="upper left", fontsize=5.6, frameon=True, facecolor="white", edgecolor="#E2E8F0")
 
     fig.tight_layout(w_pad=0.95)
-    fig.savefig(OUT / "fig6_uncertainty_ucb.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "fig5_uncertainty_ucb.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -770,14 +770,14 @@ def plot_figA1_seasonality_convexity() -> None:
 
 
 # =============================================================================
-# Appendix Figure A2: Sanity Checks & 32B 2x2 VaR Isolation
+# Appendix Figure A5: Sanity Checks & 32B 2x2 VaR Isolation
 # =============================================================================
-def plot_figA2_sanity_and_var_isolation() -> None:
+def plot_figA5_sanity_and_var_isolation() -> None:
     models = [
-        ("qwen2.5-7b-5090", "Qwen-7B", C_EMWM),
-        ("llama3.1-8b-5090", "Llama-8B", C_ARX),
-        ("gemma2-9b-5090", "Gemma-9B", C_CHRONOS),
-        ("qwen2.5-32b-5090", "Qwen-32B", C_DIRECT),
+        ("qwen2.5-7b-5090", "Qwen2.5-7B", C_EMWM),
+        ("llama3.1-8b-5090", "Llama-3.1-8B", C_ARX),
+        ("gemma2-9b-5090", "Gemma2-9B", C_CHRONOS),
+        ("qwen2.5-32b-5090", "Qwen2.5-32B", C_DIRECT),
     ]
     loaded = {m: json.loads((REP / f"sanity_checks_v2_5090_{m}.json").read_text(encoding="utf-8")) for m, _, _ in models}
     var_diag = json.loads((REP / "var_cascade_32b_diagnostic.json").read_text(encoding="utf-8"))
@@ -850,12 +850,12 @@ def plot_figA2_sanity_and_var_isolation() -> None:
     ax.set_xticks(xe)
     ax.set_xticklabels(eff_labels, fontsize=6.4)
     ax.set_ylabel("Week-1 WTI Price Effect ($/bbl)", fontsize=7.5)
-    ax.set_title("C. Qwen-32B Check-2 Isolation", fontsize=8.1, pad=5)
+    ax.set_title("C. Qwen2.5-32B Check-2 Isolation", fontsize=8.1, pad=5)
     ax.set_ylim(-0.175, 0.215)
     ax.grid(axis="y")
 
     fig.tight_layout(w_pad=0.95)
-    fig.savefig(OUT / "figA2_sanity_and_var_isolation.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "figA5_sanity_and_var_isolation.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -915,9 +915,9 @@ def plot_figA3_per_event_heatmap(summary: dict[str, Any], events_meta: list[dict
 
 
 # =============================================================================
-# Appendix Figure A4: UCB Peak Discovery Curve & Step-by-Step Selection
+# Appendix Figure A6: UCB Peak Discovery Curve & Step-by-Step Selection
 # =============================================================================
-def plot_figA4_ucb_step_trajectory(ucb: dict[str, Any]) -> None:
+def plot_figA6_ucb_step_trajectory(ucb: dict[str, Any]) -> None:
     steps = np.arange(1, ucb["budget"] + 1)
     by_id = {sc["scenario_id"]: sc for sc in ucb["all_scenarios"]}
     oracle = ucb["summary_metrics"]["oracle_max_tail_impact"]
@@ -968,14 +968,14 @@ def plot_figA4_ucb_step_trajectory(ucb: dict[str, Any]) -> None:
     ax.legend(handles=legend_handles, loc="upper left", fontsize=5.2, frameon=True, facecolor="white", edgecolor="#E2E8F0", ncol=2)
 
     fig.tight_layout(w_pad=0.95)
-    fig.savefig(OUT / "figA4_ucb_step_trajectory.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "figA6_ucb_step_trajectory.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
 # =============================================================================
-# Appendix Figure A5: Crack Epistemic Calibration & 4 Additional Trajectories
+# Appendix Figure A4: Crack Epistemic Calibration & 4 Additional Trajectories
 # =============================================================================
-def plot_figA5_crack_epistemic_and_trajectories(rollouts: dict[str, Any], summary: dict[str, Any]) -> None:
+def plot_figA4_crack_epistemic_and_trajectories(rollouts: dict[str, Any], summary: dict[str, Any]) -> None:
     events = [
         ("2022_03_us_spr_release", "Mar '22 US SPR\nPre-2025 (+1.00 mb/d)"),
         ("2022_10_opec_2mbd_cut", "Oct '22 OPEC+ 2 mb/d\nPre-2025 (−1.10 mb/d)"),
@@ -1070,7 +1070,7 @@ def plot_figA5_crack_epistemic_and_trajectories(rollouts: dict[str, Any], summar
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.60, 1.02),
                ncol=5, fontsize=6.4, frameon=True, facecolor="#F8FAFC", edgecolor="#E2E8F0")
     fig.subplots_adjust(left=0.075, right=0.99, top=0.86, bottom=0.12)
-    fig.savefig(OUT / "figA5_crack_epistemic_and_trajectories.pdf", bbox_inches="tight")
+    fig.savefig(OUT / "figA4_crack_epistemic_and_trajectories.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1083,15 +1083,15 @@ def main() -> None:
     events_meta = yaml.safe_load((DATA / "events" / "golden_events.yaml").read_text(encoding="utf-8"))["events"]
 
     plot_fig2_trajectories(rollouts, summary)
-    plot_fig3_symmetry_regimes(summary, events_meta)
-    plot_fig4_mechanistic_flows(rollouts, summary)
-    plot_fig5_audit_scaling_ablations(summary, events_meta)
-    plot_fig6_uncertainty_ucb(summary, ucb)
+    plot_fig3_mechanistic_flows(rollouts, summary)
+    plot_fig4_audit_scaling_ablations(summary, events_meta)
+    plot_fig5_uncertainty_ucb(summary, ucb)
     plot_figA1_seasonality_convexity()
-    plot_figA2_sanity_and_var_isolation()
+    plot_figA2_symmetry_regimes(summary, events_meta)
     plot_figA3_per_event_heatmap(summary, events_meta)
-    plot_figA4_ucb_step_trajectory(ucb)
-    plot_figA5_crack_epistemic_and_trajectories(rollouts, summary)
+    plot_figA4_crack_epistemic_and_trajectories(rollouts, summary)
+    plot_figA5_sanity_and_var_isolation()
+    plot_figA6_ucb_step_trajectory(ucb)
 
     pdfs = sorted(OUT.glob("*.pdf"))
     print(f"Generated {len(pdfs)} vector PDF figures in {OUT}:")

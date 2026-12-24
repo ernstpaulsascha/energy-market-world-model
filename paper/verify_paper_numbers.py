@@ -247,8 +247,22 @@ def main() -> None:
     print(f"EMWM path-mean total WTI std: {mean(path_tot_stds):.2f}, week-8 endpoint total WTI std: {mean(ep_tot_stds):.2f}")
 
     print("\n=== 32B VAR ISOLATION ===")
-    print(json.dumps(var_diag.get("isolation_2x2", var_diag.get("controlled_isolation", {})), indent=2))
-    print("var_diag top keys:", list(var_diag.keys()))
+    iso_summary = {
+        "original_wti_difference_usd": var_diag.get("original_wti_difference_usd"),
+        "matched_action_var_only_price_effect_usd": var_diag.get("matched_action_var_only_price_effect_usd"),
+        "matched_action_tightness_price_effect_usd": var_diag.get("matched_action_tightness_price_effect_usd"),
+        "week1_log_return_component_difference": var_diag.get("week1_log_return_component_difference"),
+        "matched_action_controls": [
+            {
+                "var_enabled": c["var_enabled"],
+                "tightness_enabled": c["tightness_enabled"],
+                "wti": c["wti"],
+                "forced_mm_contracts": c["forced_mm_contracts"],
+            }
+            for c in var_diag.get("matched_action_controls", [])
+        ],
+    }
+    print(json.dumps(iso_summary, indent=2))
 
     print("\n=== SANITY CHECKS SUMMARY ===")
     for m, sc in sanity.items():

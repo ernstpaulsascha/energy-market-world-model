@@ -78,7 +78,7 @@ Each 8-week simulation rollout runs a closed-loop weekly transition (`PolicyEven
 
 ### Layer Breakdown
 1. **Layer 1 — Explicit Physical & Financial Market Engine (`src/engine/`):**
-   Enforces exact weekly US distillate inventory mass conservation against 52-week seasonal norms (`configs/seasonal_norms.yaml`), crack-elastic net exports, a Working-curve crack-spread error-correction mechanism (ECM), nonlinear low-inventory convexity, hard refinery utilization bounds, and a **99% VaR volatility-stop** that triggers forced Managed Money deleveraging when volatility spikes into crowded positioning. All parameters (`configs/engine_v2.yaml`) are calibrated strictly on `2010–2021` (`75.5%` standalone 1-week WTI directional accuracy on `2022–2024` OOS; `<0.02σ` zero-shock seasonal drift across Q1–Q4).
+   Enforces exact weekly US distillate inventory mass conservation against 52-week seasonal norms (`configs/seasonal_norms.yaml`), crack-elastic net exports, a Working-curve crack-spread error-correction mechanism (ECM), nonlinear low-inventory convexity, hard refinery utilization bounds, and a **99% VaR volatility-stop** that triggers forced Managed Money deleveraging when volatility spikes into crowded positioning. All parameters (`configs/engine_v2.yaml`) are calibrated strictly on `2010–2021` (`75.5%` standalone 1-week WTI directional accuracy on `2022–2024` OOS; `<0.003σ` zero-shock seasonal drift across Q1–Q4, max `0.0025σ`).
 2. **Layer 2A — Grounded National Champions (`src/agents/champions.py`):**
    Six strategic state/energy actors conditioned on strictly pre-event dossiers (`data/dossiers/`), fiscal breakeven gaps, spare capacity, and peer public stances. Explicitly models the **"Say–Do" gap** between public rhetoric (`public_stance`) and physical action (`actual_supply_delta_pct_spare`, `export_redirect_intent`), with incremental supply accounting so primary headline shocks are never double-counted.
 3. **Layer 2B — Heterogeneous CFTC Futures Traders (`src/agents/traders.py`):**
@@ -111,29 +111,29 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 | Model Family | WTI Mean RMSE | WTI Median RMSE | WTI Ex-Outlier (16/18) | Supply Unwinds (`>0`, N=7) WTI | Crack RMSE | WTI 1w Dir | COT MM Corr | COT Mean Corr | JODI Say–Do MAE |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Full EMWM v2 (3-Model Ensemble)** | $8.51 | **$5.09** | $6.15 | **$10.37** *(71.4% 8w dir)* | $12.93 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
+| **Full EMWM (3-Model Ensemble)** | $8.51 | **$5.09** | $6.15 | **$10.37** *(71.4% 8w dir)* | $12.93 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
 | Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $12.92 *(28.6% 8w dir)* | $10.94 | 47.2% | n/a | n/a | n/a |
 | Classical ARX/GARCH (Expanding) | **$8.20** | $5.36 | **$5.89** | $11.72 *(71.4% 8w dir)* | $11.12 | 51.4% | -0.036 | +0.043 | n/a |
 | Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | $11.67 *(85.7% 8w dir)* | $10.75 | 47.9% | -0.048 | +0.036 | n/a |
 | Chronos TSFM (`chronos-bolt-base`) | $8.77 | $5.96 | $6.36 | $13.96 *(28.6% 8w dir)* | $11.59 | 48.6% | n/a | n/a | n/a |
 | Neural Latent State (`ESN-MLP 2010–21`) | $9.34 | $5.96 | $7.29 | $14.34 *(28.6% 8w dir)* | $12.98 | 52.1% | -0.066 | -0.025 | n/a |
 
-*Paired 2,000-draw bootstrap 95% CIs and 4,000-draw sign-flip permutation tests (`Table 1G`) show WTI mean differences are statistically indistinguishable across `N=18` (`p = 0.50–0.91`), while EMWM v2 leads on median WTI RMSE (`$5.09`), post-cutoff 2025 WTI RMSE (`$4.10` across all 5 events in 2025), and supply-unwind trajectories.*
+*Paired 2,000-draw bootstrap 95% CIs and 4,000-draw sign-flip permutation tests (`reports/v2/` Table 1G) show WTI mean differences are statistically indistinguishable across `N=18` (`p = 0.50–0.91`), while EMWM leads on median WTI RMSE (`$5.09`), post-cutoff 2025 WTI RMSE (`$4.10` across all 5 events in 2025), and supply-unwind trajectories.*
 
 ![Fig 1: 8-Week WTI & ULSD Crack Trajectories vs. All Baselines](reports/v2/fig1_trajectories_v2.png)
 
 ### 2. Heterogeneous COT Flows, JODI Say–Do Grounding & Zero Memorization
 
-- **CFTC COT Realism:** EMWM v2 tracks real weekly positioning flows for both Managed Money (`+0.245`) and Producers/Hedgers (`+0.220`), maintaining strong post-cutoff correlation (`+0.224` MM, `+0.165` mean across `2025–2026`).
+- **CFTC COT Realism:** EMWM tracks real weekly positioning flows for both Managed Money (`+0.245`) and Producers/Hedgers (`+0.220`), maintaining strong post-cutoff correlation (`+0.224` MM, `+0.165` mean across `2025–2026`).
 - **JODI-Oil / IEA Physical Ground Truth:** Across 6 national champions × 18 events, the 3-model ensemble achieves **`0.192` MAE** (`0.164` strictly post-cutoff), capturing Russian export rerouting (`50.6%` High Redirect intent; `0.008` error on `2023_09_ru_diesel_ban`).
-- **Memorization Audit (`Table 1B`):** On pre-2025 events, EMWM v2 shows virtually no degradation when anonymized (`$6.38 → $6.57` WTI, `+$0.19`; `70.0% → 70.0%` 8w directional accuracy), whereas Direct LLM drops from `60.0% → 30.0%`.
+- **Memorization Audit (`reports/v2/` Table 1B):** On pre-2025 events, EMWM shows virtually no degradation when anonymized (`$6.38 → $6.57` WTI, `+$0.19`; `70.0% → 70.0%` 8w directional accuracy), whereas Direct LLM drops from `60.0% → 30.0%`.
 
 ![Fig 2: CFTC COT Heterogeneous Flows & Quantitative JODI Say-Do Validation](reports/v2/fig2_cot_flows_and_say_do_v2.png)
 
 ### 3. Epistemic Calibration, 32B Scaling & Two-Sided GP-UCB Fragility Discovery
 
 - **3-Model Epistemic Calibration (`Fig 3A`):** Cross-model disagreement across `Qwen2.5-7B`, `Llama-3.1-8B`, and `Gemma2-9B` correlates positively with realized out-of-sample error (**`r = +0.25`** on WTI; **`r = +0.34`, Spearman `ρ = +0.64`** on Crack Spread), spiking to `$4.38/bbl` (highest of all 18 events) on the anomalous `Sep'26` macro selloff.
-- **Positive Scaling with Model Size (`Table 1E`):** Scaling `qwen2.5:7b → 32b` on the 8 post-cutoff events improves WTI RMSE (`$11.88 → $11.00`), Crack RMSE (`$15.60 → $13.21`), COT correlation (`+0.177 → +0.184`), and JODI Say–Do MAE (`0.277 → 0.231`), whereas Direct LLM degrades when scaled to 32B (`$10.19 → $11.15` WTI, `62.5% → 12.5%` 8w dir).
+- **Positive Scaling with Model Size (`reports/v2/` Table 1E):** Scaling `Qwen2.5-7B → Qwen2.5-32B` on the 8 post-cutoff events improves WTI RMSE (`$11.88 → $11.00`), Crack RMSE (`$15.60 → $13.21`), COT correlation (`+0.177 → +0.184`), and JODI Say–Do MAE (`0.277 → 0.231`), whereas Direct LLM degrades on WTI RMSE (`$10.19 → $11.15`) and 8w direction (`62.5% → 12.5%`).
 - **Two-Sided 40-Grid UCB Exploration (`Fig 3B–C`):** Within 16 rollouts, GP-UCB achieves **Recall AUC `0.500`** (vs. `0.405` Naive Largest-Shock, `0.182` Random), hits **75% Top-4 Recall @ 8** (vs. `25%` Naive), and discovers **100% of Top-2 Downside VaR-Cascade crashes @ 8 vs. 0% for Naive**.
 
 ![Fig 3: 3-Model Epistemic Uncertainty Calibration & Two-Sided Active Fragility Discovery](reports/v2/fig3_uncertainty_and_ucb_v2.png)
@@ -142,10 +142,10 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 ## Limitations & Error Analysis
 
-1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM v2 achieves **`$4.10` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
+1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM achieves **`$4.10` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
 2. **Under-Dispersed Uncertainty Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`):** Epistemic disagreement ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.36/bbl`) is narrower than realized 8-week price moves because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand residual variance.
-3. **Single-Seed Dossier Over-Reaction vs. Ensemble Stability (`Table 1C`, `Fig 2D`):** On single-seed `qwen2.5-7b`, `--no-dossiers` had slightly lower JODI MAE (`0.295` vs. `0.329`) because dossiers caused 7B to over-react for EU/IEA and India while improving Saudi Arabia (`0.29` vs. `0.35`). Ensembling all 3 model families resolved this variance, lowering JODI MAE to **`0.192`**.
-4. **Swap Dealer Dynamics (`-0.10` COT Corr):** EMWM v2 strongly captures Managed Money (`+0.245`) and Producers (`+0.220`), but a single rule-prompted swap-dealer persona only approximates dynamic OTC dealer hedging books (`ARX +0.20`).
+3. **Single-Seed Dossier Over-Reaction vs. Ensemble Stability (`reports/v2/` Table 1C, `Fig 2D`):** On single-seed `Qwen2.5-7B`, removing dossiers had slightly lower JODI MAE (`0.295` vs. `0.329`) because dossiers caused 7B to over-react for EU/IEA and India while improving Saudi Arabia (`0.29` vs. `0.35`). Ensembling all 3 model families resolved this variance, lowering JODI MAE to **`0.192`**.
+4. **Swap Dealer Dynamics (`-0.10` COT Corr):** EMWM strongly captures Managed Money (`+0.245`) and Producers (`+0.220`), but a single rule-prompted swap-dealer persona only approximates dynamic OTC dealer hedging books (`ARX +0.20`).
 
 ---
 
@@ -153,7 +153,7 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 - **Strict Frozen Contracts (`src/schemas.py`):** Pydantic v2 schemas (`MarketState`, `PolicyEvent`, `ChampionAction`, `TraderAction`, `RolloutResult`) shared identically across the world model and all 4 baseline families.
 - **High-Throughput Local LLM Client (`src/llm/`):** Within-week `ThreadPoolExecutor` concurrency, automatic 2-try Pydantic JSON repair (`34` repairs recovered, `0` failures across `24,204` cached Ollama calls), and a thread-safe WAL-mode SQLite disk cache with `PRAGMA wal_checkpoint(TRUNCATE)`.
-- **Fast Deterministic Reproducibility:** Full 18-event cache replay completes in **`5.60s`** with `0` API calls and `0` cache misses; offline mock mode runs the entire pipeline end-to-end in `<10s` with zero GPU or API keys.
+- **Fast Deterministic Reproducibility:** Once populated locally via Ollama, the full 24,204-call 18-event SQLite cache replays bit-for-bit in **`5.60s`** with `0` API calls and `0` cache misses; committed evaluation artifacts (`reports/v2/`) and offline mock mode allow full pipeline verification in `<10s` with zero GPU or API keys.
 - **Automated Test Suite (`tests/`):** **73/73** unit and integration tests covering physical mass conservation, zero-lookahead leakage guards, schema bounds, concurrency safety, uncertainty decomposition, UCB discovery, end-to-end cache replay, and the web Copilot backend.
 
 ---
