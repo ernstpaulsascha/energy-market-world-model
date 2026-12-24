@@ -5,6 +5,7 @@
 [![Tests](https://img.shields.io/badge/pytest-73%2F73%20passing-brightgreen.svg)](tests/)
 [![Models](https://img.shields.io/badge/LLMs-Qwen2.5%20%7C%20Llama3.1%20%7C%20Gemma2-7C3AED.svg)](configs/models.yaml)
 [![TSFM](https://img.shields.io/badge/baseline-Chronos%20Bolt-0EA5E9.svg)](src/baselines/chronos_baseline.py)
+[![Paper](https://img.shields.io/badge/paper-PDF-1E3A5F.svg)](paper/paper.pdf)
 [![Poster](https://img.shields.io/badge/poster-A1%20PDF-0F2A4A.svg)](paper/poster.pdf)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
@@ -13,7 +14,7 @@ An **action-conditioned socio-physical World Model for Global Energy Markets** t
 Rather than forecasting prices as a black-box time series, the system couples **grounded LLM strategic agents** (6 national energy champions and 6 heterogeneous futures trader archetypes) with an **explicit, seasonally calibrated physical & financial market engine**, paired with a **GP-UCB active exploration layer** that discovers tail-risk fragility regimes.
 
 > **Highlights from the 18-event benchmark (`24,204` cached LLM calls across 4 local models, `0` JSON repair failures, `73/73` tests passing):**
-> - **Lowest Median WTI RMSE of all 5 model families (`$5.09`)** and **strongest performance on supply unwinds (`$10.37` vs. `$12.91–$14.34` for Direct LLM, Chronos, and Neural Latent)**, with `71.4%` 8-week directional accuracy.
+> - **Lowest Median WTI RMSE of all 5 model families (`$5.09`)** and **strongest performance on supply unwinds (`$10.37` vs. `$12.92–$14.34` for Direct LLM, Chronos, and Neural Latent)**, with `71.4%` 8-week directional accuracy.
 > - **Mechanistic Trader Flow Realism:** Achieves **`+0.245`** Managed Money and **`+0.220`** Producer/Hedger correlation with real weekly CFTC COT flows (vs. `-0.036` / `-0.033` for ARX/GARCH and `-0.066` / `-0.134` for Neural Latent).
 > - **Zero Historical Memorization:** Stripping all country names, dates, and dollar levels shifts WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`, identical `70%` 8w directional accuracy), whereas Direct LLM directional accuracy collapses from `60% → 30%`.
 > - **Active Two-Sided Fragility Discovery:** Layer 3 GP-UCB finds **100% of Top-2 Downside VaR-Cascade crashes within 8 rollouts** (vs. **0%** for naive largest-shock stress testing; Recall AUC **`0.500`** vs. `0.405` Naive / `0.182` Random).
@@ -110,14 +111,14 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 | Model Family | WTI Mean RMSE | WTI Median RMSE | WTI Ex-Outlier (16/18) | Supply Unwinds (`>0`, N=7) WTI | Crack RMSE | WTI 1w Dir | COT MM Corr | COT Mean Corr | JODI Say–Do MAE |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Full EMWM v2 (3-Model Ensemble)** | $8.51 | **$5.09** | $6.15 | **$10.37** *(71.4% 8w dir)* | $12.94 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
-| Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $12.91 *(28.6% 8w dir)* | $10.94 | 47.2% | n/a | n/a | n/a |
+| **Full EMWM v2 (3-Model Ensemble)** | $8.51 | **$5.09** | $6.15 | **$10.37** *(71.4% 8w dir)* | $12.93 | **53.5%** | **+0.245** | **+0.122** | **0.192** |
+| Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $12.92 *(28.6% 8w dir)* | $10.94 | 47.2% | n/a | n/a | n/a |
 | Classical ARX/GARCH (Expanding) | **$8.20** | $5.36 | **$5.89** | $11.72 *(71.4% 8w dir)* | $11.12 | 51.4% | -0.036 | +0.043 | n/a |
-| Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | — | $10.75 | 47.9% | -0.048 | +0.036 | n/a |
+| Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | $11.67 *(85.7% 8w dir)* | $10.75 | 47.9% | -0.048 | +0.036 | n/a |
 | Chronos TSFM (`chronos-bolt-base`) | $8.77 | $5.96 | $6.36 | $13.96 *(28.6% 8w dir)* | $11.59 | 48.6% | n/a | n/a | n/a |
 | Neural Latent State (`ESN-MLP 2010–21`) | $9.34 | $5.96 | $7.29 | $14.34 *(28.6% 8w dir)* | $12.98 | 52.1% | -0.066 | -0.025 | n/a |
 
-*Paired 2,000-draw bootstrap 95% CIs and 4,000-draw sign-flip permutation tests (`Table 1G`) show WTI mean differences are statistically indistinguishable across `N=18` (`p = 0.50–0.91`), while EMWM v2 leads on median WTI RMSE (`$5.09`), post-cutoff 2025 WTI RMSE (`$4.11` across all 5 events in 2025), and supply-unwind trajectories.*
+*Paired 2,000-draw bootstrap 95% CIs and 4,000-draw sign-flip permutation tests (`Table 1G`) show WTI mean differences are statistically indistinguishable across `N=18` (`p = 0.50–0.91`), while EMWM v2 leads on median WTI RMSE (`$5.09`), post-cutoff 2025 WTI RMSE (`$4.10` across all 5 events in 2025), and supply-unwind trajectories.*
 
 ![Fig 1: 8-Week WTI & ULSD Crack Trajectories vs. All Baselines](reports/v2/fig1_trajectories_v2.png)
 
@@ -141,8 +142,8 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 ## Limitations & Error Analysis
 
-1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM v2 achieves **`$4.11` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
-2. **Under-Dispersed Uncertainty Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`):** Epistemic disagreement ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.33/bbl`) is narrower than realized 8-week price moves because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand residual variance.
+1. **2026 Exogenous Macro/Demand Regime Shift:** On the 5 post-cutoff `2025` events, EMWM v2 achieves **`$4.10` WTI RMSE** (beating every baseline). Post-cutoff mean RMSE (`$11.27`) is dominated by 3 extreme `2026` events (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`) where prices moved sharply against supply headlines due to unmodeled macro/demand shocks — a regime break that hits all 5 model families equally (ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41` on `2026_03`).
+2. **Under-Dispersed Uncertainty Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`):** Epistemic disagreement ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.36/bbl`) is narrower than realized 8-week price moves because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand residual variance.
 3. **Single-Seed Dossier Over-Reaction vs. Ensemble Stability (`Table 1C`, `Fig 2D`):** On single-seed `qwen2.5-7b`, `--no-dossiers` had slightly lower JODI MAE (`0.295` vs. `0.329`) because dossiers caused 7B to over-react for EU/IEA and India while improving Saudi Arabia (`0.29` vs. `0.35`). Ensembling all 3 model families resolved this variance, lowering JODI MAE to **`0.192`**.
 4. **Swap Dealer Dynamics (`-0.10` COT Corr):** EMWM v2 strongly captures Managed Money (`+0.245`) and Producers (`+0.220`), but a single rule-prompted swap-dealer persona only approximates dynamic OTC dealer hedging books (`ARX +0.20`).
 
@@ -341,7 +342,10 @@ energy-market-world-model/
 │   └── test_web_copilot.py         # Web Copilot parser & SSE streaming tests
 ├── paper/
 │   ├── paper.tex / paper.pdf       # Full paper source & compiled PDF
-│   ├── references.bib              # BibTeX bibliography
+│   ├── references.bib              # Verified BibTeX bibliography (42 entries)
+│   ├── figures/                    # Publication-grade vector PDF figures
+│   ├── generate_paper_figures.py   # Vector figure generator from reports/v2/ artifacts
+│   ├── verify_paper_numbers.py     # Programmatic audit script reconciling all paper metrics
 │   └── poster.pdf                  # A1 scientific poster
 └── reports/
     ├── v1/                         # Frozen v1 benchmark checkpoint
