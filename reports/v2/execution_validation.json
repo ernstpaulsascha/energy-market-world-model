@@ -64,7 +64,7 @@
     }
   },
   "pytest": {
-    "passed": 68,
+    "passed": 73,
     "log": "validation_logs/final_pytest.log"
   },
   "warnings": [

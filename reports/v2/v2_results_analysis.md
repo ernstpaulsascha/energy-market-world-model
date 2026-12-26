@@ -10,7 +10,7 @@
 
 ## 1. Summary
 
-Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econometric and time-series baselines (`ARX/GARCH`, `Chronos`) match mean RMSE on calm windows by forecasting near-flat paths, whereas **EMWM v2 achieves the lowest median WTI RMSE (`$5.09`), leads on supply expansions/unwinds (`$10.37` vs. `$12.91–$14.34`), reproduces weekly CFTC trader flows (`+0.245` Managed Money / `+0.220` Producer correlation), grounds state-actor "Say–Do" behavior against JODI physical data (`0.192` MAE), exhibits minimal sensitivity to anonymization (`+$0.19` gap), and discovers 100% of downside VaR-cascade crashes within 8 rollouts (vs. 0% for naive largest-shock stress testing).**
+Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econometric and time-series baselines (`ARX/GARCH`, `Chronos`) match mean RMSE on calm windows by forecasting near-flat paths, whereas **EMWM v2 achieves the lowest median WTI RMSE (`$5.09`), leads on supply expansions/unwinds (`$10.37` vs. `$12.92–$14.34`), reproduces weekly CFTC trader flows (`+0.245` Managed Money / `+0.220` Producer correlation), grounds state-actor "Say–Do" behavior against JODI physical data (`0.192` MAE), exhibits minimal sensitivity to anonymization (`+$0.19` gap), and discovers 100% of downside VaR-cascade crashes within 8 rollouts (vs. 0% for naive largest-shock stress testing).**
 
 ---
 
@@ -20,7 +20,7 @@ Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econo
 
 | Model Family | WTI Mean RMSE | WTI Median RMSE | WTI Ex-Outlier RMSE (16/18) | Crack Mean RMSE | WTI 1w Dir | WTI 8w Dir | COT MM Corr | COT Mean Corr | JODI Say–Do MAE |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Full EMWM v2 (3-Model Ensemble)** | **$8.51** | **$5.09** | **$6.15** | $12.94 | **53.5%** | 50.0% | **+0.245** | **+0.122** | **0.192** |
+| **Full EMWM v2 (3-Model Ensemble)** | **$8.51** | **$5.09** | **$6.15** | $12.93 | **53.5%** | 50.0% | **+0.245** | **+0.122** | **0.192** |
 | Direct LLM (3-Model Ensemble) | $8.71 | $6.06 | $6.34 | $10.94 | 47.2% | 38.9% | n/a | n/a | n/a |
 | Classical ARX/GARCH (Expanding) | $8.20 | $5.36 | $5.89 | $11.12 | 51.4% | 61.1% | -0.036 | +0.043 | n/a |
 | Classical ARX/GARCH (Frozen `2010–21`) | $8.44 | $5.33 | $6.24 | $10.75 | 47.9% | 50.0% | -0.048 | +0.036 | n/a |
@@ -40,7 +40,7 @@ Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econo
 | Model Family | Supply Cuts (`< 0`, N=11) WTI Mean / Med | Supply Expansions / Unwinds (`> 0`, N=7) WTI Mean / Med | Unwind 8w Dir | Unwind COT Mean Corr |
 | :--- | :---: | :---: | ---: | ---: |
 | **Full EMWM v2 (Ensemble)** | $7.32 / $5.07 | **$10.37 / $5.17** | **71.4%** | **+0.280** |
-| Direct LLM (Ensemble) | $6.03 / $5.18 | $12.91 / $7.89 | 28.6% | n/a |
+| Direct LLM (Ensemble) | $6.03 / $5.18 | $12.92 / $7.89 | 28.6% | n/a |
 | Classical ARX/GARCH (Expanding) | $5.96 / $3.99 | $11.72 / $6.38 | 71.4% | -0.070 |
 | Chronos TSFM | $5.46 / $4.54 | $13.96 / $7.03 | 28.6% | n/a |
 | Neural Latent State | $6.17 / $3.80 | $14.34 / $12.43 | 28.6% | -0.100 |
@@ -76,13 +76,13 @@ Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econo
 **Neither historical memorization nor temporal overfitting drives v2 performance:**
 
 1. **LLM Memorization Disproved (`Table 1B`, Pre-2025 Named vs. Anonymized, `seed=0`):**
-   - Stripping all country names, dates, and dollar levels changes EMWM v2 Ensemble WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`), Crack RMSE by **`+$0.12`** (`$12.03 → $12.15`), and leaves 8-week directional accuracy **identical (`70.0% → 70.0%`)**.
+   - Masking event entity names, calendar dates, nominal dollar prices, raw COT scales, and named historical statements changes EMWM v2 Ensemble WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`), Crack RMSE by **`+$0.12`** (`$12.03 → $12.15`), and leaves 8-week directional accuracy **identical (`70.0% → 70.0%`)**.
    - Direct LLM Ensemble collapses from **`60.0% → 30.0%`** 8w directional accuracy under anonymization.
 2. **Temporal Generalization Holds Cleanly Through 2025 (`Table 1A & 1F`):**
    - **1w WTI Directional Accuracy:** `53.8%` (pre-2025) vs. **`53.1%`** (post-cutoff `2025–26`) — zero degradation.
    - **COT Mean Correlation:** `+0.087` (pre-2025) → **`+0.165`** (post-cutoff) — improves out-of-sample.
    - **JODI Say–Do MAE:** `0.214` (pre-2025) → **`0.164`** (post-cutoff) — improves out-of-sample.
-   - **Post-Cutoff 2025 WTI RMSE (5 events):** **`$4.11`** — better than pre-2025 (`$6.30`) and beating Direct LLM (`$4.89`), Chronos (`$4.44`), Neural Latent (`$6.01`), and ARX (`$4.18`).
+   - **Post-Cutoff 2025 WTI RMSE (5 events):** **`$4.10`** — better than pre-2025 (`$6.30`) and beating Direct LLM (`$4.89`), Chronos (`$4.44`), Neural Latent (`$6.01`), and ARX (`$4.18`).
 3. **2026 Error Is Exogenous Regime Shift, Not Overfitting:**
    - The post-cutoff mean RMSE (`$11.27`) and 8w directional drop (`70% → 25%`) are driven by the **3 extreme 2026 events** (`2026_03` `$33.26`, `2026_06` `$18.88`, `2026_09` `$17.49`), where prices moved sharply against initial supply headlines due to unmodeled macro/demand shocks.
    - Every baseline fails identically on these same events (e.g., `2026_03`: ARX `$31.32`, Chronos `$31.06`, Direct LLM `$29.41`; ARX 8w direction also drops from `80.0% → 37.5%`).
@@ -91,11 +91,11 @@ Across all 18 historical and post-cutoff (`2025–2026`) shocks, classical econo
 
 ## 5. Limitations & Error Analysis
 
-1. **No Statistically Significant Mean WTI Win (`p = 0.50–0.91`) & Weaker Crack Spread RMSE (`$12.94` vs. `$10.75–$11.59`):**
+1. **No Statistically Significant Mean WTI Win (`p = 0.50–0.91`) & Weaker Crack Spread RMSE (`$12.93` vs. `$10.75–$11.59`):**
    - With `N = 18` high-variance events, paired mean differences on WTI are not statistically significant.
    - Crack spread errors spike during extreme refining-margin dislocations in 2022 (`2022_03` `$42.45`, `2022_10` `$35.14`) and 2026 (`2026_03` `$34.79`, `2026_06` `$28.04`, `2026_09` `$25.45`) that lie far outside the `2010–2021` calibration distribution.
 2. **Under-Dispersed Probabilistic Intervals (`±1σ = 12.5%`, `±2σ = 27.1%`, WTI CRPS `7.12`, NLL `126.3`):**
-   - Epistemic std ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.33/bbl`) is much narrower than realized 8-week price moves (`$5–$10/bbl`) because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand noise.
+   - Epistemic std ranks event difficulty well (`r = +0.25` WTI, `ρ = +0.64` Crack), but total ensemble std (`~$1.36/bbl`) is much narrower than realized 8-week price moves (`$5–$10/bbl`) because Layer 1 is deterministic given agent actions and omits stochastic exogenous macro/demand noise.
 3. **`--no-dossiers` Single-Seed Ablation Surprise (`Table 1C`, `Fig 2D`):**
    - On single-seed `qwen2.5-7b`, `--no-dossiers` achieved slightly lower RMSE (`$8.39` vs. `$9.05`) and JODI MAE (`0.295` vs. `0.329`). `Fig 2D` shows dossiers helped Saudi Arabia (`0.29` vs. `0.35`), were neutral on Russia (`0.35`), and caused `qwen2.5-7b` to over-react for EU/IEA (`0.34` vs. `0.25`) and India (`0.36` vs. `0.22`). Ensembling all 3 families resolved this over-reaction, cutting JODI MAE to **`0.192`**.
    - Removing constraints (`--no-constraints`) or seasonality (`--no-seasonality`) degraded COT flow correlation (`+0.135 → +0.113`).

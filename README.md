@@ -16,7 +16,7 @@ Rather than forecasting prices as a black-box time series, the system couples **
 > **Highlights from the 18-event benchmark (`24,204` cached LLM calls across 4 local models, `0` JSON repair failures, `73/73` tests passing):**
 > - **Lowest Median WTI RMSE of all 5 model families (`$5.09`)** and **strongest performance on supply unwinds (`$10.37` vs. `$12.92–$14.34` for Direct LLM, Chronos, and Neural Latent)**, with `71.4%` 8-week directional accuracy.
 > - **Mechanistic Trader Flow Realism:** Achieves **`+0.245`** Managed Money and **`+0.220`** Producer/Hedger correlation with real weekly CFTC COT flows (vs. `-0.036` / `-0.033` for ARX/GARCH and `-0.066` / `-0.134` for Neural Latent).
-> - **Zero Historical Memorization:** Stripping all country names, dates, and dollar levels shifts WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`, identical `70%` 8w directional accuracy), whereas Direct LLM directional accuracy collapses from `60% → 30%`.
+> - **Anti-Memorization Robustness:** Masking event entity names, calendar dates, nominal dollar prices, raw COT scales, and historical policy statements shifts WTI RMSE by only **`+$0.19`** (`$6.38 → $6.57`, identical `70%` 8w directional accuracy), whereas Direct LLM directional accuracy collapses from `60% → 30%`.
 > - **Active Two-Sided Fragility Discovery:** Layer 3 GP-UCB finds **100% of Top-2 Downside VaR-Cascade crashes within 8 rollouts** (vs. **0%** for naive largest-shock stress testing; Recall AUC **`0.500`** vs. `0.405` Naive / `0.182` Random).
 
 ---
@@ -98,7 +98,7 @@ Every stage of the data, calibration, and evaluation pipeline enforces strict ze
   - `2018–2023` (`10` events): Pre-2025 development split (evaluated in both **Named** and **Anonymized** modes).
   - `2025–2026` (`8` events): **Strictly post-cutoff test split** (untouched during calibration and prompt design, post-dating all 7B–32B model knowledge cutoffs).
 - **Zero Future-Dated Dossiers:** Every champion dossier fact carries an `as_of_date` strictly prior to `event.announcement_date`.
-- **Named vs. Anonymized Memorization Audit:** Anonymized rollouts mask all countries, dates, and dollar prices (indexed to `100.0`) and hide raw historical COT contract scales so LLMs cannot rely on pre-trained event recall.
+- **Named vs. Anonymized Memorization Audit:** Anonymized rollouts mask event entity names and dates, rescale dollar prices to `100.0`, replace raw COT contract counts with `2010–2021` z-scores, anonymize actor display headers, and drop named historical statements (retaining static structural profile notes and schema IDs for structural grounding) to test sensitivity to surface identity and nominal price-level recall.
 - **5 Automated Lucas-Critique Behavioral Sanity Checks (`src/eval/sanity_checks.py`):** Verify shock monotonicity, VaR-cascade liquidation amplification, tight-inventory convexity, persistent-vs-temporary framing divergence, and positive-shock symmetry across all models.
 
 ---
@@ -126,7 +126,7 @@ Full benchmark tables, paired statistical tests, and deep error analysis are ava
 
 - **CFTC COT Realism:** EMWM tracks real weekly positioning flows for both Managed Money (`+0.245`) and Producers/Hedgers (`+0.220`), maintaining strong post-cutoff correlation (`+0.224` MM, `+0.165` mean across `2025–2026`).
 - **JODI-Oil / IEA Physical Ground Truth:** Across 6 national champions × 18 events, the 3-model ensemble achieves **`0.192` MAE** (`0.164` strictly post-cutoff), capturing Russian export rerouting (`50.6%` High Redirect intent; `0.008` error on `2023_09_ru_diesel_ban`).
-- **Memorization Audit (`reports/v2/` Table 1B):** On pre-2025 events, EMWM shows virtually no degradation when anonymized (`$6.38 → $6.57` WTI, `+$0.19`; `70.0% → 70.0%` 8w directional accuracy), whereas Direct LLM drops from `60.0% → 30.0%`.
+- **Memorization Audit (`reports/v2/` Table 1B):** On pre-2025 events, EMWM shows minimal sensitivity under event/date/price anonymization (`$6.38 → $6.57` WTI, `+$0.19`; `70.0% → 70.0%` 8w directional accuracy), whereas Direct LLM drops from `60.0% → 30.0%`.
 
 ![Fig 2: CFTC COT Heterogeneous Flows & Quantitative JODI Say-Do Validation](reports/v2/fig2_cot_flows_and_say_do_v2.png)
 
@@ -341,7 +341,7 @@ energy-market-world-model/
 │   ├── test_run_v1.py / test_run_v2.py  # End-to-end pipeline & cache-replay integration tests
 │   └── test_web_copilot.py         # Web Copilot parser & SSE streaming tests
 ├── paper/
-│   ├── paper.tex / paper.pdf       # Full paper source & compiled PDF
+│   ├── paper.pdf                   # Full compiled paper PDF
 │   ├── references.bib              # Verified BibTeX bibliography (42 entries)
 │   ├── figures/                    # Publication-grade vector PDF figures
 │   ├── generate_paper_figures.py   # Vector figure generator from reports/v2/ artifacts

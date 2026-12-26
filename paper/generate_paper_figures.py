@@ -23,6 +23,7 @@ Usage:
 
 from __future__ import annotations
 
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import math
 from pathlib import Path
@@ -134,6 +135,12 @@ def _mean_emwm_cot_flow(emwm_ev: dict[str, list[dict[str, Any]]], group: str) ->
 def _actual_cot_flow(actual_states: list[dict[str, Any]], group: str) -> np.ndarray:
     base = actual_states[0]["cot_net_by_group"][group]
     return np.array([(s["cot_net_by_group"][group] - base) / 1000.0 for s in actual_states], dtype=float)
+
+
+def _rhu(val: float, decimals: int = 2) -> float:
+    """Round half-up (avoids Python banker's rounding e.g. +0.245 -> +0.24)."""
+    q = Decimal("1") if decimals == 0 else Decimal(f"1e-{decimals}")
+    return float(Decimal(str(val)).quantize(q, rounding=ROUND_HALF_UP))
 
 
 def _rmse(pred: np.ndarray, actual: np.ndarray) -> float:
@@ -361,7 +368,7 @@ def plot_fig3_mechanistic_flows(rollouts: dict[str, Any], summary: dict[str, Any
         for b, v in zip(bars, vals):
             off = 0.018 if v >= 0 else -0.022
             va = "bottom" if v >= 0 else "top"
-            ax_a.text(b.get_x() + b.get_width() / 2, v + off, f"{v:+.2f}",
+            ax_a.text(b.get_x() + b.get_width() / 2, v + off, f"{_rhu(v, 2):+.2f}",
                       ha="center", va=va, fontsize=5.6,
                       fontweight="bold" if (i == 0 and v > 0.1) else "normal",
                       color=col if i == 0 else "#334155")
@@ -822,8 +829,9 @@ def plot_figA5_sanity_and_var_isolation() -> None:
             ax.text(b.get_x() + b.get_width() / 2, 1.75, f"{r:.2f}×", ha="center", va="center", fontsize=6.3, fontweight="bold", color="white")
         else:
             ax.text(b.get_x() + b.get_width() / 2, r + 0.08, f"{r:.2f}×", ha="center", va="bottom", fontsize=6.3, fontweight="bold")
+    short_model_labels = ["Qwen2.5\n7B", "Llama-3.1\n8B", "Gemma2\n9B", "Qwen2.5\n32B"]
     ax.set_xticks(xm)
-    ax.set_xticklabels([l for _, l, _ in models], fontsize=6.6)
+    ax.set_xticklabels(short_model_labels, fontsize=6.4)
     ax.set_ylabel("Tight / Ample Peak Jump Ratio", fontsize=7.5)
     ax.set_title("B. Storage Convexity Amplification", fontsize=8.1, pad=5)
     ax.set_ylim(0, 4.35)
