@@ -6,7 +6,6 @@
 [![Models](https://img.shields.io/badge/LLMs-Qwen2.5%20%7C%20Llama3.1%20%7C%20Gemma2-7C3AED.svg)](configs/models.yaml)
 [![TSFM](https://img.shields.io/badge/baseline-Chronos%20Bolt-0EA5E9.svg)](src/baselines/chronos_baseline.py)
 [![Paper](https://img.shields.io/badge/paper-PDF-1E3A5F.svg)](paper/paper.pdf)
-[![Poster](https://img.shields.io/badge/poster-A1%20PDF-0F2A4A.svg)](paper/poster.pdf)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 An **action-conditioned socio-physical World Model for Global Energy Markets** that simulates how geopolitical supply shocks, sanctions, and OPEC+ policy shifts propagate across **WTI Crude Oil**, **NY Harbor ULSD (Diesel) Crack Spreads**, **US Distillate Inventories**, and **CFTC Futures Positioning** over multi-week horizons.
